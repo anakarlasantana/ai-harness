@@ -4,6 +4,7 @@ import { LocalContextLoader } from '../context/LocalContextLoader.js';
 import { LessonStore } from '../memory/LessonStore.js';
 import { LessonRetriever } from '../memory/LessonRetriever.js';
 import { LessonPromoter, buildLessonsDocPatch } from '../memory/LessonPromoter.js';
+import { planImprovements, renderImprovements } from '../memory/LessonImprover.js';
 import { ProseAuditor } from '../context/ProseAuditor.js';
 import { AgentAllocator, type AgentsConfig } from '../context/AgentAllocator.js';
 import { KiroAgentSync, validateKiroAgents } from '../context/KiroAgentSync.js';
@@ -191,6 +192,30 @@ export function registerLessonsCommands(ops: Command): void {
     });
 
   lessons
+    .command('improve')
+    .description('Fila de melhoria: lição repetida sem prevenção vira sugestão de check (Tan 2:58)')
+    .option('--min <n>', 'ocorrências mínimas para entrar na fila (default: 2)')
+    .option('--max <n>', 'teto de itens no relatório (default: 20)')
+    .option('--strict', 'sai com código 1 quando há lição acionável (gate de CI)')
+    .action((opts: { min?: string; max?: string; strict?: boolean }) => {
+      const store = storeFromCwd();
+      const todas = store.all().map((l) => l.front);
+      const fila = planImprovements(todas, {
+        minOccurrences: opts.min ? Number(opts.min) : undefined,
+        maxItems: opts.max ? Number(opts.max) : undefined,
+      });
+
+      console.log(renderImprovements(fila));
+
+      const acionaveis = fila.filter((f) => !f.hasPrevention && f.suggestion);
+      log.info(
+        `${fila.length} analisada(s) · ${acionaveis.length} acionável(is) · ${fila.filter((f) => f.hasPrevention).length} já com prevenção`,
+      );
+
+      if (opts.strict && acionaveis.length > 0) process.exitCode = 1;
+    });
+
+  lessons
     .command('relevant <objetivo>')
     .description('Mostra o bloco de lições que seria injetado para um objetivo')
     .option('--arquivo <path...>', 'arquivos da task')
@@ -278,7 +303,7 @@ export function registerLessonsCommands(ops: Command): void {
         : [...new Set(ctx.children.map((c) => c.repo).filter((r): r is string => Boolean(r)))];
 
       if (alvos.length === 0) {
-        log.err('Nenhum repo identificado. Use --repo <sin.backend|sin.frontend|sin.sql>.');
+        log.err('Nenhum repo identificado. Use --repo <repo> (os repos vêm das tasks filhas ou do contrato).');
         process.exitCode = 1;
         return;
       }
@@ -297,14 +322,19 @@ export function registerLessonsCommands(ops: Command): void {
 
       if (!opts.skipTests) {
         for (const repo of alvos) {
-          const cmds = repo === 'sin.frontend'
-            ? [['npm run test -- --run', 'testes unitários']]
-            : repo === 'sin.backend'
-              ? [['npm run test', 'testes unitários']]
-              : [];
+          // Comandos vêm do contrato do alvo (`audit.repos`), não de nome de repo
+          // embutido: o harness não conhece produto.
+          const declarado = local.config.audit?.repos?.[repo];
+          const cmds: [string, string][] = [];
+          if (declarado?.typecheck) cmds.push([declarado.typecheck, 'compila e tipa']);
+          if (declarado?.test) cmds.push([declarado.test, 'testes unitários']);
+
+          if (cmds.length === 0) {
+            log.warn(`  ${repo}: sem comando declarado em audit.repos — declare para coletar prova`);
+          }
           for (const [cmd, prova] of cmds) {
             log.info(`  ${repo}: ${cmd}`);
-            evidencias.push(await collector.collectCommand(repo, cmd!, prova!));
+            evidencias.push(await collector.collectCommand(repo, cmd, prova));
           }
         }
       }

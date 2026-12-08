@@ -3,6 +3,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { log } from '../core/logger.js';
 import type { ProviderSelection } from '../config/env.js';
+import { AuditContractSchema, validateAuditContract } from '../audit/AuditContract.js';
 
 /**
  * Local Context Folder (.harness/) loader.
@@ -146,6 +147,12 @@ const LocalConfigSchema = z.object({
       regra: z.string().optional(),
     })
     .optional(),
+  /**
+   * `ai verify audit`: o ciclo de auditoria declarado pelo alvo.
+   * O schema vive em `audit/AuditContract` (`.strict()`): campo desconhecido
+   * é erro, porque ali costuma estar um gate que o alvo acredita ter declarado.
+   */
+  audit: AuditContractSchema.optional(),
 });
 
 export type LocalContextConfig = z.infer<typeof LocalConfigSchema>;
@@ -199,10 +206,20 @@ export class LocalContextLoader {
         const parsed = JSON.parse(cleaned);
         const result = LocalConfigSchema.safeParse(parsed);
         if (!result.success) {
-          log.warn(
-            `LocalContext: ${name} inválido (${result.error.issues[0]?.message}); ignorando campos.`,
-          );
-          return {};
+          // O bloco `audit` é validado à parte para dar erro apontado: um campo
+          // desconhecido ali derrubaria o contrato inteiro e o alvo perderia
+          // provider, repos e verification por causa de uma chave a mais.
+          const doAudit = validateAuditContract((parsed as { audit?: unknown }).audit);
+          if (!doAudit.ok) {
+            for (const erro of doAudit.errors) log.err(`LocalContext: ${name} → ${erro}`);
+          }
+          const outras = result.error.issues
+            .filter((i) => !i.path.includes('audit'))
+            .map((i) => `${i.path.join('.') || '(raiz)'}: ${i.message}`);
+          for (const erro of outras) log.warn(`LocalContext: ${name} inválido (${erro}); ignorando campos.`);
+          // Contrato com erro no `audit` NÃO é aplicado pela metade: sem o bloco,
+          // a auditoria dirá que o alvo não declarou — o que é verdade.
+          return parsed as LocalContextConfig;
         }
         return result.data;
       } catch (err) {

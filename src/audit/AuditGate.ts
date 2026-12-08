@@ -1,0 +1,290 @@
+import type { MatrixReport } from './EvidenceMatrix.js';
+import type { ParsedPlan } from './TestPlanParser.js';
+
+/**
+ * AuditGate — o portão. Sem ele, "laudo" é um resumo com boa redação.
+ *
+ * As famílias de pendência vêm do portão que já funcionava no dia a dia, e
+ * cada uma existe porque um laudo real passou sem ela:
+ *
+ *   1. **impacto**: toda área do mapa precisa de CT ou `n/a <item>: <motivo>`;
+ *   2. **resultado**: todo CT do plano precisa de resultado no laudo;
+ *   3. **inspeção**: toda captura precisa estar descrita (ver EvidenceMatrix);
+ *   4. **temas/largura**: CT de UI em claro e escuro, e uma largura menor;
+ *   5. **execução**: os specs foram executados de fato (log de execuções);
+ *   6. **laudo**: as seções que o alvo declara existem, e o texto não termina
+ *      perguntando algo ao usuário (auditoria que termina em pergunta não
+ *      terminou).
+ *
+ * O escape é declarado, não implícito: `n/a <item>: <motivo>` na seção
+ * `Limitações`. Item **sem** motivo continua pendência — é o que impede o
+ * `n/a` de virar tapume.
+ */
+
+export type GateKind =
+  | 'impact'
+  | 'result'
+  | 'inspection'
+  | 'theme'
+  | 'width'
+  | 'execution'
+  | 'section'
+  | 'ends-with-question'
+  | 'prose'
+  | 'pixel'
+  | 'card';
+
+export interface GateGap {
+  kind: GateKind;
+  /** Item citado (`CT-007`, `GET /x`, `captura.png`, `## Portão`). */
+  subject: string;
+  detail: string;
+}
+
+export interface GateInput {
+  plan: ParsedPlan | null;
+  /** Texto do laudo (markdown). */
+  laudo: string;
+  matrix: MatrixReport;
+  /** Ids de CT que têm resultado registrado no laudo. */
+  reportedCases: string[];
+  /** Seções obrigatórias declaradas pelo alvo (`laudo.sections`). */
+  requiredSections: string[];
+  /** Se houve execução registrada (log de execuções / specs). */
+  executed: boolean;
+  /** CTs que o plano classifica como UI. */
+  uiCases: string[];
+  /** `n/a <item>: <motivo>` aceitos, extraídos da seção Limitações. */
+  waived: { item: string; reason: string }[];
+  /** Dívida de prosa (opcional): regra em prosa que já poderia ser check. */
+  proseDebt?: {
+    veredicto: 'ok' | 'divida' | 'excessiva';
+    detail: string;
+    examples: string[];
+  };
+  /**
+   * Inconsistência medida no pixel (tema trocado, tema não aplicado, região
+   * clara no escuro). Vem do `PixelInspector`; cada item já traz a medição.
+   */
+  pixelGaps?: { kind: string; subject: string; detail: string; measured: string }[];
+  /**
+   * Critério do card SEM CT no plano. O card é a fonte (regra 7 do AGENTS.md):
+   * critério que o plano não cobre não pode desaparecer do laudo.
+   */
+  cardGaps?: { criterion: string; detail: string }[];
+  /**
+   * Larguras REAIS medidas nas capturas (px). Quando presente, a exigência de
+   * largura deixa de depender só do nome do arquivo: o pixel mede 1366×768 e
+   * isso vale mesmo que o nome não repita "1366". Medição vence convenção.
+   */
+  measuredWidths?: number[];
+  /** O alvo exige o mapa de impacto antes do plano (`audit.impact.required`). */
+  impactRequired?: boolean;
+  /** `impacto.md` existe na pasta da demanda? */
+  impactGenerated?: boolean;
+}
+
+export interface GateReport {
+  ok: boolean;
+  gaps: GateGap[];
+  waived: { item: string; reason: string }[];
+  summary: string;
+}
+
+/**
+ * Extrai `n/a <item>: <motivo>` da seção de limitações.
+ *
+ * Motivo é obrigatório: `n/a CT-007` sem motivo **não** dispensa nada. Foi o
+ * padrão usado no relatório real, e é a diferença entre dívida declarada e
+ * tapume.
+ */
+export function parseWaivers(
+  laudo: string,
+  sectionName = 'Limitações',
+): { item: string; reason: string }[] {
+  const waivers: { item: string; reason: string }[] = [];
+  let dentro = false;
+
+  for (const linha of laudo.split('\n')) {
+    const secao = /^##\s+(.+)$/.exec(linha);
+    if (secao?.[1]) {
+      dentro = secao[1].trim().toLowerCase().startsWith(sectionName.toLowerCase());
+      continue;
+    }
+    if (!dentro) continue;
+
+    const m = /\bn\/a\s+([\w./:\-\s]{2,60}?)\s*:\s*(.{10,})$/.exec(linha);
+    if (m?.[1] && m[2]) waivers.push({ item: m[1].trim(), reason: m[2].trim() });
+  }
+
+  return waivers;
+}
+
+/** O item (ou um pedaço dele) foi dispensado com motivo? */
+function waivedItem(subject: string, waivers: { item: string }[]): boolean {
+  const alvo = subject.toLowerCase();
+  return waivers.some((w) => {
+    const item = w.item.toLowerCase();
+    return alvo === item || alvo.includes(item) || item.includes(alvo);
+  });
+}
+
+/** Verifica se o laudo termina perguntando algo (auditoria que não terminou). */
+export function endsWithQuestion(laudo: string): string | null {
+  const ultimas = laudo
+    .trim()
+    .split('\n')
+    .slice(-4)
+    .join('\n')
+    .toLowerCase();
+  const m =
+    /\b(quer que eu|deseja que eu|posso prosseguir|posso continuar|devo prosseguir|quer que)\b/.exec(ultimas);
+  return m?.[0] ?? null;
+}
+
+/** Avalia o portão. */
+export function evaluateGate(input: GateInput): GateReport {
+  const gaps: GateGap[] = [];
+
+  // 1. impacto: cada área do plano precisa de CT ou n/a com motivo
+  if (input.plan) {
+    if (input.plan.impactAreas.length === 0) {
+      gaps.push({ kind: 'impact', subject: 'Mapa de impacto', detail: 'plano sem área de impacto listada' });
+    }
+    for (const area of input.plan.impactAreas) {
+      if (waivedItem(area, input.waived)) continue;
+      if (!input.laudo.includes(area)) {
+        gaps.push({
+          kind: 'impact',
+          subject: area,
+          detail: 'área de impacto sem CT nem `n/a <item>: <motivo>` na seção Limitações',
+        });
+      }
+    }
+  } else {
+    gaps.push({ kind: 'impact', subject: 'plano', detail: 'plano de testes ausente ou ilegível' });
+  }
+
+  // 2. resultado por CT
+  if (input.plan) {
+    for (const caso of input.plan.cases) {
+      if (waivedItem(caso.id, input.waived)) continue;
+      if (!input.reportedCases.includes(caso.id)) {
+        gaps.push({ kind: 'result', subject: caso.id, detail: 'caso do plano sem resultado no laudo' });
+      }
+    }
+  }
+
+  // 3/4. inspeção, temas e largura vêm da matriz de evidência
+  for (const g of input.matrix.gaps) {
+    const dispensado = waivedItem(g.subject, input.waived) || (g.kind === 'width-missing' && waivedItem('largura', input.waived));
+    if (dispensado) continue;
+
+    // Largura medida pelo pixel vence a convenção do nome: se o `PixelInspector`
+    // leu uma imagem 1366×768, a exigência está cumprida mesmo sem "1366" no nome.
+    if (g.kind === 'width-missing' && input.measuredWidths && input.measuredWidths.length > 0) {
+      const alvo = Number((/(\d+)/.exec(g.subject) ?? [])[1]);
+      if (Number.isFinite(alvo) && input.measuredWidths.some((w) => Math.abs(w - alvo) <= 2)) continue;
+    }
+
+    switch (g.kind) {
+      case 'not-inspected':
+      case 'short-description':
+      case 'empty-file':
+      case 'capture-missing':
+        gaps.push({ kind: 'inspection', subject: g.subject, detail: g.detail });
+        break;
+      case 'theme-missing':
+        gaps.push({ kind: 'theme', subject: g.subject, detail: g.detail });
+        break;
+      case 'width-missing':
+        gaps.push({ kind: 'width', subject: g.subject, detail: g.detail });
+        break;
+    }
+  }
+
+  // 5. execução registrada
+  if (input.uiCases.length > 0 && !input.executed) {
+    gaps.push({
+      kind: 'execution',
+      subject: 'execucoes.log',
+      detail: 'nenhuma execução registrada: os specs não foram rodados pelo comando declarado',
+    });
+  }
+
+  // 6. seções e forma
+  for (const secao of input.requiredSections) {
+    const titulo = secao.replace(/^#+\s*/, '').trim();
+    const re = new RegExp(`^#{1,3}\\s*${titulo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'im');
+    if (!re.test(input.laudo)) {
+      gaps.push({ kind: 'section', subject: secao, detail: 'seção obrigatória ausente no laudo' });
+    }
+  }
+
+  const pergunta = endsWithQuestion(input.laudo);
+  if (pergunta) {
+    gaps.push({
+      kind: 'ends-with-question',
+      subject: pergunta,
+      detail: 'laudo termina perguntando ao usuário: conclua o trabalho ou registre o bloqueio',
+    });
+  }
+
+  // 7. prosa: regra que já poderia ser check é dívida declarada, não invisível.
+  //    Só entra como pendência quando o alvo declara o teto (prose.maxDebt);
+  //    sem declaração, é registrado no relatório sem bloquear.
+  if (input.proseDebt && input.proseDebt.veredicto === 'excessiva') {
+    gaps.push({
+      kind: 'prose',
+      subject: 'regras em prosa',
+      detail: `${input.proseDebt.detail} — converta em check (Tan 2:58) ou declare \`prose.maxDebt\``,
+    });
+  }
+
+  // 8. pixel: inconsistência MEDIDA na imagem. Diferente do veredito visual
+  //    (que é de quem olha), aqui é dado: o nome diz escuro e a imagem é clara.
+  for (const p of input.pixelGaps ?? []) {
+    if (waivedItem(p.subject, input.waived)) continue;
+    gaps.push({ kind: 'pixel', subject: p.subject, detail: `${p.detail} (${p.measured})` });
+  }
+
+  // 9. card: critério da fonte sem CT no plano. O card manda (AGENTS §10 r.7);
+  //    critério não coberto é pendência, não silêncio.
+  for (const c of input.cardGaps ?? []) {
+    if (waivedItem(c.criterion, input.waived)) continue;
+    gaps.push({ kind: 'card', subject: c.criterion, detail: c.detail });
+  }
+
+  // 10. mapa de impacto: sem ele o plano não tem como cobrir "o que quebrou em
+  //     volta". `impactRequired` vem do contrato (`audit.impact.required`).
+  if (input.impactRequired && !input.impactGenerated) {
+    gaps.push({
+      kind: 'impact',
+      subject: 'impacto.md',
+      detail: 'mapa de impacto não gerado (`ai verify audit <ID> --impact` é pré-requisito do plano)',
+    });
+  }
+
+  return {
+    ok: gaps.length === 0,
+    gaps,
+    waived: input.waived,
+    summary:
+      gaps.length === 0
+        ? `portão ok (${input.plan?.cases.length ?? 0} CTs, ${input.matrix.totalCaptures} capturas inspecionadas)`
+        : `portão NÃO passou (${gaps.length} pendência(s))`,
+  };
+}
+
+/** Renderiza o resultado do portão para colar no laudo. */
+export function renderGate(report: GateReport): string {
+  const l: string[] = [];
+  l.push(report.ok ? `✅ auditoria: ${report.summary}` : `⛔ auditoria: ${report.summary}`);
+  for (const g of report.gaps) l.push(`  - [${g.kind}] ${g.subject}: ${g.detail}`);
+  if (report.waived.length > 0) {
+    l.push('');
+    l.push(`  ${report.waived.length} item(ns) dispensado(s) com motivo (n/a):`);
+    for (const w of report.waived.slice(0, 10)) l.push(`    - ${w.item}: ${w.reason.slice(0, 80)}`);
+  }
+  return l.join('\n');
+}

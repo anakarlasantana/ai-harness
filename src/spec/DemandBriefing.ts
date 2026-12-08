@@ -35,6 +35,12 @@ export interface DemandBriefingInput {
   specPath?: string;
   /** Branch de cada repo, quando conhecida. */
   branches?: Record<string, string>;
+  /**
+   * Comandos de verificação declarados pelo alvo
+   * (`.harness/context.json` → `audit.repos`). Sem isto, o briefing usa o
+   * fallback neutro — o harness não conhece repo de produto.
+   */
+  verificacaoDeclarada?: Record<string, { test?: string; typecheck?: string; lintJson?: string }>;
 }
 
 export interface DemandBriefing {
@@ -45,20 +51,42 @@ export interface DemandBriefing {
   semProva: string[];
 }
 
-/** Comandos base por repo — o que prova "não quebrou". */
-const VERIFICACAO_POR_REPO: Record<string, VerificationCommand[]> = {
-  'sin.backend': [
-    { prova: 'compila e tipa', command: 'npm run build', repo: 'sin.backend' },
-    { prova: 'testes unitários', command: 'npm run test', repo: 'sin.backend' },
-  ],
-  'sin.frontend': [
-    { prova: 'compila e tipa', command: 'npm run typecheck', repo: 'sin.frontend' },
-    { prova: 'testes unitários', command: 'npm run test -- --run', repo: 'sin.frontend' },
-  ],
-  'sin.sql': [
-    { prova: 'script é idempotente e tem rollback', command: 'revisar SQL à mão', repo: 'sin.sql' },
-  ],
-};
+/**
+ * Comandos de verificação por repo.
+ *
+ * HISTÓRICO: esta tabela começou com nomes de repo de um workspace específico
+ * embutidos no código — o que viola a regra de genericidade (existia porque o
+ * alvo não declarava). Agora a fonte é o `.harness/context.json` do alvo
+ * (`audit.repos.<repo>`), e o mapa abaixo é só um fallback neutro por tipo de
+ * script, sem nome de produto.
+ */
+const VERIFICACAO_POR_REPO: Record<string, VerificationCommand[]> = {};
+
+/** Fallback neutro: o que costuma provar "não quebrou" quando o alvo não declara. */
+const VERIFICACAO_PADRAO: VerificationCommand[] = [
+  { prova: 'compila e tipa', command: 'npm run build', repo: '<repo>' },
+  { prova: 'testes unitários', command: 'npm run test', repo: '<repo>' },
+];
+
+/** Resolve os comandos de verificação de um repo: contrato do alvo > fallback neutro. */
+export function verificacaoDoRepo(
+  repo: string,
+  declarado?: Record<string, { test?: string; typecheck?: string; lintJson?: string }>,
+): VerificationCommand[] {
+  const especifico = VERIFICACAO_POR_REPO[repo];
+  if (especifico) return especifico;
+
+  const doAlvo = declarado?.[repo];
+  if (doAlvo) {
+    const cmds: VerificationCommand[] = [];
+    if (doAlvo.typecheck) cmds.push({ prova: 'compila e tipa', command: doAlvo.typecheck, repo });
+    if (doAlvo.test) cmds.push({ prova: 'testes unitários', command: doAlvo.test, repo });
+    if (doAlvo.lintJson) cmds.push({ prova: 'lint', command: doAlvo.lintJson, repo });
+    if (cmds.length > 0) return cmds;
+  }
+
+  return VERIFICACAO_PADRAO.map((c) => ({ ...c, repo }));
+}
 
 export function buildDemandBriefing(input: DemandBriefingInput): DemandBriefing {
   const { demand, criterios } = input;
@@ -102,7 +130,7 @@ export function buildDemandBriefing(input: DemandBriefingInput): DemandBriefing 
 
   const comandos: VerificationCommand[] = [];
   const repos = new Set(demand.children.map((c) => c.repo).filter((r): r is string => Boolean(r)));
-  for (const repo of repos) comandos.push(...(VERIFICACAO_POR_REPO[repo] ?? []));
+  for (const repo of repos) comandos.push(...verificacaoDoRepo(repo, input.verificacaoDeclarada));
 
   linhas.push('## Prova exigida (pirâmide: código > runtime > prosa)');
   linhas.push('1. `git diff <base>...<branch> --stat` — o que mudou');

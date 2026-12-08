@@ -13,12 +13,62 @@ import type { DemandContext } from './DemandContext.js';
 
 export type AuditDecision = 'approved' | 'approved_with_restrictions' | 'changes_required';
 
+/** Motivo pelo qual um critério não tem artefato de prova. */
+export type MissingArtifactReason = 'before-artifact-architecture' | 'needs-user' | 'unavailable';
+
+export interface MissingArtifact {
+  reason: MissingArtifactReason;
+  /** Explicação objetiva do que falta. */
+  detail: string;
+}
+
+/** Candidata a base de uma branch, comparada com a ponta dela. */
+export interface BaseCandidate {
+  ref: string;
+  ahead: number;
+  behind: number;
+  containsTip: boolean;
+  /** `null` quando os conflitos não foram avaliados. */
+  conflicts: string[] | null;
+}
+
+export interface BaseBranchInfo {
+  repo: string;
+  branch: string;
+  status: string;
+  closest: string | null;
+  candidates: BaseCandidate[];
+}
+
+/** Falhas de teste comparadas com uma base. */
+export interface BaselineInfo {
+  baseRef: string;
+  introduced: string[];
+  preExisting: string[];
+  fixed: string[];
+  error?: string;
+}
+
+/** Descreve o motivo em linguagem humana. */
+export function describeReason(r: MissingArtifactReason): string {
+  switch (r) {
+    case 'before-artifact-architecture':
+      return 'anterior à arquitetura de artefatos';
+    case 'needs-user':
+      return 'requer ação do usuário';
+    case 'unavailable':
+      return 'indisponível';
+  }
+}
+
 export interface CriterionVerdict {
   criterio: KiroCriterion;
   /** `pass` | `fail` | `nao_verificado` — nunca "acho". */
   status: 'pass' | 'fail' | 'nao_verificado';
   /** Evidência que sustenta o status. */
   evidencia: string;
+  /** Quando presente, o critério não tem artefato: segue `nao_verificado`, com o motivo. */
+  semArtefato?: MissingArtifact;
 }
 
 export interface LaudoInput {
@@ -29,6 +79,10 @@ export interface LaudoInput {
   conduzidoPor?: string;
   /** Pendências declaradas. */
   pendencias?: string[];
+  /** Situação da base de cada branch avaliada. */
+  baseBranch?: BaseBranchInfo[];
+  /** Falhas de teste comparadas com a base. */
+  baseline?: BaselineInfo[];
 }
 
 /** Regra de decisão: nenhum `fail` e nenhum critério sem verificação → approved. */
@@ -61,7 +115,10 @@ export function buildLaudo(input: LaudoInput): string {
   l.push('| Critério | Status | Evidência |');
   l.push('| :--- | :---: | :--- |');
   for (const v of veredictos) {
-    l.push(`| ${v.criterio.id} | ${icone[v.status]} | ${v.evidencia || '—'} |`);
+    const evidencia = v.semArtefato
+      ? `sem artefato (${describeReason(v.semArtefato.reason)}): ${v.semArtefato.detail}`
+      : v.evidencia || '—';
+    l.push(`| ${v.criterio.id} | ${icone[v.status]} | ${evidencia} |`);
   }
   l.push('');
 
@@ -85,11 +142,56 @@ export function buildLaudo(input: LaudoInput): string {
     l.push('');
   }
 
+  if (input.baseBranch && input.baseBranch.length > 0) {
+    l.push('## Base da branch');
+    l.push('');
+    for (const b of input.baseBranch) {
+      l.push(`${b.repo} · ${b.branch} · status: ${b.status} · base mais próxima: ${b.closest ?? '—'}`);
+      l.push('');
+      l.push('| Base | À frente | Atrás | Contém a ponta | Conflitos |');
+      l.push('| :--- | ---: | ---: | :---: | :--- |');
+      for (const c of b.candidates) {
+        const conflitos =
+          c.conflicts === null ? 'não avaliado' : c.conflicts.length > 0 ? c.conflicts.join(', ') : '—';
+        l.push(`| ${c.ref} | ${c.ahead} | ${c.behind} | ${c.containsTip ? 'sim' : 'não'} | ${conflitos} |`);
+      }
+      l.push('');
+    }
+  }
+
+  if (input.baseline && input.baseline.length > 0) {
+    l.push('## Falhas de teste × base');
+    l.push('');
+    for (const b of input.baseline) {
+      l.push(
+        `base ${b.baseRef}: introduzidas ${b.introduced.length}, pré-existentes ${b.preExisting.length}, corrigidas ${b.fixed.length}`,
+      );
+      for (const t of b.introduced) l.push(`- ${t}`);
+      if (b.error) l.push(`erro: ${b.error}`);
+      l.push('');
+    }
+  }
+
+  // Só motivos que dependem de alguém entram aqui; 'unavailable' fica na tabela.
+  const paraVoce = veredictos.filter(
+    (v) => v.semArtefato?.reason === 'needs-user' || v.semArtefato?.reason === 'before-artifact-architecture',
+  );
+  if (paraVoce.length > 0) {
+    l.push('## Pendências para você');
+    l.push('');
+    for (const v of paraVoce) {
+      if (!v.semArtefato) continue;
+      l.push(`- ${v.criterio.id}: ${v.semArtefato.detail} (${describeReason(v.semArtefato.reason)})`);
+    }
+    l.push('');
+  }
+
   l.push('---');
   l.push('');
   l.push('**Limite declarado:** este laudo cobre o que é verificável por código e comando.');
   l.push('Fluxo com UI exige screenshot; comportamento com dados exige leitura do valor gravado.');
   l.push('Critério sem artefato fica `nao_verificado` — nunca é presumido.');
+  l.push('Critério sem artefato não bloqueia o laudo: fica registrado com o motivo e o veredito nunca é approved.');
 
   return l.join('\n');
 }
