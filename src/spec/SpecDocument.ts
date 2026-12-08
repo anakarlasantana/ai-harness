@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import { listKiroSpecs, readKiroSpec } from './KiroSpec.js';
 
 /**
  * Spec de uma feature: `spec/<ID>-<slug>/requisito.md`.
@@ -12,6 +13,10 @@ import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
  */
 export type SpecState = 'skeleton' | 'em-revisao' | 'aprovado' | 'rejeitado' | 'entregue';
 
+/** De onde a spec foi lida: pasta `spec/` do harness ou `.kiro/specs` do Kiro. */
+export type SpecSource = 'harness' | 'kiro';
+
+
 export interface SpecCriterion {
   id: string;
   texto: string;
@@ -21,6 +26,8 @@ export interface SpecCriterion {
 export interface SpecDocument {
   /** Pasta da spec (`spec/<ID>-<slug>`). */
   dir: string;
+  /** Formato de origem — decide se escrita é permitida. */
+  source: SpecSource;
   arquivo: string;
   front: Record<string, string>;
   corpo: string;
@@ -28,6 +35,7 @@ export interface SpecDocument {
   /** Hash do bloco de critérios — é o que a aprovação assina. */
   sha: string;
 }
+
 
 /**
  * Normalização do hash — **idêntica** à da aplicação
@@ -79,13 +87,69 @@ export function readSpecDocument(pasta: string): SpecDocument {
   const corpo = m[2] ?? '';
   const criterios = parseCriteria(corpo);
 
-  return { dir: pasta, arquivo, front, corpo, criterios, sha: criteriaSha(criterios) };
+  return { dir: pasta, source: 'harness', arquivo, front, corpo, criterios, sha: criteriaSha(criterios) };
 }
 
+/**
+ * Lê uma spec do Kiro (`.kiro/specs/<slug>/requirements.md`) e a adapta ao
+ * contrato do harness.
+ *
+ * Regras:
+ * - o **texto** de cada critério é preservado (é o que o humano aprova);
+ * - `front` é derivado do cabeçalho, não inventado;
+ * - `source: 'kiro'` impede que `writeSpecDocument` sobrescreva o arquivo do Kiro.
+ */
+export function readKiroSpecDocument(pasta: string): SpecDocument {
+  const kiro = readKiroSpec(pasta);
+
+  const criterios: SpecCriterion[] = kiro.criterios.map((c) => ({
+    id: c.id,
+    texto: c.texto,
+    prova: c.prova,
+  }));
+
+  const front: Record<string, string> = {
+    id: kiro.header.workItemId ?? path.basename(pasta).split('-')[0] ?? '',
+    tipo: kiro.header.demandType,
+    titulo: kiro.header.title,
+  };
+  if (kiro.header.repos.length > 0) front.repos = kiro.header.repos.join(',');
+  if (kiro.header.sprint) front.sprint = kiro.header.sprint;
+  front.estado = front.estado ?? 'em-revisao';
+
+  return {
+    dir: pasta,
+    source: 'kiro',
+    arquivo: kiro.arquivo,
+    front,
+    corpo: kiro.corpo,
+    criterios,
+    sha: criteriaSha(criterios),
+  };
+}
+
+/**
+ * Abre uma spec pelo caminho: `.kiro/specs` (Kiro) tem precedência quando o
+ * alvo declara `demands.specDir`, senão vale `spec/` do harness.
+ */
+export function openSpec(cwd: string, pasta: string): SpecDocument {
+  if (fs.existsSync(path.join(pasta, 'requirements.md'))) return readKiroSpecDocument(pasta);
+  return readSpecDocument(pasta);
+}
+
+
 export function writeSpecDocument(spec: SpecDocument): void {
+  // A spec do Kiro é propriedade do Kiro: o harness lê, nunca reescreve.
+  if (spec.source === 'kiro') {
+    throw new Error(
+      `${spec.arquivo}: spec do Kiro (pasta .kiro/specs) é somente leitura para o harness — edite no Kiro.`,
+    );
+  }
+
   const front = stringifyYaml(spec.front, { lineWidth: 100 });
   fs.writeFileSync(spec.arquivo, `---\n${front}---\n${spec.corpo}`, 'utf8');
 }
+
 
 /** Acrescenta uma seção no fim do corpo (histórico append-only). */
 export function appendHistory(spec: SpecDocument, linha: string): void {
@@ -100,18 +164,28 @@ export function appendHistory(spec: SpecDocument, linha: string): void {
   spec.corpo = novo;
 }
 
-/** Specs do alvo, ordenadas por id. */
-export function listSpecs(cwd: string): { id: string; estado: string; slug: string }[] {
+/** Specs do alvo, ordenadas por id. Inclui `spec/` (harness) e `.kiro/specs` (Kiro). */
+export function listSpecs(cwd: string): { id: string; estado: string; slug: string; source: SpecSource }[] {
+  const out: { id: string; estado: string; slug: string; source: SpecSource }[] = [];
+
+  for (const kiro of listKiroSpecs(cwd)) {
+    const header = readKiroSpec(kiro.dir).header;
+    out.push({
+      id: header.workItemId ?? kiro.slug.split('-')[0] ?? kiro.slug,
+      estado: 'em-revisao',
+      slug: kiro.slug,
+      source: 'kiro',
+    });
+  }
+
   const dir = path.join(cwd, 'spec');
   let entradas: fs.Dirent[] = [];
 
   try {
     entradas = fs.readdirSync(dir, { withFileTypes: true });
   } catch {
-    return [];
+    entradas = [];
   }
-
-  const out: { id: string; estado: string; slug: string }[] = [];
 
   for (const entrada of entradas) {
     if (!entrada.isDirectory()) continue;
@@ -125,26 +199,29 @@ export function listSpecs(cwd: string): { id: string; estado: string; slug: stri
       id: front.id ?? entrada.name,
       estado: front.estado ?? 'skeleton',
       slug: entrada.name,
+      source: 'harness',
     });
   }
 
   return out.sort((a, b) => a.id.localeCompare(b.id));
 }
 
+
 export function findSpec(cwd: string, id: string): SpecDocument {
-  const dir = path.join(cwd, 'spec');
   const disponiveis = listSpecs(cwd);
 
   const alvo = disponiveis.find((s) => s.id === id || s.slug.startsWith(`${id}-`));
 
   if (!alvo) {
     throw new Error(
-      `spec ${id} não encontrada em spec/. Disponíveis: ${disponiveis.map((s) => s.id).join(', ') || '(nenhuma)'}`,
+      `spec ${id} não encontrada em spec/ ou .kiro/specs/. Disponíveis: ${disponiveis.map((s) => s.id).join(', ') || '(nenhuma)'}`,
     );
   }
 
-  return readSpecDocument(path.join(dir, alvo.slug));
+  const base = alvo.source === 'kiro' ? path.join(cwd, '.kiro', 'specs') : path.join(cwd, 'spec');
+  return openSpec(cwd, path.join(base, alvo.slug));
 }
+
 
 export function slugify(texto: string): string {
   return texto
