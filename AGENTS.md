@@ -6,9 +6,38 @@ deles. O que muda por app é o `.harness/context.json` do alvo.
 
 ## Definition of Done (executável)
 
-`npm run check` tem de imprimir **cinco** linhas `ok` (cli, nomes, spec, plano +
-build/tipos) antes de qualquer commit. O hook `.githooks/pre-commit` roda o mesmo
-comando; nunca use `--no-verify`.
+`npm run check` tem de terminar com **EXIT 0** e imprimir **dezoito** linhas
+`tudo ok` antes de qualquer commit:
+
+```
+cli · names · spec · plan · base · audit · contract · audit-sprint ·
+audit-impact · audit-plan · audit-budget · audit-visual · audit-findings ·
+audit-state · audit-gate · audit-guard · audit-cli · audit-inputs ·
+docs · pixel · genericity · lesson-improve · audit-prose
+```
+
+O hook `.githooks/pre-commit` roda o mesmo comando; nunca use `--no-verify`.
+
+Os checks de auditoria rodam contra **fixtures reais** (plano de 25 CTs, laudo
+de auditoria, 21 capturas) e cada um tem **mutação negativa**: apagar a
+evidência tem de reprovar. Check que só sabe dizer "ok" não vale.
+
+`npm run check:mutation` é a prova mais forte e roda **fora** do `check` (é
+lento): copia um workspace real, deixa o portão verde e aplica 8 mutações —
+todas as 8 têm de reprovar.
+
+
+## A regra que organiza o repositório
+
+| Onde | O que fica |
+| :--- | :--- |
+| `src/` | **algoritmo** — como medir, comparar, decidir |
+| `.harness/context.json` do alvo | **política** — o que é pronto, quais comandos, quantas rodadas |
+| `.kiro/hooks/` do alvo | **interceptação** — bloquear antes, exigir revisão ao terminar |
+
+Se uma regra de negócio exigir código aqui, a declaração vazou. Se uma decisão
+de engenharia exigir editar o `src/`, ela não é do serviço.
+
 
 ## Idioma e nomenclatura
 
@@ -41,9 +70,11 @@ comando; nunca use `--no-verify`.
 | Preciso de | Vá para |
 | :--- | :--- |
 | comandos e termos | `docs/glossario.md` |
+| **o ciclo de auditoria** | `docs/auditoria.md` |
+| **arquitetura, premissas e as 3 camadas** | `docs/arquitetura.md` |
 | ciclo do teste ponta-a-ponta | `docs/verificacao-e-testes.md` |
 | esteira de requisitos (G1/G2) | `docs/esteira-de-requisitos.md` |
 | fluxo de correção (RW) | `docs/fluxo-de-rework.md` |
 | memória de erros (lições) | `docs/memoria-de-erros.md` |
-| arquitetura e pirâmide da confiança | `docs/arquitetura.md` |
+| mapa dos docs | `docs/README.md` |
 | como o alvo declara tudo | `.harness/context.json.example` |

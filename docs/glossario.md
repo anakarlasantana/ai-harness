@@ -49,6 +49,17 @@ ausente do CLI).
 | `ai verify ready` | roda o “definition of done” declarado | veredito | implementado |
 | `ai verify e2e` | roda as jornadas declaradas (+ digest) | `testRuns[]` | implementado |
 | `ai verify api` | persona de API (L1) | veredito | implementado |
+| `ai verify audit` | auditoria da demanda: testes × base, lint e tipos no diff, base da branch, sondas | laudo | implementado |
+| `ai verify audit --impact` | mapa de impacto: diff → símbolo (call-site) → controller → rota → tela; ruído agrupado | `.harness/audit/<ID>/impacto.md` | implementado |
+| `ai verify audit --plan` | valida o plano de testes: CT sem requisito, matriz vazia, impacto não citado | relatório | implementado |
+| `ai verify audit --branch` | branch × sprint (exit 3 = desatualizada, não audite) | relatório | implementado |
+| `ai verify audit --run` | executa os specs com orçamento por rodada (`--reauditoria "<motivo>"` abre nova) | `execucoes.log` | implementado |
+| `ai verify audit --visual-matrix` | matriz de evidência: claro/escuro por CT de UI, largura menor, inspeção declarada | relatório | implementado |
+| `ai verify audit --laudo` | laudo consolidado no formato do alvo + resumo para o card | `laudo.md` | implementado |
+| `ai verify audit --gate` | portão: impacto, resultado, inspeção, tema/largura, execução, seções (exit 1 = pendente) | veredito | implementado |
+| `ai verify audit --state` | grava o estado da demanda em `.harness/state/<ID>.md` | estado | implementado |
+| `ai verify audit --migrate-state <origem>` | importa estado legado para o `.harness` (nunca sobrescreve) | estado | implementado |
+| `ai verify audit --expectations <cmd...>` | julga um comando contra as expectativas do alvo (usado pelo hook) | exit 2 = bloqueado | implementado |
 | `ai verify proofs` | confere se cada `CA` tem prova resolvida | `rastreio.json` | implementado |
 | `ai fix <rwId>` | conduz um rework: fronteira, branch, dossiê | registro | implementado |
 | `ai fix <rwId> --verificar` | gates + veredito no registro | registro | implementado |
@@ -61,6 +72,7 @@ ausente do CLI).
 | `ai ops lessons capture` | registra uma lição a partir de um achado | `.harness/memory/` | implementado |
 | `ai ops lessons promote <id>` | sugere o diff que vira a lição em regra | relatório | implementado |
 | `ai ops lessons audit` | aponta lições incompletas e candidatas a promoção | relatório | implementado |
+| `ai ops lessons improve` | fila de melhoria: lição repetida sem prevenção vira **sugestão de check** (`--strict` = gate) | relatório | implementado |
 | `ai ops lessons relevant <objetivo>` | mostra o bloco que seria injetado no prompt | leitura | implementado |
 | `ai ops audit-prose` | mede a dívida de prosa: regras que deveriam ser lint | relatório | implementado |
 | `ai ops alloc` | mostra a alocação de agente e modelo por etapa | relatório | implementado |

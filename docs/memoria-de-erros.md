@@ -32,7 +32,7 @@ id: LES-2026-get-course-plan-disparado-2x-por
 origem: RW-2026-001
 sintoma: "GET /course-plan disparado 2x por linha no Portfolio"
 causa_raiz: "fetchMetadata sem cache por courseVersionId"
-arquivos: [sin.frontend/src/views/regional/course-plan/useCoursePlan.ts]
+arquivos: [<repo>/src/views/regional/course-plan/useCoursePlan.ts]
 tags: [duplicate-request, cache]
 prevencao:
   tipo: teste
@@ -56,6 +56,46 @@ achado (laudo / e2e / auditoria)
   → próxima task                 (recuperação injeta a lição certa)
   → x3 ocorrências → ai ops lessons promote  (sugere virar regra)
 ```
+
+### 4.1 O caminho de quem NÃO tem prevenção (`lessons improve`)
+
+A lição sem `prevencao` é o caso mais perigoso: ela existe, se repete e não
+protege ninguém. Antes ela ficava em prosa e voltava; agora entra numa fila
+priorizada por **recorrência**:
+
+```bash
+ai ops lessons improve            # fila + sugestão de check por lição
+ai ops lessons improve --strict   # exit 1 quando há acionável (gate de CI)
+ai ops lessons improve --min 3    # só o que repetiu 3x
+```
+
+O que a fila faz, em ordem:
+
+1. **descarta** `aposentada`;
+2. **separa** quem já tem prevenção (manda para `promote`);
+3. **exige recorrência** (`--min`, default 2: uma vez é acaso);
+4. **deriva o tipo de check** da causa raiz:
+
+| Causa raiz menciona | Vira | Por quê |
+| :--- | :--- | :--- |
+| import, dependência, camada | **regra** (lint) | análise estática resolve, sem rodar o produto |
+| segredo, token, permissão | **guard** | precisa **interromper** antes de acontecer |
+| tipo, `any`, contrato | **tipo** | o compilador é mais barato que o teste |
+| comportamento (o resto) | **teste** | só reproduzir o caminho prova |
+
+5. **pontua** (`ocorrências × 3` + arquivo conhecido + causa raiz específica).
+
+Nada é escrito: a saída é o **plano** (o quê, por quê, com qual prioridade). A
+escrita continua em `promote --emit`, com decisão humana.
+
+### 4.2 A dívida de prosa entra no laudo
+
+`ProseGate` mede, no arquivo de regras do alvo, quantas regras **já poderiam ser
+check**. Isso aparece no laudo como número e `arquivo:linha` — não como
+recomendação genérica. Se o alvo declarar `audit.prose.maxDebt`, a dívida
+**excessiva** vira pendência do portão; sem declaração, é registrada sem
+bloquear (a política é do serviço).
+
 
 ## 5. Recuperação seletiva
 

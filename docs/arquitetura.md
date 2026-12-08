@@ -4,7 +4,7 @@ O harness é o **compilador de confiança**: recebe intenção e produz artefato
 verificáveis. Ele não decide *o que* construir — decide *como* garantir que o
 agente acerte, e o que impede o mesmo erro de voltar.
 
-## Princípio central: a pirâmide da confiança
+## 1. Princípio central: a pirâmide da confiança
 
 De Lauren Tan ("All Code Is Slop (Except Mine)", AI Engineer CODE 2026, 2:02):
 
@@ -18,66 +18,163 @@ De Lauren Tan ("All Code Is Slop (Except Mine)", AI Engineer CODE 2026, 2:02):
 > "Turn a correction into a **deterministic check** instead of another line in
 > AGENTS.md." (2:58)
 
-**Consequência para o código deste repositório:** toda correção de agente deve
-virar artefato da camada 1, nunca uma linha a mais de prosa. É por isso que
-`LessonPromoter` existe e por isso `ProseAuditor` mede a dívida de prosa.
+**Consequência para este repositório:** toda correção de agente vira artefato da
+camada 1, nunca uma linha a mais de prosa. É por isso que `LessonPromoter`
+existe, por isso `ProseAuditor` mede a dívida de prosa, e por isso cada defeito
+encontrado na construção deste módulo virou um `check-*.mjs`.
 
-## Fluxo
+## 2. A fronteira de três camadas (a regra que organiza tudo)
+
+A decisão que permite o mesmo binário servir Kiro, Cline, Claude, Codex — e o
+próximo produto do time:
+
+| Onde | O que fica | Dono | Exemplo |
+| :--- | :--- | :--- | :--- |
+| **`src/`** (fábrica) | **algoritmo**: como medir, comparar, decidir | este repositório | `ImpactAnalyzer` percorre diff → chamador → rota → tela |
+| **`.harness/context.json`** (alvo) | **política**: o que é pronto, quais comandos, quantas rodadas, o que é proibido | o serviço | "no IN, sprint é `Sprint-(\d{4}-\d{3})`" |
+| **`.kiro/hooks/`** (alvo) | **interceptação**: bloquear antes da ação, exigir revisão ao terminar | o runtime do agente | `guard.sh` (88 linhas) chama `ai verify audit --expectations` |
+
+> **Regra de negócio no harness ⇒ a declaração vazou.**
+> **Decisão de engenharia que exige editar `src/` no alvo ⇒ não é do serviço.**
+> `check-genericity` reprova nome de produto em `src/`.
+
+Prova prática: um segundo workspace roda o ciclo completo com **zero linha de
+código nova** — só um `context.json` diferente (outro padrão de CT, outra rota,
+outras regras de bloqueio, outra base de branch).
+
+
+
+## 3. Os quatro estágios do fluxo
 
 ```
-requisito (spec)  →  contexto mínimo (graphify)  →  plano
-achado (rework/QA) →  lição + prevenção          →  check executável
-lição promovida    →  LessonPromoter             →  teste | lint | guard | tipo
+1. REQUISITO      card (ADO) → spec → plano de testes
+                  gate humano (TTY) + DoR de máquina + cobertura do card
+        ↓
+2. IMPLEMENTAÇÃO  TDD / prove-it: teste que falha antes, passa depois
+                  diff pequeno, uma tarefa por wave
+        ↓
+3. VERIFICAÇÃO    determinístico (0 crédito) → runtime (probes, e2e) → julgamento
+                  ← é aqui que `src/audit/` vive
+        ↓
+4. FECHAMENTO     laudo com portão + lição promovida a check
+                  hook `Stop` não deixa terminar com portão pendente
 ```
 
-## Componentes
+## 4. O ciclo de auditoria (o que o alvo conduz)
 
-| Módulo | Papel | Camada da pirâmide |
+```
+--branch → --impact → [plano] → --plan → --run → --visual-matrix → --laudo → --gate → --state
+```
+
+| Etapa | Garante | Não faz |
 | :--- | :--- | :--- |
-| `context/GraphQuery` + `GraphContext` | subgrafo focado antes de ler arquivo (~300 tokens vs ~1.600) | 1 (código como entrada) |
+| `--branch` | a branch auditada é a que será entregue | atualizar a branch (exit 3 = pare) |
+| `--impact` | cada área afetada é conhecida (base = sprint mais próxima) | provar que a área foi testada |
+| `--plan` | todo CT cita requisito e o impacto está coberto | julgar se o caso é bom |
+| `--run` | ninguém reexecuta até "passar" (3/rodada, isolado por CT) | escolher o critério de sucesso |
+| `--visual-matrix` | matriz de captura + inspeção declarada + **medição de pixel** | **ver** a imagem |
+| `--laudo` | nenhum PASS sem artefato; formato do alvo | publicar no card |
+| `--gate` | as dez famílias de pendência foram checadas | liberar merge |
+
+### As três entradas que o laudo **não** inventa
+
+O coração da honestidade do módulo — cada uma existe porque um laudo real (ou a
+revisão deste código) mostrou o risco de presumir:
+
+| Arquivo | Se faltar | Por que assim |
+| :--- | :--- | :--- |
+| `resultado-ct.json` | CT = `⏭️ INCONCLUSIVO` | antes, `pass` era inferido por **citar o id no texto** |
+| `achados.json` + medição | "Problemas" só com o que foi medido | o array de achados existia e **nunca era preenchido** |
+| `card.json` | cobertura não conferida (com ele, AC sem CT = pendência) | o card é a fonte, não o plano |
+
+
+## 5. Componentes
+
+| Módulo | Papel | Camada |
+| :--- | :--- | :--- |
+| `context/GraphQuery` + `GraphContext` | subgrafo focado antes de ler arquivo (~300 tokens vs ~1.600) | 1 |
 | `context/LocalContextLoader` | contrato `.harness/context.json` — o repositório é o sistema de registro | 1 |
 | `memory/LessonStore` + `LessonRetriever` | memória episódica e semântica, com teto por prompt | 1 |
 | `memory/LessonPromoter` | lição → artefato executável (`promote`) | 1 |
-| `context/ProseAuditor` | regra em prosa → regra de lint (`audit-prose`) | 1 |
+| `memory/LessonImprover` | lição repetida **sem** prevenção → sugestão de check (`improve`) | 1 |
+| `context/ProseAuditor` + `audit/ProseGate` | prosa → lint; dívida medida no laudo | 1 |
 | `context/AgentAllocator` | agente + modelo por etapa, **com trava de qualidade** | custo |
-| `spec/KiroSpec` + `DemandContext` | lê a spec do Kiro e o tipo de demanda do ADO | 1 |
+| `spec/KiroSpec` + `DemandContext` | spec do Kiro e tipo de demanda do ADO | 1 |
 | `engine/QALoop` + `E2ERunner` | verificação executada, não opinada | 2 |
 | `spec/HumanApproval` | gate humano (TTY); agente e CI recusados | guardrail |
 
-## Trava de qualidade
+### Auditoria (`src/audit/`) — 17 motores, cada um contra um defeito medido
+
+| Módulo | Defeito que resolve |
+| :--- | :--- |
+| `AuditContract` | campo desconhecido em `audit` era **ignorado em silêncio** |
+| `SprintResolver` | branch nascida de sprint antiga (laudo condicionado ao push) |
+| `ImpactAnalyzer` | **537 falsos positivos** por homônimo (`execute`, `findAll`) |
+| `TestPlanParser` | CT sem requisito; tabela errada lida; tabela de 2 colunas descartada |
+| `RunBudget` | orçamento esgotado deixou **6 casos INCONCLUSIVO** |
+| `EvidenceMatrix` | captura sem par claro/escuro, sem 1366, não inspecionada |
+| `PngReader` + `PixelInspector` | captura trocada, tema não aplicado, região clara no escuro — **medido sem ver** |
+| `CaseResults` | `pass` inferido por **citar o id no texto** (o defeito mais grave) |
+| `FindingsFile` | `const achados = []` nunca preenchido → "nenhum achado" sempre |
+| `CardCoverage` | **10 ACs do card, 6 no plano** → 4 desapareciam em silêncio |
+| `FindingClassifier` | `INCONCLUSIVO` convivendo com P0 |
+| `StateStore` | contexto perdido entre sessões; migração sobrescrevia decisão |
+| `AuditGate` | laudo que fecha sem portão (10 famílias de pendência) |
+| `AuditLaudo` | laudo na prosa do harness, não do alvo; seções faltando |
+| `GuardExpectations` | agente que se autoriza (`push --force` liberado por "autorizo push") |
+
+## 6. Definição de pronto (executável, não em prosa)
+
+```bash
+npm run check          # 18 checks · ~430 asserções · EXIT 0
+npm run check:mutation # a tese: 8 mutações num workspace real (8/8 reprovam)
+```
+
+Os checks de auditoria rodam contra **fixtures reais** (plano de 25 CTs, laudo
+de auditoria, 21 capturas) e cada um tem **mutação negativa**. Portão que só
+sabe dizer "ok" é decoração.
+
+## 7. Trava de qualidade
 
 Economia de crédito só vale onde a verificação sustenta:
 
 - etapa de **julgamento** (`spec`, `plan`, `review`, `rework`, `ship`,
   `constraints`, `design`) **nunca** desce para `fast`;
-- enquanto houver lição `incompleta` (sem prevenção), `code` **não** usa o modelo
-  mais barato.
+- enquanto houver lição `incompleta` (sem prevenção), `code` **não** usa o
+  modelo mais barato;
+- o ciclo de auditoria inteiro é **0 crédito** — o modelo entra só na revisão de
+  código (personas) e na inspeção visual das imagens.
 
 > "If your inner coding loop produces slop, then automating that loop just
 > produces more slop, and you need to throw more and more and more tokens at the
 > problem." — Tan, 15:32
 
-## Genericidade
+## 8. Genericidade
 
-O harness **não conhece** o alvo. Nenhum nome de modelo, framework ou container
-vive no `src/`: tudo vem do `.harness/context.json` do alvo. O mesmo binário serve
-Kiro, OpenAI ou Claude — o que muda é o contrato.
+Nenhum nome de modelo, framework, container ou produto vive no `src/` —
+`check-genericity` reprova. O que muda por alvo é o contrato. Um fallback
+apontando para a máquina de quem escreveu o harness seria falha de
+genericidade: em outra máquina o prompt sairia sem persona e sem regra, em
+silêncio. Por isso a resolução de templates falha de forma explícita.
 
-Um caminho de fallback apontando para a máquina de quem escreveu o harness seria
-uma falha de genericidade: em outra máquina o prompt sairia sem persona e sem
-regra, em silêncio. Por isso a resolução de templates falha de forma explícita.
+## 9. Guardrails
 
-## Guardrails
-
-- Aprovação de spec e plano é humana (TTY). `HARNESS_AGENT`, `CLINE_*` e `CI` são
-  recusados de propósito.
+- Aprovação de spec e plano é humana (TTY). `HARNESS_AGENT`, `CLINE_*` e `CI`
+  são recusados de propósito.
 - O agente não edita `AGENTS.md`, `.clinerules/**` nem o próprio contrato para
-  fazer gate passar. Regra que o agente edita não é regra.
+  fazer gate passar. **Regra que o agente edita não é regra.**
+- Autorização de commit/push só vale pela frase do **usuário**, com escopo e
+  prazo. Mesmo autorizado, `push --force` e `cat .env` continuam bloqueados:
+  autorização libera capacidade, não remove limite de dano.
 - `promote` e `--to-repo` geram artefato; nada é aplicado sem `--emit`.
 
-## Referências
+## 10. Referências
 
-- Lauren Tan, *All Code Is Slop (Except Mine)* — AI Engineer CODE, 11/nov/2026.
+- **Lauren Tan**, *All Code Is Slop (Except Mine)* — AI Engineer CODE, 11/nov/2026
+  - **2:02** pirâmide da confiança (código > runtime > prosa)
+  - **2:58** "correção vira check determinístico, não linha no AGENTS.md"
+  - **15:32** slop no loop interno se multiplica com automação
+  - **pitfall #13** "compilar só prova que compila; exija evidência real"
 - OpenAI, *Harness engineering* — "repository knowledge is the system of record".
 - Anthropic, *Building effective agents* — ACI, poka-yoke, padrões simples.
 - Anthropic, *Effective context engineering* — contexto como recurso finito.

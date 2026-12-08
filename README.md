@@ -37,6 +37,46 @@ Flags comuns: `--provider kiro|openai|claude` · `--templates <path>` ·
 
 Diagnóstico: `ai ops doctor [--probe]` · `ai ops models`.
 
+## Auditoria de demanda (o ciclo completo)
+
+O harness conduz a auditoria e entrega **laudo com portão** — tudo determinístico
+(0 crédito de modelo). A política é do alvo; o algoritmo é daqui.
+
+```bash
+# na raiz do SEU repositório
+ai verify audit <ID> --branch --iteration '<Iteration Path>'   # exit 3 = não audite
+ai verify audit <ID> --impact --repo <repo>                   # base = sprint mais próxima
+#   (o agente escreve .harness/audit/<ID>/plano-testes.md, card.json, achados.json)
+ai verify audit <ID> --plan                                   # CT × requisito × card × impacto
+ai verify audit <ID> --run                                    # 3 rodadas, isoladas por CT
+ai verify audit <ID> --visual-matrix                          # matriz + medição de pixel
+ai verify audit <ID> --laudo                                  # laudo no formato do alvo
+ai verify audit <ID> --gate                                   # exit 1 = não terminou
+ai verify audit <ID> --state                                  # estado da demanda
+```
+
+**Nenhum PASS sem artefato.** O resultado de cada CT vem de
+`resultado-ct.json` (execução real); ausência ⇒ `⏭️ INCONCLUSIVO`. Achados vêm
+de `achados.json` + o que a medição detecta. Critério do card sem CT no plano é
+pendência. Detalhes em [docs/auditoria.md](docs/auditoria.md).
+
+### O que o harness mede sozinho
+
+| Medição | O que garante |
+| :--- | :--- |
+| mapa de impacto | diff → quem chama (call-site) → controller → rota → tela; ruído agrupado |
+| branch × sprint | a branch auditada é a que será entregue |
+| orçamento | 3 rodadas por auditoria; só conta execução que rodou teste |
+| matriz visual | captura em claro **e** escuro, largura menor, inspeção declarada |
+| pixel | tema coerente com o nome, tema realmente aplicado, região clara no escuro |
+| portão | 10 famílias de pendência; `n/a <item>: <motivo>` como dispensa explícita |
+
+### O que ele deliberadamente **não** faz
+
+- **não interpreta a imagem** — mede luminância e regiões; contraste "feio" é de quem olha;
+- **não interrompe tool call** — julga (`--expectations`, exit 2); quem bloqueia é o hook do alvo;
+- **não publica nada** — o resumo para o card é rascunho.
+
 ## Qualidade do proprio harness
 
 ```bash

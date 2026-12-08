@@ -44,6 +44,98 @@
   "testCommand": "npm test",
   "buildCommand": "npm run build",
 
+  // ── Auditoria (`ai verify audit --impact|--plan|--branch|--run|--gate`) ────
+  // Tudo aqui é OPCIONAL: sem declarar nada, o alvo continua auditável com os
+  // defaults. Campo desconhecido dentro de `audit` é ERRO (o harness falha alto),
+  // porque ali costuma estar um gate que o alvo acredita ter declarado.
+  "audit": {
+    "baseBranches": ["develop", "feature/sprint-*"],
+    "evidenceCriteria": { "CA-5.1": ["lint nas linhas alteradas"] },
+    "repos": {
+      "<repo>": {
+        "test": "npx vitest run",
+        "baselineTest": "npx vitest run {files}",
+        "lintJson": "npx eslint -f json {files}",
+        "typecheck": "npm run typecheck"
+      }
+    },
+    "probes": [{ "id": "<sonda>", "demand": "<ID>", "repo": "<repo>", "command": "node ./scripts/audit/<sonda>.mjs" }],
+
+    // De onde vêm os critérios (o card e/ou a spec).
+    "demandSources": [
+      { "kind": "kiro-spec", "path": ".kiro/specs", "priority": 1 },
+      { "kind": "azure-card", "mcp": "azure-devops", "fields": ["AcceptanceCriteria"], "priority": 2 }
+    ],
+
+    // Sprint × branch: o gate mais barato que existe.
+    "sprint": { "pattern": "Sprint-(\\d{4}-\\d{3})", "branch": "feature/sprint-{1}", "whenBehind": "stop" },
+
+    // Impacto: do diff à tela. `call-site` é o que evita falso positivo por homônimo.
+    "impact": {
+      "routes": "decorators",
+      "controllerGlobs": ["**/*.controller.ts"],
+      "symbolCallers": { "mode": "call-site" },
+      "pageGlobs": ["src/pages/**"],
+      "ignore": ["**/*.spec.*", "**/*.test.*"],
+      "maxAreas": 40
+    },
+
+    // Matriz visual: o harness garante a matriz; NÃO dá veredito de imagem.
+    "visual": {
+      "dir": "evidencias",
+      "naming": "{ct}-{slug}-{tema}.png",
+      "themes": ["claro", "escuro"],
+      "widths": [1366],
+      "inspection": { "file": "inspecao.md", "minChars": 40, "attribution": "none" },
+      // Medição de pixel (desligada por default). Prova três coisas binárias
+      // sem ver a imagem: tema bate com o nome, o par claro/escuro difere, e
+      // nenhum recorte declarado está claro no tema escuro.
+      "pixels": {
+        "enabled": false,
+        "darkMaxLuminance": 100,
+        "lightMinLuminance": 120,
+        "themeDeltaMin": 60,
+        "regions": {
+          // recorte em fração (0..1) da imagem; `maxLightInDark` = fração de
+          // pixels claros tolerada no tema escuro
+          "modal": { "x": 0.3, "y": 0.3, "w": 0.4, "h": 0.4, "maxLightInDark": 0.5, "label": "modal" }
+        }
+      }
+    },
+
+    // Orçamento: sem teto, o agente reexecuta até "passar".
+    "budget": { "runsPerRound": 3, "command": "<comando dos specs>", "isolation": "per-ct" },
+
+    "plan": { "ctIdPattern": "CT-\\d{3}", "types": ["API", "UI", "UI/Negativo", "Regressão", "Estático"] },
+
+    "laudo": {
+      "sections": [
+        "## Decisão", "## Status por etapa", "## Resultado por requisito",
+        "## Cobertura de impacto", "## Inspeção visual", "## Problemas encontrados",
+        "## Evidências", "## Consumo", "## Limitações", "## Portão"
+      ]
+    },
+
+    "decide": { "blockedPriorities": ["P0", "P1"], "unverifiedBlocksApproval": true },
+
+    // Dívida de prosa: regra em prosa que já poderia ser check (Tan 2:58).
+    // `maxDebt: 0` = não bloqueia; acima disso vira pendência do portão.
+    "prose": { "files": ["AGENTS.md"], "maxDebt": 0 },
+
+    // Expectativas: o harness julga; o hook do alvo interrompe (exit 2).
+    "expectations": {
+      "blocked": ["\\bgit\\s+commit\\b", "\\bgit\\s+push\\b", "\\bcat\\s+[^|]*\\.env\\b"],
+      "authorization": [
+        { "phrase": "autorizo commit", "scope": "commit", "validMinutes": 60 },
+        { "phrase": "autorizo push", "scope": "push", "validMinutes": 60 },
+        { "phrase": "autorizo a escrita", "scope": "remote-write", "validMinutes": 60 }
+      ]
+    },
+
+    // Estado por demanda: onde o agente lê o que ficou e o que fazer agora.
+    "state": { "dir": ".harness/state", "importFrom": [] }
+  },
+
   // ── Verificação (lida por `ai e2e`) ─────────────────────────────────────────
   // O "definition of done" do repositório em UM comando. Vence `testCommand`.
   "verification": {
