@@ -51,6 +51,54 @@ const LocalConfigSchema = z.object({
   /** Which MCP tools each stage is allowed to use, e.g. { design: ["figma.get_design_context"] }. */
   mcpTools: z.record(z.string(), z.array(z.string())).optional(),
 
+  // ── Alocação de agente e modelo por etapa (pirâmide da confiança) ──────────
+  // O harness não conhece nomes de modelo: o alvo declara o catálogo.
+  agents: z
+    .object({
+      catalog: z.array(z.string()).optional(),
+      byStage: z.record(z.string(), z.any()).optional(),
+      byDemand: z.record(z.string(), z.record(z.string(), z.any())).optional(),
+    })
+    .optional(),
+
+  // ── Memória de erros (lições aprendidas com prevenção verificável) ────────
+  lessons: z
+    .object({
+      enabled: z.boolean().optional(),
+      dir: z.string().optional(),
+      index: z.string().optional(),
+      maxPerPrompt: z.number().int().positive().optional(),
+      maxTokens: z.number().int().positive().optional(),
+      promoteAfterOccurrences: z.number().int().positive().optional(),
+    })
+    .optional(),
+
+  // ── Knowledge graph (consultado antes de ler arquivos) ────────────────────
+  graphify: z
+    .object({
+      enabled: z.boolean().optional(),
+      command: z.string().optional(),
+      budgetTokens: z.number().int().positive().optional(),
+      timeoutMs: z.number().int().positive().optional(),
+      graphFile: z.string().optional(),
+      scope: z.record(z.string(), z.string()).optional(),
+    })
+    .optional(),
+
+  // ── Tipos de demanda (Improvement, User Story, Ticket) ────────────────────
+  demands: z
+    .object({
+      ado: z.record(z.string(), z.any()).optional(),
+      types: z.record(z.string(), z.any()).optional(),
+      specDir: z.string().optional(),
+      naming: z.string().optional(),
+    })
+    .optional(),
+
+  // ── Workspace multi-repo (raiz) e comandos por repo ───────────────────────
+  workspaceRoot: z.string().optional(),
+  repos: z.record(z.string(), z.any()).optional(),
+
   // ── Verificação (prontidão e ponta-a-ponta) ────────────────────────────────
   /**
    * `verification.readiness.command` é o "definition of done" do repositório

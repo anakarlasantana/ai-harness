@@ -42,11 +42,17 @@ export class ContextAssembler {
   buildSystemPrompt(
     stage: StageName,
     task?: ExecutionRecord,
-    options: { hasTools?: boolean } = {},
+    options: { hasTools?: boolean; lessons?: string } = {},
   ): string {
     const base = this.stageBasePrompt(stage);
 
     const parts: string[] = [base];
+
+    // Lições do repositório: entram ANTES das regras locais, porque são
+    // conhecimento acumulado e não convenção — e são o que evita repetir erro.
+    if (options.lessons && options.lessons.trim().length > 0) {
+      parts.push(options.lessons.trim());
+    }
 
     // Rework: inject the entire rework/bug timeline for full context recovery.
     if (stage === 'rework' && task && task.qaFeedbackHistory.length > 0) {
@@ -180,8 +186,14 @@ function resolveTemplatesRoot(explicit?: string): string {
   for (const c of candidates) {
     if (fs.existsSync(c)) return c;
   }
-  // Last resort: original harness location.
-  return path.resolve(here, '../../../../harness');
+
+  // Falhar de forma explicita. Um caminho de fallback para a maquina de quem
+  // escreveu o harness o transformaria em ferramenta pessoal, nao em fabrica:
+  // em outra maquina o prompt sairia sem persona e sem regra, silenciosamente.
+  throw new Error(
+    `Templates do harness nao encontrados. Procurado em: ${candidates.join(', ')}. `+
+      'Defina KIRO_TEMPLATES_PATH ou passe --templates.',
+  );
 }
 
 /** Read a Markdown file and strip a leading YAML frontmatter block. */

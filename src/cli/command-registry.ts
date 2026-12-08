@@ -31,6 +31,7 @@ import {
 } from '../providers/diagnostics.js';
 import type { LLMProvider } from '../providers/LLMProvider.js';
 import { startDashboard } from './dashboard-server.js';
+import { registerLessonsCommands } from './lessons-commands.js';
 import { registerFixCommand } from './fix-commands.js';
 import { registerProofsCommand } from './verify-proofs-commands.js';
 import { registerApiCommand, registerE2ECommand, runE2ECommand } from './verify-commands.js';
@@ -622,6 +623,8 @@ export function registerCommands(program: Command, env: AppEnv): void {
   asDoctor(ops.command('doctor'));
   asModels(ops.command('models'));
   asDashboard(ops.command('dashboard'));
+  registerLessonsCommands(ops);
+
 
   // ── Nomes antigos (ocultos): funcionam, avisam e saem na próxima versão ────
 

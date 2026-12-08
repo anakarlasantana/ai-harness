@@ -44,4 +44,6 @@ comando; nunca use `--no-verify`.
 | ciclo do teste ponta-a-ponta | `docs/verificacao-e-testes.md` |
 | esteira de requisitos (G1/G2) | `docs/esteira-de-requisitos.md` |
 | fluxo de correção (RW) | `docs/fluxo-de-rework.md` |
+| memória de erros (lições) | `docs/memoria-de-erros.md` |
+| arquitetura e pirâmide da confiança | `docs/arquitetura.md` |
 | como o alvo declara tudo | `.harness/context.json.example` |

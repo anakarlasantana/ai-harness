@@ -21,7 +21,7 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GLOSSARIO = path.join(RAIZ, 'docs', 'glossario.md');
 const CLI = path.join(RAIZ, 'dist', 'index.js');
 
-/** Comandos que o CLI expõe: folhas (`topo sub`) e comandos sem filhos. */
+/** Comandos que o CLI expõe: folhas (até dois níveis) e comandos sem filhos. */
 function comandosDoCli() {
   const visiveis = new Set();
   const topo = listar(CLI, []);
@@ -30,15 +30,27 @@ function comandosDoCli() {
     const sub = listar(CLI, [nome]);
 
     // Quem tem filhos é namespace: o glossário declara as folhas, não o pai.
-    if (sub.length > 0) {
-      for (const s of sub) visiveis.add(`${nome} ${s}`);
-    } else {
+    if (sub.length === 0) {
       visiveis.add(nome);
+      continue;
+    }
+
+    for (const s of sub) {
+      // Neto (ex.: `ops lessons list`): desce mais um nível antes de decidir.
+      const netos = listar(CLI, [nome, s]);
+
+      if (netos.length === 0) {
+        visiveis.add(`${nome} ${s}`);
+        continue;
+      }
+
+      for (const n of netos) visiveis.add(`${nome} ${s} ${n}`);
     }
   }
 
   return visiveis;
 }
+
 
 function listar(bin, args) {
   let saida = '';

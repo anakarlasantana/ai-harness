@@ -57,6 +57,14 @@ ausente do CLI).
 | `ai ops models` | modelos que o endpoint expõe | relatório | implementado |
 | `ai ops index` | mapa do repositório | `.harness/context/repo-map.md` | implementado |
 | `ai ops dashboard` | monitor local | servidor HTTP | implementado |
+| `ai ops lessons list` | lista a memória de erros (estado, ocorrências, prevenção) | leitura | implementado |
+| `ai ops lessons capture` | registra uma lição a partir de um achado | `.harness/memory/` | implementado |
+| `ai ops lessons promote <id>` | sugere o diff que vira a lição em regra | relatório | implementado |
+| `ai ops lessons audit` | aponta lições incompletas e candidatas a promoção | relatório | implementado |
+| `ai ops lessons relevant <objetivo>` | mostra o bloco que seria injetado no prompt | leitura | implementado |
+| `ai ops audit-prose` | mede a dívida de prosa: regras que deveriam ser lint | relatório | implementado |
+| `ai ops alloc` | mostra a alocação de agente e modelo por etapa | relatório | implementado |
+
 
 ## Nomes depreciados (ocultos, com aviso)
 

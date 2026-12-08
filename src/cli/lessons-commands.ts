@@ -1,0 +1,302 @@
+import type { Command } from 'commander';
+import { log } from '../core/logger.js';
+import { LocalContextLoader } from '../context/LocalContextLoader.js';
+import { LessonStore } from '../memory/LessonStore.js';
+import { LessonRetriever } from '../memory/LessonRetriever.js';
+import { LessonPromoter, buildLessonsDocPatch } from '../memory/LessonPromoter.js';
+import { ProseAuditor } from '../context/ProseAuditor.js';
+import { AgentAllocator, type AgentsConfig } from '../context/AgentAllocator.js';
+import type { KiroDemandType } from '../spec/KiroSpec.js';
+import fs from 'node:fs';
+import path from 'node:path';
+
+/**
+ * Comandos da memória de erros (`ai ops lessons`).
+ *
+ * Os comandos **leem** o contrato do alvo (`.harness/context.json → lessons`)
+ * e nunca promovem regra sozinhos: `promote` apenas sugere o diff. Regra que o
+ * agente edita não é regra.
+ */
+export function registerLessonsCommands(ops: Command): void {
+  const lessons = ops
+    .command('lessons')
+    .description('Memória de erros: lista, captura, promove e audita as lições aprendidas');
+
+  lessons
+    .command('list')
+    .description('Lista as lições (estado, ocorrências, prevenção)')
+    .option('--state <state>', 'filtra por estado (incompleta|ativa|promovida|aposentada)')
+    .option('--tag <tag>', 'filtra por tag')
+    .option('--json', 'saída em JSON')
+    .action((opts: { state?: string; tag?: string; json?: boolean }) => {
+      const store = storeFromCwd();
+      let itens = store.all().map((l) => l.front);
+
+      if (opts.state) itens = itens.filter((l) => l.estado === opts.state);
+      if (opts.tag) itens = itens.filter((l) => l.tags.includes(opts.tag as string));
+
+      if (opts.json) {
+        process.stdout.write(`${JSON.stringify(itens, null, 2)}\n`);
+        return;
+      }
+
+      if (itens.length === 0) {
+        log.info('Nenhuma lição registrada.');
+        return;
+      }
+
+      log.info(`${itens.length} lição(ões) — índice em ${store.indexFile}`);
+      for (const l of itens) {
+        const prevencao = l.prevencao
+          ? `${l.prevencao.tipo}:${l.prevencao.referencia}`
+          : 'SEM PREVENÇÃO';
+        log.info(`  ${l.id} · ${l.estado} · x${l.ocorrencias} · ${prevencao}`);
+        log.debug(`     ${l.sintoma}`);
+      }
+    });
+
+  lessons
+    .command('capture')
+    .description('Registra uma lição a partir de um achado (rework, QA ou auditoria)')
+    .option('--origem <id>', 'origem do achado (RW-2026-001, 59151, task)')
+    .option('--sintoma <texto>', 'o que se observa quando o erro acontece')
+    .option('--causa <texto>', 'a causa raiz (não o lugar)')
+    .option('--arquivo <path...>', 'arquivos que participam do erro')
+    .option('--tag <tag...>', 'tags para recuperação')
+    .option('--prevencao-tipo <tipo>', 'teste | regra | guard | tipo')
+    .option('--prevencao-ref <ref>', 'arquivo:linha, teste ou chave da regra')
+    .action(
+      (opts: {
+        origem?: string;
+        sintoma?: string;
+        causa?: string;
+        arquivo?: string[];
+        tag?: string[];
+        prevencaoTipo?: string;
+        prevencaoRef?: string;
+      }) => {
+        if (!opts.sintoma || !opts.causa) {
+          log.err('Informe --sintoma e --causa.');
+          process.exitCode = 1;
+          return;
+        }
+
+        const prevencao =
+          opts.prevencaoTipo && opts.prevencaoRef
+            ? {
+                tipo: opts.prevencaoTipo as 'teste' | 'regra' | 'guard' | 'tipo',
+                referencia: opts.prevencaoRef,
+              }
+            : undefined;
+
+        const resultado = storeFromCwd().capture({
+          sintoma: opts.sintoma,
+          causaRaiz: opts.causa,
+          origem: opts.origem,
+          arquivos: opts.arquivo ?? [],
+          tags: opts.tag ?? [],
+          prevencao,
+        });
+
+        if (resultado.repetida) {
+          log.warn(`${resultado.id}: causa já registrada — ocorrências incrementadas.`);
+        } else {
+          log.ok(`${resultado.id}: lição capturada (${resultado.estado}).`);
+        }
+
+        if (resultado.estado === 'incompleta') {
+          log.warn(
+            'Sem prevenção: a lição NÃO será injetada no contexto até apontar o que impede a repetição.',
+          );
+        }
+      },
+    );
+
+  lessons
+    .command('promote <id>')
+    .description('Transforma a lição em artefato executável (teste, lint, guard ou tipo)')
+    .option('--emit', 'escreve o artefato no alvo (default: só mostra)')
+    .option('--to-repo', 'gera o patch de docs/ai/LESSONS.md (memória durável no repo)')
+    .action((id: string, opts: { emit?: boolean; toRepo?: boolean }) => {
+      const store = storeFromCwd();
+      const licao = store.all().find((l) => l.front.id === id);
+
+      if (!licao) {
+        log.err(`Lição ${id} não encontrada.`);
+        process.exitCode = 1;
+        return;
+      }
+
+      try {
+        const promoter = new LessonPromoter({ targetRoot: process.cwd() });
+        const artefatos = promoter.promote(licao.front);
+
+        if (opts.toRepo) {
+          artefatos.push(buildLessonsDocPatch(store.active().map((l) => l.front)));
+        }
+
+        for (const artefato of artefatos) {
+          log.info(`
+── ${artefato.kind} → ${artefato.path}`);
+          log.debug(artefato.rationale);
+          process.stdout.write(`${artefato.content}
+`);
+
+          if (opts.emit) {
+            const destino = path.join(process.cwd(), artefato.path);
+            fs.mkdirSync(path.dirname(destino), { recursive: true });
+
+            if (fs.existsSync(destino) && artefato.merge) {
+              log.warn(`${artefato.path} já existe — mescle o bloco acima à mão.`);
+            } else {
+              fs.writeFileSync(destino, artefato.content, 'utf8');
+              log.ok(`${artefato.path} escrito.`);
+            }
+          }
+        }
+
+        if (!opts.emit) {
+          log.warn('Nada foi escrito. Use --emit para gravar ou --to-repo para o patch de LESSONS.md.');
+        }
+      } catch (err) {
+        log.err((err as Error).message);
+        process.exitCode = 1;
+      }
+    });
+
+  lessons
+    .command('audit')
+    .description('Aponta lições incompletas, repetidas e candidatas a promoção')
+    .action(() => {
+      const store = storeFromCwd();
+      const todas = store.all().map((l) => l.front);
+      const incompletas = todas.filter((l) => l.estado === 'incompleta');
+      const candidatas = store.promotionCandidates();
+
+      log.info(
+        `${todas.length} lição(ões) · ${incompletas.length} incompleta(s) · ${candidatas.length} candidata(s) a promoção`,
+      );
+
+      for (const l of incompletas) log.warn(`  incompleta: ${l.id} — ${l.sintoma}`);
+      for (const l of candidatas) log.warn(`  promover: ${l.id} (x${l.ocorrencias})`);
+
+      if (incompletas.length > 0 || candidatas.length > 0) process.exitCode = 1;
+    });
+
+  lessons
+    .command('relevant <objetivo>')
+    .description('Mostra o bloco de lições que seria injetado para um objetivo')
+    .option('--arquivo <path...>', 'arquivos da task')
+    .action((objetivo: string, opts: { arquivo?: string[] }) => {
+      const bloco = new LessonRetriever(storeFromCwd()).blockFor(objetivo, opts.arquivo ?? []);
+      process.stdout.write(bloco ? `${bloco}\n` : '(nenhuma lição relevante — nada seria injetado)\n');
+    });
+
+  ops
+    .command('alloc')
+    .description('Mostra a alocação de agente e modelo por etapa (economia com trava de qualidade)')
+    .option('--demand <tipo>', 'tipo de demanda (Improvement|User Story|Ticket|Incident)')
+    .action((opts: { demand?: string }) => {
+      const local = LocalContextLoader.load(process.cwd());
+      const cfg = local.config as {
+        agents?: AgentsConfig;
+        models?: Record<string, string>;
+        defaultModel?: string;
+      };
+
+      if (!cfg.agents || Object.keys(cfg.agents.byStage ?? {}).length === 0) {
+        log.err('Nenhum bloco `agents` declarado em .harness/context.json.');
+        process.exitCode = 1;
+        return;
+      }
+
+      const store = storeFromCwd();
+      const incompletas = store.all().filter((l) => l.front.estado === 'incompleta').length;
+      const allocator = new AgentAllocator(cfg.agents, cfg.models ?? {}, cfg.defaultModel);
+      const demand = (opts.demand ?? undefined) as KiroDemandType | undefined;
+      const linhas = allocator.table(demand, incompletas);
+
+      log.info(`alocação${demand ? ` · demanda=${demand}` : ''}${incompletas > 0 ? ` · ${incompletas} lição(ões) incompleta(s)` : ''}`);
+      log.info('  etapa        agente                    modelo               tier       origem');
+
+      for (const l of linhas) {
+        const linha =
+          `  ${l.stage.padEnd(12)} ${(l.agent ?? '-').padEnd(25)} ${(l.model ?? '-').padEnd(20)} ` +
+          `${l.tier.padEnd(10)} ${l.source}`;
+        log.info(linha);
+        if (l.adjusted) log.warn(`      trava: ${l.adjusted}`);
+        if (!allocator.isKnownModel(l.model)) {
+          log.warn(`      ${l.model} não está no catálogo declarado`);
+        }
+      }
+
+      const baratos = linhas.filter((l) => l.tier !== 'strong').length;
+      log.info(`
+${baratos}/${linhas.length} etapa(s) em perfil econômico; as de julgamento seguem no modelo forte.`);
+    });
+
+  ops
+    .command('audit-prose')
+    .description('Mede a dívida de prosa: regras que deveriam ser lint (pirâmide da confiança)')
+    .option('--file <path>', 'arquivo de regras em prosa', 'docs/ai/AGENTS_RULES.md')
+    .action((opts: { file: string }) => {
+      const alvo = resolveTargetPath(opts.file);
+
+      if (!alvo) {
+        log.err(
+          `${opts.file} não encontrado. Procurei no diretório atual e em workspaceRoot.`,
+        );
+        process.exitCode = 1;
+        return;
+      }
+
+      const relatorio = ProseAuditor.auditar(fs.readFileSync(alvo, 'utf8'), opts.file);
+
+      log.info(`${relatorio.arquivo} · ${relatorio.total} regra(s) em prosa`);
+      log.info(`  lint já existe: ${relatorio.lintExistente.length} · lint a criar: ${relatorio.lintNova.length} · julgamento: ${relatorio.julgamento.length}`);
+
+      for (const r of [...relatorio.lintExistente, ...relatorio.lintNova]) {
+        log.warn(`  → ${r.lintRule}: ${r.texto.slice(0, 88)}`);
+        log.debug(`     ${r.origem}`);
+      }
+
+      const convertivel = relatorio.lintExistente.length + relatorio.lintNova.length;
+      if (convertivel > 0) {
+        log.info(`\n${convertivel} regra(s) podem sair da prosa para o lint — camada 1 da pirâmide.`);
+      }
+    });
+}
+
+/**
+ * Resolve o caminho de um arquivo do alvo.
+ *
+ * Tentativa em ordem: absoluto, relativo ao cwd, relativo ao `workspaceRoot`
+ * declarado no contrato. Assim o comando funciona tanto de dentro do repositório
+ * quanto da pasta de configuração do harness.
+ */
+function resolveTargetPath(arquivo: string): string | null {
+  const candidatos = [arquivo];
+
+  if (!path.isAbsolute(arquivo)) {
+    candidatos.push(path.join(process.cwd(), arquivo));
+
+    const local = LocalContextLoader.load(process.cwd());
+    const raiz = (local.config as { workspaceRoot?: string }).workspaceRoot;
+    if (raiz) candidatos.push(path.join(raiz, arquivo));
+  }
+
+  return candidatos.find((c) => fs.existsSync(c)) ?? null;
+}
+
+/** Instancia o store respeitando o que o alvo declarou em `lessons`. */
+function storeFromCwd(): LessonStore {
+  const local = LocalContextLoader.load(process.cwd());
+  const cfg = (local.config as { lessons?: Record<string, unknown> }).lessons ?? {};
+
+  return new LessonStore(process.cwd(), {
+    dir: typeof cfg.dir === 'string' ? cfg.dir : undefined,
+    indexPath: typeof cfg.index === 'string' ? cfg.index : undefined,
+    promoteAfterOccurrences:
+      typeof cfg.promoteAfterOccurrences === 'number' ? cfg.promoteAfterOccurrences : undefined,
+  });
+}
