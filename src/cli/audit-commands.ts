@@ -1,0 +1,1004 @@
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import type { Command } from 'commander';
+import { log } from '../core/logger.js';
+import { LocalContextLoader } from '../context/LocalContextLoader.js';
+import { resolveAuditContract } from '../audit/AuditContract.js';
+import { checkSprintBranch, formatSprintReport } from '../audit/SprintResolver.js';
+import {
+  analyzeImpact,
+  extractTouchedSymbols,
+  matchesAnyGlob,
+  matchesGlob,
+  renderImpactReport,
+  type RepoFiles,
+  type TouchedSymbol,
+} from '../audit/ImpactAnalyzer.js';
+import { parseTestPlan, summarizePlan } from '../audit/TestPlanParser.js';
+import { canRun, describeBudget, parseBudgetLog, recordRun, serializeBudgetLog } from '../audit/RunBudget.js';
+import {
+  classifyCapture,
+  evaluateMatrix,
+  parseInspection,
+  renderMatrix,
+  summarizeMatrix,
+  type Capture,
+} from '../audit/EvidenceMatrix.js';
+import { classifyFinding, coerceCaseVerdict, decideAudit, type RawFinding } from '../audit/FindingClassifier.js';
+import { evaluateGate, parseWaivers, renderGate } from '../audit/AuditGate.js';
+import { buildAuditLaudo, buildCardSummary, buildStateLines } from '../audit/AuditLaudo.js';
+import { appendToSection, loadState, saveState } from '../audit/StateStore.js';
+import { compileRules, evaluateCommand } from '../audit/GuardExpectations.js';
+import { readCaseResults, resultFor, orphanResults } from '../audit/CaseResults.js';
+import { readFindings, findingsFromMeasurements, mergeFindings } from '../audit/FindingsFile.js';
+import { readCard, checkCardCoverage, summarizeCardCoverage } from '../audit/CardCoverage.js';
+import {
+  DEFAULT_PIXEL_RULES,
+  evaluatePixels,
+  measureImage,
+  renderPixels,
+  type PixelRules,
+} from '../audit/PixelInspector.js';
+import { buildDemandContext } from '../spec/DemandContext.js';
+import { readKiroSpec } from '../spec/KiroSpec.js';
+import { findSpecPath } from '../spec/DemandBriefing.js';
+import { EvidenceCollector, type EvidenceItem } from '../engine/EvidenceCollector.js';
+import { checkBaseBranches, type BaseBranchReport } from '../engine/BaseBranchCheck.js';
+import { changedLines, filterToChanged, parseEslintJson, parseTscOutput, type Finding } from '../engine/ChangedLines.js';
+import { parseFailedTestFiles, runOnBaseline, type BaselineResult } from '../engine/BaselineCompare.js';
+import {
+  buildLaudo,
+  decide,
+  type CriterionVerdict,
+  type MissingArtifact,
+} from '../spec/LaudoReport.js';
+
+const run = promisify(execFile);
+
+/**
+ * `ai verify audit <id>` — a parte determinística da auditoria.
+ *
+ * O que um comando prova, o modelo não precisa reler: testes do escopo, falhas
+ * do vitest contra a base, lint e tipos só nas linhas alteradas, estado da
+ * branch frente à base e sondas declaradas no contrato. O resultado é um laudo
+ * que os agentes de revisão consomem em vez de redescobrir tudo.
+ */
+
+interface AuditRepoConfig {
+  test?: string;
+  baselineTest?: string;
+  lintJson?: string;
+  typecheck?: string;
+}
+
+interface AuditProbe {
+  id: string;
+  demand?: string;
+  repo?: string;
+  command: string;
+  timeoutMs?: number;
+}
+
+interface AuditConfig {
+  baseBranches?: string[];
+  evidenceCriteria?: Record<string, string[]>;
+  repos?: Record<string, AuditRepoConfig>;
+  probes?: AuditProbe[];
+}
+
+interface ProbeResult {
+  criterio: string;
+  status: 'pass' | 'fail' | 'nao_verificado';
+  evidencia?: string;
+  semArtefato?: MissingArtifact;
+}
+
+interface ShellResult {
+  output: string;
+  code: number;
+  durationMs: number;
+}
+
+const SAFE_PATH = /^[\w./@()[\]-]+$/;
+
+/** Roda um comando de contrato via bash; o contrato é do usuário, os arquivos são validados. */
+async function runShell(cwd: string, command: string, timeoutMs: number): Promise<ShellResult> {
+  const startedAt = Date.now();
+  try {
+    const { stdout, stderr } = await run('bash', ['-lc', command], {
+      cwd,
+      timeout: timeoutMs,
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    return { output: `${stdout}\n${stderr}`, code: 0, durationMs: Date.now() - startedAt };
+  } catch (err) {
+    const e = err as { stdout?: string; stderr?: string; code?: number; message: string };
+    return {
+      output: `${e.stdout ?? ''}\n${e.stderr ?? e.message}`,
+      code: typeof e.code === 'number' ? e.code : 1,
+      durationMs: Date.now() - startedAt,
+    };
+  }
+}
+
+async function git(cwd: string, args: string[]): Promise<string> {
+  const { stdout } = await run('git', args, { cwd, timeout: 30_000 });
+  return stdout.trim();
+}
+
+async function resolveBranch(repoPath: string, demandId: string): Promise<string> {
+  const candidate = `feature/${demandId}`;
+  try {
+    await git(repoPath, ['rev-parse', '--verify', '--quiet', candidate]);
+    return candidate;
+  } catch {
+    return git(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD']);
+  }
+}
+
+function clip(raw: string, max = 1_500): string {
+  // eslint-disable-next-line no-control-regex
+  const text = raw.replace(/\u001b\[[0-9;]*m/g, '');
+  return text.length > max ? `${text.slice(0, max)}\n… (${text.length - max} caracteres omitidos)` : text;
+}
+
+function formatFindings(findings: Finding[]): string {
+  if (findings.length === 0) return 'nenhum achado nas linhas alteradas';
+  return findings
+    .slice(0, 30)
+    .map((f) => `${f.file}:${f.line} ${f.rule ?? ''} ${f.message}`.trim())
+    .join('\n');
+}
+
+function parseProbeOutput(output: string): ProbeResult[] {
+  const start = output.indexOf('{');
+  const end = output.lastIndexOf('}');
+  if (start < 0 || end < start) return [];
+  try {
+    const parsed = JSON.parse(output.slice(start, end + 1)) as { results?: ProbeResult[] };
+    return parsed.results ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export function registerAuditCommand(verify: Command): void {
+  const audit = verify
+    .command('audit <id>')
+    .description(
+      'Auditoria da demanda: parte determinística por etapa (--impact, --plan, --branch, --run, --visual-matrix, --laudo, --gate)',
+    )
+    .option('--repo <repo...>', 'repos a verificar (default: os das tasks filhas)')
+    .option('--base <ref>', 'base do diff (default: a candidata mais próxima de audit.baseBranches)')
+    .option('--fetch', 'faz git fetch antes de medir a base')
+    .option('--skip-tests', 'não roda a suíte nem a comparação com a base')
+    .option('--skip-probes', 'não roda as sondas declaradas')
+    .option('--impact', 'gera o mapa de impacto (diff → rota → tela), sem modelo')
+    .option('--plan', 'valida o plano de testes (CT x requisito x impacto)')
+    .option('--branch', 'confere a branch contra a sprint (exit 3 = desatualizada)')
+    .option('--iteration <path>', 'Iteration Path do card, para derivar a branch da sprint')
+    .option('--run', 'executa os specs com orçamento e isolamento por CT')
+    .option('--grep <ct>', 'filtro de CT para a execução')
+    .option('--reauditoria <motivo>', 'abre rodada nova de execuções (rework entregue)')
+    .option('--visual-matrix', 'confere a matriz de evidência (claro/escuro/largura/inspeção)')
+    .option('--laudo', 'gera o laudo consolidado no formato do alvo')
+    .option('--gate', 'avalia o portão (exit 1 quando pendente)')
+    .option('--state', 'grava o estado da demanda em .harness/state/<ID>.md')
+    .option('--migrate-state <origem>', 'importa estado legado (nunca sobrescreve)')
+    .option('--expectations <command...>', 'julga um comando contra as expectativas do alvo (hook)')
+    .option('--authorized <escopo>', 'escopos autorizados vigentes (commit,push,remote-write)');
+
+  audit.action(async (id: string, opts: AuditFlags) => {
+    const local = LocalContextLoader.load(process.cwd());
+    const cfg = local.config as {
+      workspaceRoot?: string;
+      demands?: { types?: Record<string, unknown> };
+      e2e?: { evidenceDir?: string };
+    };
+    const auditCfg = resolveAuditContract(local.config.audit);
+    const root = cfg.workspaceRoot ?? process.cwd();
+    const auditDir = path.join(root, '.harness', 'audit', id);
+
+    // `--expectations` é a chamada do hook: não depende de demanda.
+    if (opts.expectations && opts.expectations.length > 0) {
+      runExpectations(opts.expectations.join(' '), opts.authorized, auditCfg);
+      return;
+    }
+
+    if (opts.migrateState) {
+      await runMigrateState(id, root, opts.migrateState, auditCfg);
+      return;
+    }
+
+    const specInfo = loadDemand(root, id, cfg);
+    const repoPath = path.join(root, opts.repo?.[0] ?? specInfo.repo);
+
+    if (opts.branch) {
+      await runBranch(repoPath, opts, auditCfg);
+      return;
+    }
+    if (opts.impact) {
+      await runImpact(id, root, repoPath, auditDir, opts, auditCfg);
+      return;
+    }
+    if (opts.plan) {
+      runPlan(id, root, auditDir, auditCfg);
+      return;
+    }
+    if (opts.run) {
+      await runBudget(id, root, repoPath, auditDir, opts, auditCfg);
+      return;
+    }
+    if (opts.visualMatrix) {
+      runVisualMatrix(id, root, auditDir, auditCfg);
+      return;
+    }
+    if (opts.laudo || opts.gate) {
+      runLaudoGate(id, root, auditDir, opts, auditCfg, specInfo.title);
+      return;
+    }
+    if (opts.state) {
+      runState(id, root, auditCfg, specInfo.title);
+      return;
+    }
+
+    // Comportamento anterior (determinístico: testes, lint, tipos, base).
+    await runLegacyAudit(id, root, cfg);
+  });
+}
+
+interface AuditFlags {
+  repo?: string[];
+  base?: string;
+  fetch?: boolean;
+  skipTests?: boolean;
+  skipProbes?: boolean;
+  impact?: boolean;
+  plan?: boolean;
+  branch?: boolean;
+  iteration?: string;
+  run?: boolean;
+  grep?: string;
+  reauditoria?: string;
+  visualMatrix?: boolean;
+  laudo?: boolean;
+  gate?: boolean;
+  state?: boolean;
+  migrateState?: string;
+  expectations?: string[];
+  authorized?: string;
+}
+
+type AuditCfg = ReturnType<typeof resolveAuditContract>;
+
+/** Repo e título da demanda: da spec do Kiro quando existe, senão o repo do workspace. */
+function loadDemand(
+  root: string,
+  id: string,
+  cfg: { demands?: { types?: Record<string, unknown> }; audit?: { repos?: Record<string, unknown> } },
+): { repo: string; title?: string } {
+  const specPath = findSpecPath(root, id);
+  const spec = specPath ? readKiroSpec(path.dirname(path.join(root, specPath))) : null;
+  const ctx = buildDemandContext({
+    workItemType: (spec?.header.demandType as string) ?? 'Desconhecido',
+    workItemId: id,
+    title: spec?.header.title,
+    children: spec?.header.childCards.map((c) => ({ id: c.id, title: `[${c.role}]` })) ?? [],
+    config: { types: (cfg.demands?.types ?? {}) as never },
+  });
+
+  // Ordem: repo da task filha (spec) > repo declarado no contrato > o único repo
+  // git do workspace. O basename da raiz NÃO serve: a raiz do workspace não é
+  // repositório, e usá-la fazia o mapa de impacto ler 0 arquivo em silêncio.
+  const daFilha = ctx.children.map((c) => c.repo).find((r): r is string => Boolean(r));
+  if (daFilha) return { repo: daFilha, title: spec?.header.title };
+
+  const declarados = Object.keys(cfg.audit?.repos ?? {});
+  if (declarados.length === 1 && declarados[0]) return { repo: declarados[0], title: spec?.header.title };
+
+  const comGit = listarReposGit(root);
+  const candidato = comGit[0] ?? declarados[0] ?? path.basename(root);
+  return { repo: candidato, title: spec?.header.title };
+}
+
+/** Filhos diretórios de `root` que são repositórios git (ordem alfabética). */
+function listarReposGit(root: string): string[] {
+  try {
+    return fs
+      .readdirSync(root, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && fs.existsSync(path.join(root, e.name, '.git')))
+      .map((e) => e.name)
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+/** `--expectations`: o hook do alvo chama isto antes de executar a tool. */
+function runExpectations(command: string, authorized: string | undefined, auditCfg: AuditCfg): void {
+  const escopos = (authorized ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const authorization =
+    escopos.length > 0
+      ? {
+          scopes: escopos as ('commit' | 'push' | 'remote-write' | 'db-write' | 'any')[],
+          until: Date.now() / 1000 + 60,
+        }
+      : null;
+
+  const verdict = evaluateCommand({
+    command,
+    rules: compileRules(auditCfg.expectations.blocked),
+    authorization,
+  });
+
+  if (verdict.decision === 'block') {
+    console.error(`BLOQUEADO: ${verdict.reason}`);
+    if (verdict.alternative) console.error(`Como fazer: ${verdict.alternative}`);
+    process.exitCode = 2;
+    return;
+  }
+  log.ok(`permitido: ${verdict.reason}`);
+}
+
+async function runMigrateState(
+  id: string,
+  root: string,
+  origem: string,
+  auditCfg: AuditCfg,
+): Promise<void> {
+  const { migrateState } = await import('../audit/StateStore.js');
+  const r = migrateState(path.resolve(root, origem), path.resolve(root, auditCfg.state.dir), id);
+  if (r.migrated) log.ok(`estado importado: ${path.relative(root, r.destination)}`);
+  else {
+    log.warn(`não migrei: ${r.reason}`);
+    process.exitCode = 1;
+  }
+}
+
+/** `--branch`: branch × sprint, com exit 3 quando bloqueia. */
+async function runBranch(repoPath: string, opts: AuditFlags, auditCfg: AuditCfg): Promise<void> {
+  const relatorio = await checkSprintBranch(repoPath, auditCfg.sprint, {
+    iterationPath: opts.iteration,
+    fetch: opts.fetch,
+  });
+  console.log(formatSprintReport(relatorio));
+  for (const c of relatorio.missingCommits) console.log(`    falta: ${c}`);
+  if (relatorio.blocks) {
+    log.err('branch desatualizada em relação à sprint: não audite antes de atualizar');
+    process.exitCode = 3;
+  }
+}
+
+/** Arquivos de origem do repo, já filtrados pelo `ignore` do alvo. */
+function listSourceFiles(repoPath: string, ignore: string[]): string[] {
+  const saida: string[] = [];
+  const ignorar = (rel: string): boolean => matchesAnyGlob(rel, ignore);
+
+  const andar = (dir: string, profundidade: number): void => {
+    if (profundidade > 8) return;
+    let entradas: fs.Dirent[];
+    try {
+      entradas = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entradas) {
+      if (['node_modules', '.git', 'dist', 'build', 'coverage', '.harness'].includes(e.name)) continue;
+      const abs = path.join(dir, e.name);
+      const rel = path.relative(repoPath, abs).split(path.sep).join('/');
+      if (e.isDirectory()) {
+        andar(abs, profundidade + 1);
+        continue;
+      }
+      if (!/\.(ts|tsx|js|jsx|vue)$/.test(e.name)) continue;
+      if (ignorar(rel)) continue;
+      saida.push(rel);
+    }
+  };
+
+  andar(repoPath, 0);
+  return saida;
+}
+
+/**
+ * `--impact`: diff → símbolo → chamador → rota → tela.
+ *
+ * A BASE IMPORTA MAIS QUE A HEURÍSTICA. Medido no workspace real: contra
+ * `develop` o diff tem 295 commits e o mapa sai com 355 áreas; contra a sprint
+ * da HU são 2 commits e 3 áreas — as três telas que o laudo de fato tocou.
+ * Por isso a base é escolhida por `BaseBranchCheck` (a candidata mais próxima),
+ * não pelo primeiro item de `baseBranches`.
+ */
+async function runImpact(
+  id: string,
+  root: string,
+  repoPath: string,
+  auditDir: string,
+  opts: AuditFlags,
+  auditCfg: AuditCfg,
+): Promise<void> {
+  const patterns = auditCfg.baseBranches ?? ['develop', 'feature/sprint-*'];
+  const branch = await git(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD']).catch(() => 'HEAD');
+  const baseReport = await checkBaseBranches(repoPath, branch, patterns, {});
+  const base = opts.base ?? baseReport.closest ?? patterns[0] ?? 'develop';
+
+  log.info(`base do diff: ${base} (${baseReport.status})`);
+
+  const linhas = await changedLines(repoPath, base).catch(() => new Map<string, Set<number>>());
+  const alterados = [...linhas.keys()];
+  const arquivos: RepoFiles = {
+    all: listSourceFiles(repoPath, auditCfg.impact.ignore ?? []),
+    read: (rel) => {
+      try {
+        return fs.readFileSync(path.join(repoPath, rel), 'utf8');
+      } catch {
+        return '';
+      }
+    },
+  };
+
+  const simbolos = alterados.flatMap((f) =>
+    extractTouchedSymbols(f, arquivos.read(f), linhas.get(f) ?? new Set<number>()),
+  );
+
+  // Um diff grande gera milhares de símbolos; o mapa precisa ser útil, não
+  // exaustivo. Prioriza classe/componente (o que é injetado/importado) e
+  // limita o total — o resto vira aviso, não silêncio.
+  const limiteSimbolos = 60;
+  const ordenados = [...simbolos].sort((a, b) => {
+    const peso = (s: TouchedSymbol): number => (s.kind === 'class' || s.kind === 'component' ? 0 : 1);
+    return peso(a) - peso(b);
+  });
+  const selecionados = ordenados.slice(0, limiteSimbolos);
+  const excedentes = ordenados.length - selecionados.length;
+
+  const relatorio = analyzeImpact({
+    symbols: selecionados,
+    changedFiles: alterados,
+    files: arquivos,
+    rule: {
+      routes: auditCfg.impact.routes,
+      symbolCallers: auditCfg.impact.symbolCallers,
+      maxAreas: auditCfg.impact.maxAreas,
+      controllerGlobs: auditCfg.impact.controllerGlobs,
+      pageGlobs: auditCfg.impact.pageGlobs,
+      ignore: auditCfg.impact.ignore,
+    },
+  });
+
+  if (excedentes > 0) {
+    relatorio.warnings.push(
+      `${excedentes} símbolo(s) não analisado(s) (teto ${limiteSimbolos}): diff muito grande — audite por task`,
+    );
+  }
+
+  fs.mkdirSync(auditDir, { recursive: true });
+  const destino = path.join(auditDir, 'impacto.md');
+  fs.writeFileSync(destino, renderImpactReport(relatorio), 'utf8');
+  console.log(renderImpactReport(relatorio));
+  log.ok(`mapa gravado em ${path.relative(root, destino)} (${id})`);
+}
+
+/** `--plan`: valida o plano do alvo. */
+function runPlan(id: string, root: string, auditDir: string, auditCfg: AuditCfg): void {
+  const arquivo = path.join(auditDir, 'plano-testes.md');
+  if (!fs.existsSync(arquivo)) {
+    log.err(`plano ausente: ${path.relative(root, arquivo)}`);
+    process.exitCode = 1;
+    return;
+  }
+  const plano = parseTestPlan(fs.readFileSync(arquivo, 'utf8'), auditCfg.plan.ctIdPattern);
+  for (const e of plano.errors) log.err(e);
+  for (const w of plano.warnings) log.warn(w);
+  console.log(summarizePlan(plano));
+  if (plano.errors.length > 0) process.exitCode = 1;
+}
+
+/** `--run`: executa com orçamento por rodada. */
+async function runBudget(
+  id: string,
+  root: string,
+  repoPath: string,
+  auditDir: string,
+  opts: AuditFlags,
+  auditCfg: AuditCfg,
+): Promise<void> {
+  const logPath = path.join(auditDir, auditCfg.budget.log);
+  fs.mkdirSync(auditDir, { recursive: true });
+  const atual = parseBudgetLog(fs.existsSync(logPath) ? fs.readFileSync(logPath, 'utf8') : '');
+  const permitido = canRun(atual, auditCfg.budget.runsPerRound, { reauditoria: opts.reauditoria });
+
+  if (!permitido.allowed) {
+    log.err(permitido.reason);
+    process.exitCode = 4;
+    return;
+  }
+  if (!auditCfg.budget.command) {
+    log.err('o alvo não declarou `audit.budget.command` em .harness/context.json');
+    process.exitCode = 1;
+    return;
+  }
+
+  const comando = opts.grep ? `${auditCfg.budget.command} --grep "${opts.grep}"` : auditCfg.budget.command;
+  log.info(`execução ${permitido.used + 1}/${auditCfg.budget.runsPerRound}: ${comando}`);
+
+  const inicio = new Date().toISOString();
+  const res = await runShell(repoPath, comando, 1_500_000);
+  const passed = /(\d+)\s+passed/.exec(res.output);
+  const total = passed?.[1] ? Number(passed[1]) : 0;
+
+  const gravado = recordRun(
+    atual,
+    { startedAt: inicio, filter: opts.grep ?? '', totalTests: total, exitCode: res.code },
+    { reauditoria: opts.reauditoria },
+  );
+  fs.writeFileSync(logPath, serializeBudgetLog(gravado.log), 'utf8');
+
+  console.log(res.output.split('\n').slice(-25).join('\n'));
+  console.log(describeBudget(gravado.log, auditCfg.budget.runsPerRound));
+  log.info(`demanda ${id} · ${gravado.counted ? 'execução contada' : 'execução NÃO contada (sem teste)'}`);
+  if (res.code !== 0) process.exitCode = res.code;
+}
+
+/** Lê as capturas da pasta de evidência do alvo. */
+function lerCapturas(dir: string): Capture[] {
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isFile() && /\.(png|jpe?g|webp)$/i.test(e.name))
+    .map((e) => classifyCapture(e.name, fs.statSync(path.join(dir, e.name)).size));
+}
+
+interface Artefatos {
+  plano: ReturnType<typeof parseTestPlan> | null;
+  capturas: Capture[];
+  matrix: ReturnType<typeof evaluateMatrix>;
+  laudoExistente: string;
+}
+
+/** Junta plano, capturas e inspeção — o que laudo, gate e matriz precisam. */
+function coletarArtefatos(
+  root: string,
+  auditDir: string,
+  auditCfg: AuditCfg,
+  cfg: { e2e?: { evidenceDir?: string } },
+): Artefatos {
+  const planoArquivo = path.join(auditDir, 'plano-testes.md');
+  const plano = fs.existsSync(planoArquivo)
+    ? parseTestPlan(fs.readFileSync(planoArquivo, 'utf8'), auditCfg.plan.ctIdPattern)
+    : null;
+
+  // A pasta de capturas segue esta ordem: `e2e.evidenceDir` do alvo; senão
+  // a pasta de evidência DENTRO da auditoria; senão `.harness/<visual.dir>`.
+  // Já errei o caminho relativo aqui — por isso o fallback é explícito e o
+  // teste do CLI confere que a captura é encontrada.
+  const candidatos = [
+    cfg.e2e?.evidenceDir ? path.resolve(root, cfg.e2e.evidenceDir) : null,
+    path.join(auditDir, auditCfg.visual.dir),
+    path.join(root, '.harness', auditCfg.visual.dir),
+  ].filter((p): p is string => p !== null);
+
+  const dirEvid = candidatos.find((p) => fs.existsSync(p)) ?? candidatos[candidatos.length - 1] ?? root;
+  const capturas = lerCapturas(dirEvid);
+  const arquivoInspecao = path.join(dirEvid, auditCfg.visual.inspection.file);
+  const inspecao = fs.existsSync(arquivoInspecao)
+    ? parseInspection(fs.readFileSync(arquivoInspecao, 'utf8'), auditCfg.visual.inspection.minChars)
+    : [];
+
+  const uiCases = (plano?.cases ?? []).filter((c) => c.type === 'ui').map((c) => c.id);
+  const matrix = evaluateMatrix(capturas, inspecao, {
+    uiCases,
+    themes: auditCfg.visual.themes,
+    widths: auditCfg.visual.widths,
+    minChars: auditCfg.visual.inspection.minChars,
+  });
+
+  const laudoArquivo = path.join(auditDir, 'laudo.md');
+  const laudoExistente = fs.existsSync(laudoArquivo) ? fs.readFileSync(laudoArquivo, 'utf8') : '';
+
+  return { plano, capturas, matrix, laudoExistente };
+}
+
+/** `--visual-matrix`: matriz de evidência + medição de pixel (quando ligada). */
+function runVisualMatrix(id: string, root: string, auditDir: string, auditCfg: AuditCfg): void {
+  const art = coletarArtefatos(root, auditDir, auditCfg, {});
+  const pixel = medirPixels(root, auditDir, auditCfg, art.capturas);
+
+  // A medição complementa a matriz: largura REAL lida do PNG vale mesmo que o
+  // nome do arquivo não repita "1366". Sem isso, o relatório da linha de
+  // comando acusaria o que o portão já considera cumprido — duas verdades.
+  const larguras = new Set(pixel.measured.filter((m) => m.status === 'ok').map((m) => m.width));
+  const matriz = {
+    ...art.matrix,
+    gaps: art.matrix.gaps.filter((g) => {
+      if (g.kind !== 'width-missing') return true;
+      const alvo = Number((/(\d+)/.exec(g.subject) ?? [])[1]);
+      if (!Number.isFinite(alvo)) return true;
+      for (const l of larguras) if (typeof l === 'number' && Math.abs(l - alvo) <= 2) return false;
+      return true;
+    }),
+  };
+
+  console.log(renderMatrix(matriz));
+  console.log(`\n${summarizeMatrix(matriz)}`);
+  if (pixel.enabled) console.log(`\n${renderPixels(pixel)}`);
+
+  log.info(`demanda ${id}`);
+  if (matriz.gaps.length > 0 || pixel.gaps.length > 0) process.exitCode = 1;
+}
+
+/** Mede as capturas conforme `visual.pixels` (desligado = não faz nada). */
+function medirPixels(
+  root: string,
+  auditDir: string,
+  auditCfg: AuditCfg,
+  capturas: Capture[],
+): ReturnType<typeof evaluatePixels> {
+  const cfg = auditCfg.visual.pixels;
+  if (!cfg?.enabled) return evaluatePixels([], { ...DEFAULT_PIXEL_RULES, enabled: false });
+
+  const dirEvid = pastaDeEvidencia(root, auditDir, auditCfg);
+  const regras: PixelRules = {
+    enabled: true,
+    darkMaxLuminance: cfg.darkMaxLuminance,
+    lightMinLuminance: cfg.lightMinLuminance,
+    themeDeltaMin: cfg.themeDeltaMin,
+    regions: cfg.regions ?? {},
+  };
+
+  const medidas = capturas.map((c) => measureImage(c.file, path.join(dirEvid, c.file), regras));
+  return evaluatePixels(medidas, regras);
+}
+
+/** Pasta onde as capturas estão (mesma ordem de `coletarArtefatos`). */
+function pastaDeEvidencia(root: string, auditDir: string, auditCfg: AuditCfg): string {
+  const candidatos = [
+    path.join(auditDir, auditCfg.visual.dir),
+    path.join(root, '.harness', auditCfg.visual.dir),
+  ];
+  return candidatos.find((p) => fs.existsSync(p)) ?? candidatos[candidatos.length - 1] ?? root;
+}
+
+/** `--laudo` e `--gate`: agregam o que foi medido e decidem. */
+function runLaudoGate(
+  id: string,
+  root: string,
+  auditDir: string,
+  opts: AuditFlags,
+  auditCfg: AuditCfg,
+  titulo?: string,
+): void {
+  const art = coletarArtefatos(root, auditDir, auditCfg, {});
+
+  // ── P2: resultado REAL por CT (nunca inferido do texto do laudo) ──────────
+  const resultados = readCaseResults(auditDir, auditCfg.run?.resultsFile ?? 'resultado-ct.json');
+  for (const w of resultados.warnings) log.warn(`resultado: ${w}`);
+
+  const idsDoPlano = (art.plano?.cases ?? []).map((c) => c.id);
+  const orfaos = orphanResults(idsDoPlano, resultados);
+  for (const o of orfaos) log.warn(`resultado de "${o}" sem caso no plano (órfão)`);
+
+  const veredictos = (art.plano?.cases ?? []).map((c) => {
+    const r = resultFor(c.id, resultados);
+    return coerceCaseVerdict({
+      id: c.id,
+      result: r.status,
+      findings: [],
+      // nota do executor entra como nota do veredito (transparência)
+      ...(r.note ? { indirectCoverage: r.note } : {}),
+    });
+  });
+
+  // ── P1: achados REAIS (arquivo + o que a medição produziu) ────────────────
+  const achadosArquivo = readFindings(auditDir, auditCfg.run?.findingsFile ?? 'achados.json');
+  for (const w of achadosArquivo.warnings) log.warn(`achados: ${w}`);
+
+  // ── P3: o CARD é a fonte; critério sem CT no plano é pendência ────────────
+  const card = readCard(auditDir, auditCfg.run?.cardFile ?? 'card.json');
+  for (const w of card.warnings) log.warn(`card: ${w}`);
+  const copiaDoCard = checkCardCoverage(art.plano, card);
+  for (const g of copiaDoCard.gaps) log.warn(`card: ${g.detail}`);
+
+  const pixel = medirPixels(root, auditDir, auditCfg, art.capturas);
+  const portao = evaluateGate({
+    plan: art.plano,
+    laudo: art.laudoExistente,
+    matrix: art.matrix,
+    reportedCases: idsDoPlano.filter((ct) => resultados.byCase.has(ct)),
+    requiredSections: auditCfg.laudo.sections ?? [],
+    executed: fs.existsSync(path.join(auditDir, auditCfg.budget.log)),
+    uiCases: (art.plano?.cases ?? []).filter((c) => c.type === 'ui').map((c) => c.id),
+    waived: parseWaivers(art.laudoExistente),
+    pixelGaps: pixel.gaps,
+    cardGaps: copiaDoCard.gaps,
+    impactRequired: auditCfg.impact.required,
+    impactGenerated: fs.existsSync(path.join(auditDir, 'impacto.md')),
+    measuredWidths: pixel.measured
+      .filter((m) => m.status === 'ok' && typeof m.width === 'number')
+      .map((m) => m.width as number),
+  });
+
+  const medição = findingsFromMeasurements({ pixelGaps: pixel.gaps, matrixGaps: art.matrix.gaps });
+  const achados = mergeFindings(achadosArquivo.findings, medição);
+
+  // Veredito de cada CT incorpora os achados ligados a ele (por menção do id).
+  const veredictosComAchado = veredictos.map((v) =>
+    coerceCaseVerdict({
+      id: v.id,
+      result: v.result,
+      findings: achados.filter((f) => f.where.includes(v.id)),
+      ...(v.notes.length > 0 && !v.notes[0]?.includes('dívida') ? { indirectCoverage: v.notes[0] } : {}),
+    }),
+  );
+
+  // ORDEM IMPORTA: a decisão incorpora o portão. Laudo que diz "approved" com
+  // 28 pendências abertas é o defeito que este projeto existe para impedir —
+  // o veredito não pode passar por cima da verificação.
+  const decisaoBase = decideAudit(veredictosComAchado, achados, auditCfg.decide);
+  const decisao = portao.ok
+    ? decisaoBase
+    : {
+        decision: 'changes_required' as const,
+        // O motivo do portão vem PRIMEIRO e substitui o da base: dizer
+        // "todos os casos pass" ao lado de "changes_required" é contraditório.
+        reason:
+          `${portao.gaps.length} pendência(s) no portão` +
+          (portao.gaps.length > 0 ? ` (primeira: ${portao.gaps[0]?.kind})` : ''),
+      };
+
+  if (opts.gate) {
+    console.log(renderGate(portao));
+    if (!portao.ok) process.exitCode = 1;
+  }
+
+  if (opts.laudo) {
+    const entrada = {
+      demandId: id,
+      title: titulo,
+      decision: decisao.decision,
+      decisionReason: decisao.reason,
+      plan: art.plano,
+      veredictos: veredictosComAchado,
+      findings: achados,
+      gate: portao,
+      matrix: art.matrix,
+      // As seções que o alvo declarou: o laudo precisa TÊ-LAS todas, mesmo as
+      // que o harness não mede (Consumo, Status por etapa). Sem isto, o alvo
+      // reprovaria o próprio laudo que o harness gerou.
+      sections: { __declaradas__: auditCfg.laudo.sections ?? [] },
+    };
+    fs.mkdirSync(auditDir, { recursive: true });
+    const destinoLaudo = path.join(auditDir, 'laudo.md');
+    fs.writeFileSync(destinoLaudo, buildAuditLaudo(entrada), 'utf8');
+    fs.writeFileSync(path.join(auditDir, 'resumo-card.md'), buildCardSummary(entrada), 'utf8');
+    log.ok(`laudo em ${path.relative(root, destinoLaudo)}`);
+    log.info(`decisão: ${decisao.decision} (${decisao.reason})`);
+  }
+}
+
+/** `--state`: grava o estado da demanda, usando o template do alvo quando houver. */
+function runState(id: string, root: string, auditCfg: AuditCfg, titulo?: string): void {
+  const stateDir = path.resolve(root, auditCfg.state.dir);
+
+  // Template do alvo deixa o arquivo com as seções do time (Decisões, Pendências,
+  // Última execução) em vez de um cabeçalho vazio. Os placeholders do template
+  // (`<ID>`, `<título>`) são preenchidos: template que vira arquivo com
+  // `<placeholder>` é pior que arquivo vazio.
+  let template = '';
+  const caminhoTemplate = auditCfg.state.template
+    ? path.resolve(root, auditCfg.state.template)
+    : path.join(root, '.harness', 'templates', 'state.md');
+  if (fs.existsSync(caminhoTemplate)) {
+    template = fs
+      .readFileSync(caminhoTemplate, 'utf8')
+      .replace(/\{id\}/g, id)
+      .replace(/<ID>/g, id)
+      .replace(/<título[^>]*>/g, (titulo ?? 'demanda').trim())
+      // Template serve de ESTRUTURA, não de conteúdo: linha com placeholder de
+      // exemplo (`<...>`) é removida — sobra o cabeçalho de cada seção para a
+      // pessoa (ou o agente) preencher com o que é verdade.
+      .split('\n')
+      .filter((l) => !/^>/.test(l) && !/<[^>]+>/.test(l) && !/^<!--/.test(l))
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n');
+  }
+
+  const { state, existed } = loadState(stateDir, id, template);
+  const comTitulo = !existed && titulo ? { ...state, title: `${id} — ${titulo}` } : state;
+
+  const linhas = buildStateLines({
+    demandId: id,
+    decision: 'pendente',
+    decisionReason: 'estado consultado',
+    plan: null,
+    veredictos: [],
+    findings: [],
+    gate: { ok: true, gaps: [], waived: [], summary: '' },
+    matrix: { totalCaptures: 0, inspected: 0, gaps: [], warnings: [], attributions: [] },
+  });
+  let atualizado = comTitulo;
+  for (const linha of linhas) atualizado = appendToSection(atualizado, 'Auditorias', linha);
+  const destino = saveState(stateDir, id, atualizado);
+  log.ok(`estado ${existed ? 'atualizado' : 'criado'}: ${path.relative(root, destino)}`);
+}
+
+/**
+ * Comportamento anterior de `verify audit` (sem flags): testes × base, lint e
+ * tipos só nas linhas alteradas, base da branch e sondas declaradas.
+ *
+ * Preservado de propósito: quem já usa não pode ser quebrado por uma flag nova.
+ */
+async function runLegacyAudit(
+  id: string,
+  root: string,
+  cfg: {
+    workspaceRoot?: string;
+    demands?: { types?: Record<string, unknown> };
+    e2e?: { evidenceDir?: string };
+    audit?: AuditConfig;
+  },
+): Promise<void> {
+  const audit = cfg.audit ?? {};
+
+  const specPath = findSpecPath(root, id);
+  const spec = specPath ? readKiroSpec(path.dirname(path.join(root, specPath))) : null;
+  const ctx = buildDemandContext({
+    workItemType: (spec?.header.demandType as string) ?? 'Desconhecido',
+    workItemId: id,
+    title: spec?.header.title,
+    children: spec?.header.childCards.map((c) => ({ id: c.id, title: `[${c.role}]` })) ?? [],
+    config: { types: (cfg.demands?.types ?? {}) as never },
+  });
+
+  const repos = [...new Set(ctx.children.map((c) => c.repo).filter((r): r is string => Boolean(r)))];
+  if (repos.length === 0) {
+    log.err('Nenhum repo identificado. Use --repo <repo>.');
+    process.exitCode = 1;
+    return;
+  }
+
+  const evidences: EvidenceItem[] = [];
+  const baseReports: BaseBranchReport[] = [];
+  const baselines: BaselineResult[] = [];
+  const patterns = audit.baseBranches ?? ['develop', 'feature/sprint-*'];
+
+  for (const repo of repos) {
+    const repoPath = path.join(root, repo);
+    const repoCfg = audit.repos?.[repo] ?? {};
+    const branch = await resolveBranch(repoPath, id);
+
+    const report = await checkBaseBranches(repoPath, branch, patterns, {});
+    baseReports.push(report);
+    const base = report.closest ?? 'develop';
+    log.info(`${repo} · ${branch} · base ${base} · ${report.status}`);
+
+    const collector = new EvidenceCollector({
+      workspaceRoot: root,
+      evidenceDir: cfg.e2e?.evidenceDir ?? 'qa-harness/evidencias',
+      repos: [repo],
+      branches: { [repo]: branch },
+      baseBranch: base,
+      demandId: id,
+    });
+    evidences.push(...(await collector.collectDiff()));
+
+    const current = await git(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD']).catch(() => '');
+    const lines = await changedLines(repoPath, base, current === branch ? undefined : branch);
+    const changedFiles = [...lines.keys()].filter((f) => SAFE_PATH.test(f) && fs.existsSync(path.join(repoPath, f)));
+
+    if (repoCfg.lintJson && changedFiles.length > 0) {
+      const res = await runShell(repoPath, repoCfg.lintJson.replace('{files}', changedFiles.join(' ')), 300_000);
+      const findings = filterToChanged(parseEslintJson(res.output, repoPath), lines);
+      evidences.push({
+        kind: 'command',
+        prova: `${repo}: lint nas linhas alteradas`,
+        command: repoCfg.lintJson,
+        content: formatFindings(findings),
+        ok: findings.length === 0,
+        durationMs: res.durationMs,
+      });
+    }
+    if (repoCfg.typecheck) {
+      const res = await runShell(repoPath, repoCfg.typecheck, 900_000);
+      const findings = filterToChanged(parseTscOutput(res.output), lines);
+      evidences.push({
+        kind: 'command',
+        prova: `${repo}: typecheck nas linhas alteradas`,
+        command: repoCfg.typecheck,
+        content: formatFindings(findings),
+        ok: findings.length === 0,
+        durationMs: res.durationMs,
+      });
+    }
+    if (repoCfg.test) {
+      const res = await runShell(repoPath, repoCfg.test, 1_500_000);
+      evidences.push({
+        kind: 'command',
+        prova: `${repo}: suíte de testes`,
+        command: repoCfg.test,
+        content: clip(
+          res.output.trim().split('\n').filter((l) => /Test Files|Tests |FAIL|Duration/.test(l)).slice(-15).join('\n'),
+        ),
+        ok: res.code === 0,
+        durationMs: res.durationMs,
+      });
+      const failed = parseFailedTestFiles(res.output);
+      if (failed.length > 0 && repoCfg.baselineTest) {
+        const mergeBase = await git(repoPath, ['merge-base', base, branch]).catch(() => base);
+        baselines.push(
+          await runOnBaseline({ repoPath, baseRef: mergeBase, files: failed, command: repoCfg.baselineTest }),
+        );
+      }
+    }
+  }
+
+  const probeResults = new Map<string, ProbeResult>();
+  for (const probe of (audit.probes ?? []).filter((p) => !p.demand || p.demand === id)) {
+    const cwd = path.join(root, probe.repo ?? repos[0] ?? '.');
+    log.info(`sonda ${probe.id}`);
+    const res = await runShell(cwd, probe.command, probe.timeoutMs ?? 300_000);
+    const results = parseProbeOutput(res.output);
+    evidences.push({
+      kind: 'command',
+      prova: `sonda ${probe.id}: ${results.length} critério(s) com veredito`,
+      command: probe.command,
+      content: clip(res.output.trim().split('\n').slice(-15).join('\n')),
+      ok: res.code === 0 && results.length > 0,
+      durationMs: res.durationMs,
+    });
+    for (const r of results) probeResults.set(r.criterio, r);
+  }
+
+  for (const [criterio, provas] of Object.entries(audit.evidenceCriteria ?? {})) {
+    if (probeResults.has(criterio)) continue;
+    const matched = evidences.filter((e) => provas.some((p) => e.prova.includes(p)) && e.ok !== undefined);
+    if (matched.length === 0) continue;
+    const failed = matched.filter((e) => e.ok === false);
+    probeResults.set(criterio, {
+      criterio,
+      status: failed.length > 0 ? 'fail' : 'pass',
+      evidencia: matched.map((e) => `${e.ok ? 'ok' : 'falha'}: ${e.prova}`).join('; '),
+    });
+  }
+
+  const verdicts: CriterionVerdict[] = (spec?.criterios ?? []).map((c) => {
+    const r = probeResults.get(c.id);
+    if (r) return { criterio: c, status: r.status, evidencia: r.evidencia ?? '', semArtefato: r.semArtefato };
+    return {
+      criterio: c,
+      status: 'nao_verificado' as const,
+      evidencia: c.prova ? `prova declarada: ${c.prova}` : '',
+      semArtefato: {
+        reason: 'unavailable' as const,
+        detail: 'sem sonda nem artefato; informe se foi feito antes da arquitetura de artefatos',
+      },
+    };
+  });
+
+  const laudo = buildLaudo({
+    demand: ctx,
+    evidencias: evidences,
+    veredictos: verdicts,
+    conduzidoPor: 'ai verify audit',
+    baseBranch: baseReports,
+    baseline: baselines,
+  });
+  const destino = path.join(root, ctx.rule.auditDir ?? 'qa-harness/laudos', `laudo-audit-${id}.md`);
+  fs.mkdirSync(path.dirname(destino), { recursive: true });
+  fs.writeFileSync(destino, laudo, 'utf8');
+
+  const count = (s: CriterionVerdict['status']): number => verdicts.filter((v) => v.status === s).length;
+  log.ok(`laudo em ${path.relative(root, destino)}`);
+  log.info(
+    `${decide(verdicts)} · pass ${count('pass')} · fail ${count('fail')} · nao_verificado ${count('nao_verificado')} · ` +
+      `evidências com falha ${evidences.filter((e) => e.ok === false).length}`,
+  );
+}
+
+
+
+
+
+

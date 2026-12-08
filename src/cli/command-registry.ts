@@ -35,6 +35,7 @@ import { registerLessonsCommands } from './lessons-commands.js';
 import { registerFixCommand } from './fix-commands.js';
 import { registerProofsCommand } from './verify-proofs-commands.js';
 import { registerApiCommand, registerE2ECommand, runE2ECommand } from './verify-commands.js';
+import { registerAuditCommand } from './audit-commands.js';
 import { registerPlanCommand } from './plan-commands.js';
 import { checkCodeGates } from '../spec/CodeGateCheck.js';
 import { registerSpecCommand } from './spec-commands.js';
@@ -589,6 +590,7 @@ export function registerCommands(program: Command, env: AppEnv): void {
 
   registerE2ECommand(verify, env);
   registerApiCommand(verify, env);
+  registerAuditCommand(verify);
   registerProofsCommand(verify, env);
   registerFixCommand(program, env);
 
