@@ -6,6 +6,8 @@ import { LessonRetriever } from '../memory/LessonRetriever.js';
 import { LessonPromoter, buildLessonsDocPatch } from '../memory/LessonPromoter.js';
 import { ProseAuditor } from '../context/ProseAuditor.js';
 import { AgentAllocator, type AgentsConfig } from '../context/AgentAllocator.js';
+import { KiroAgentSync, validateKiroAgents } from '../context/KiroAgentSync.js';
+import { homedir } from 'node:os';
 import type { KiroDemandType } from '../spec/KiroSpec.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -192,6 +194,95 @@ export function registerLessonsCommands(ops: Command): void {
       process.stdout.write(bloco ? `${bloco}\n` : '(nenhuma lição relevante — nada seria injetado)\n');
     });
 
+  const kiro = ops
+    .command('kiro')
+    .description('Integração com o Kiro: gera os agentes a partir do contrato');
+
+  kiro
+    .command('sync-agents')
+    .description('Gera os agentes do Kiro com o modelo de cada etapa (default: só mostra)')
+    .option('--emit', 'grava em ~/.kiro/agents/')
+    .option('--dir <path>', 'diretório de destino', path.join(homedir(), '.kiro', 'agents'))
+    .action((opts: { emit?: boolean; dir: string }) => {
+      const local = LocalContextLoader.load(process.cwd());
+      const cfg = local.config as {
+        agents?: AgentsConfig;
+        workspaceRoot?: string;
+        lessons?: { index?: string };
+      };
+
+      if (!cfg.agents?.byStage) {
+        log.err('Nenhum bloco `agents.byStage` declarado em .harness/context.json.');
+        process.exitCode = 1;
+        return;
+      }
+
+      const raiz = cfg.workspaceRoot ?? process.cwd();
+      const lessons = path.join(process.cwd(), cfg.lessons?.index ?? '.harness/memory/LESSONS.md');
+      const sync = new KiroAgentSync(cfg.agents, { workspaceRoot: raiz, lessonFiles: [lessons] });
+      const arquivos = sync.plan();
+
+      const problemas = validateKiroAgents(arquivos, cfg.agents.catalog);
+      for (const p of problemas) log.warn(p);
+
+      log.info(`${arquivos.length} agente(s) para o Kiro`);
+
+      for (const f of arquivos) {
+        log.info(`  ${f.content.model.padEnd(20)} ${f.name}`);
+        if (!opts.emit) {
+          log.debug(JSON.stringify(f.content, null, 2).split('\n').slice(0, 6).join('\n'));
+          continue;
+        }
+
+        const destino = path.join(opts.dir, f.path);
+        fs.mkdirSync(path.dirname(destino), { recursive: true });
+        fs.writeFileSync(destino, `${JSON.stringify(f.content, null, 2)}
+`, 'utf8');
+        log.ok(`gravado ${destino}`);
+      }
+
+      if (!opts.emit) {
+        log.warn('Nada foi escrito. Use --emit para gravar em ~/.kiro/agents/.');
+      }
+    });
+
+  kiro
+    .command('command <etapa>')
+    .description('Imprime o comando kiro-cli com agente, modelo e effort da etapa')
+    .option('--demand <tipo>', 'tipo de demanda')
+    .argument('[instrucao]', 'instrução a passar ao agente', '')
+    .action((etapa: string, instrucao: string, opts: { demand?: string }) => {
+      const local = LocalContextLoader.load(process.cwd());
+      const cfg = local.config as {
+        agents?: AgentsConfig;
+        models?: Record<string, string>;
+        defaultModel?: string;
+      };
+
+      if (!cfg.agents) {
+        log.err('Nenhum bloco `agents` declarado em .harness/context.json.');
+        process.exitCode = 1;
+        return;
+      }
+
+      const store = storeFromCwd();
+      const incompletas = store.all().filter((l) => l.front.estado === 'incompleta').length;
+      const allocator = new AgentAllocator(cfg.agents, cfg.models ?? {}, cfg.defaultModel);
+      const alocacao = allocator.allocate(etapa as never, opts.demand as never, {
+        incompleteLessons: incompletas,
+      });
+
+      const partes = ['kiro-cli', 'chat'];
+      if (alocacao.agent) partes.push('--agent', `harness-${alocacao.stage}`);
+      if (alocacao.model) partes.push('--model', alocacao.model);
+      if (alocacao.effort) partes.push('--effort', alocacao.effort);
+      if (instrucao) partes.push(JSON.stringify(instrucao));
+
+      process.stdout.write(`${partes.join(' ')}
+`);
+      if (alocacao.adjusted) log.warn(`trava: ${alocacao.adjusted}`);
+    });
+
   ops
     .command('alloc')
     .description('Mostra a alocação de agente e modelo por etapa (economia com trava de qualidade)')
@@ -217,14 +308,15 @@ export function registerLessonsCommands(ops: Command): void {
       const linhas = allocator.table(demand, incompletas);
 
       log.info(`alocação${demand ? ` · demanda=${demand}` : ''}${incompletas > 0 ? ` · ${incompletas} lição(ões) incompleta(s)` : ''}`);
-      log.info('  etapa        agente                    modelo               tier       origem');
+      log.info('  etapa        agente                      modelo               tier       effort   origem');
 
       for (const l of linhas) {
         const linha =
-          `  ${l.stage.padEnd(12)} ${(l.agent ?? '-').padEnd(25)} ${(l.model ?? '-').padEnd(20)} ` +
-          `${l.tier.padEnd(10)} ${l.source}`;
+          `  ${l.stage.padEnd(12)} ${(l.agent ?? '-').padEnd(27)} ${(l.model ?? '-').padEnd(20)} ` +
+          `${l.tier.padEnd(10)} ${(l.effort ?? '-').padEnd(8)} ${l.source}`;
         log.info(linha);
         if (l.adjusted) log.warn(`      trava: ${l.adjusted}`);
+        for (const aviso of allocator.vocationWarnings(l)) log.warn(`      vocação: ${aviso}`);
         if (!allocator.isKnownModel(l.model)) {
           log.warn(`      ${l.model} não está no catálogo declarado`);
         }

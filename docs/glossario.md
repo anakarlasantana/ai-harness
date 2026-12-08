@@ -64,6 +64,8 @@ ausente do CLI).
 | `ai ops lessons relevant <objetivo>` | mostra o bloco que seria injetado no prompt | leitura | implementado |
 | `ai ops audit-prose` | mede a dívida de prosa: regras que deveriam ser lint | relatório | implementado |
 | `ai ops alloc` | mostra a alocação de agente e modelo por etapa | relatório | implementado |
+| `ai ops kiro sync-agents` | gera os agentes do Kiro a partir do contrato | `~/.kiro/agents/` | implementado |
+| `ai ops kiro command` | imprime o kiro-cli com agente, modelo e effort da etapa | leitura | implementado |
 
 
 ## Nomes depreciados (ocultos, com aviso)
