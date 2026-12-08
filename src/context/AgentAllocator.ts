@@ -26,10 +26,14 @@ import type { KiroDemandType } from '../spec/KiroSpec.js';
 
 export type CostTier = 'strong' | 'balanced' | 'fast';
 
+export type EffortLevel = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+
 export interface AgentRoleConfig {
   agent?: string;
   model?: string;
   tier?: CostTier;
+  /** Esforco de raciocinio (Kiro). Menos esforco = menos credito. */
+  effort?: EffortLevel;
   why?: string;
 }
 
@@ -44,6 +48,7 @@ export interface Allocation {
   agent?: string;
   model?: string;
   tier: CostTier;
+  effort?: EffortLevel;
   source: string;
   /** Ajuste aplicado pela trava (vai para o relatório). */
   adjusted?: string;
@@ -109,9 +114,20 @@ export class AgentAllocator {
       agent: escolhido?.agent,
       model: escolhido?.model,
       tier: aplicado.tier,
+      effort: this.effortFor(stage, escolhido?.effort),
       source,
       adjusted: aplicado.adjusted,
     };
+  }
+
+  /**
+   * Esforco de raciocinio. Etapa de julgamento nunca sai com esforco baixo:
+   * economizar raciocinio onde se decide custa retrabalho depois.
+   */
+  effortFor(stage: StageName, declarado?: EffortLevel): EffortLevel {
+    const base = declarado ?? (JUDGEMENT_STAGES.includes(stage) ? 'high' : 'medium');
+    if (JUDGEMENT_STAGES.includes(stage) && (base === 'low' || base === 'medium')) return 'high';
+    return base;
   }
 
   /**
@@ -140,6 +156,28 @@ export class AgentAllocator {
     }
 
     return { tier: base };
+  }
+
+  /**
+   * Aviso de vocação trocada: modelo de execução numa etapa que decide.
+   *
+   * Um tier `strong` com modelo barato parece certo na configuração e degrada
+   * em silêncio — o caso mais perigoso, porque ninguém percebe até o retrabalho.
+   */
+  vocationWarnings(allocation: Allocation): string[] {
+    const avisos: string[] = [];
+
+    if (JUDGEMENT_STAGES.includes(allocation.stage) && allocation.tier === 'fast') {
+      avisos.push(
+        `${allocation.stage}: etapa de julgamento com modelo de execução (${allocation.model ?? '-'})`,
+      );
+    }
+
+    if (allocation.stage === 'code' && allocation.tier === 'strong') {
+      avisos.push(`${allocation.stage}: execução com modelo de julgamento — custo sem ganho`);
+    }
+
+    return avisos;
   }
 
   /** O modelo existe no catálogo declarado? (aviso, não bloqueio) */
