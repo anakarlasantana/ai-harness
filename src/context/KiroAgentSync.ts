@@ -30,14 +30,20 @@ export interface KiroAgentFile {
   content: KiroAgentConfig;
   /** Caminho relativo onde gravar. */
   path: string;
+  /** Prompt do agente (markdown), gravado ao lado do JSON e referenciado por `file://`. */
+  promptFile?: { path: string; content: string };
 }
 
 export interface KiroAgentConfig {
   name: string;
   description: string;
   model: string;
+  /** Instrução do agente: `file://./prompts/<nome>.md`, relativo ao JSON. */
+  prompt?: string;
   /** Esforco de raciocinio: menos esforco = menos credito (Kiro). */
   effort?: string;
+  /** Herda os MCPs globais do Kiro (Azure DevOps, Playwright, Postgres). */
+  includeMcpJson?: boolean;
   tools: string[];
   resources: string[];
   permissions?: { rules: { capability: string; match: string[]; effect: string }[] };
@@ -74,6 +80,23 @@ const TOOLS_BY_STAGE: Partial<Record<StageName, string[]>> = {
   webperf: ['read', 'shell'],
 };
 
+
+/** Papel e contrato de saída por etapa (genérico, sem dependência de produto). */
+const STAGE_BRIEF: Partial<Record<StageName, { papel: string; saida: string }>> = {
+  spec: { papel: 'Transforme a demanda em critérios de aceite verificáveis (EARS), cada um com a prova esperada.', saida: 'requirements.md com critérios numerados e a prova de cada um' },
+  plan: { papel: 'Divida a spec em tarefas pequenas com wave, fronteira de arquivos e verificação por tarefa.', saida: 'design e tasks com dependências explícitas' },
+  code: { papel: 'Implemente só a tarefa recebida, com o menor diff, reutilizando o que já existe. Escreva o teste que falha antes e passa depois.', saida: 'arquivos alterados e saída dos comandos de verificação' },
+  qa: { papel: 'Julgue a cobertura dos critérios contra o código e os testes; aponte o que não tem prova.', saida: 'matriz critério → artefato, com `nao_verificado` onde faltar' },
+  review: { papel: 'Revise o diff contra a spec, a arquitetura e as lições. Separe defeito de sugestão.', saida: 'achados por severidade com `arquivo:linha`' },
+  rework: { papel: 'Ache a causa raiz do defeito e corrija nela, não no sintoma. Proponha o check que impede a repetição.', saida: 'causa raiz, correção, check proposto' },
+  debug: { papel: 'Investigue com evidência (logs, reprodução, grafo) e diga a causa provável sem alterar código.', saida: 'hipótese, evidência, próximo passo' },
+  sync: { papel: 'Resolva conflitos mecânicos preservando as duas intenções; não altere comportamento.', saida: 'arquivos resolvidos e verificação' },
+  simplify: { papel: 'Reduza complexidade sem mudar comportamento; remova duplicação e código morto.', saida: 'diff menor e testes passando' },
+  constraints: { papel: 'Transforme padrões e erros recorrentes em regras executáveis (lint, tipo, guard, teste).', saida: 'regra proposta, onde roda, mensagem de erro para o agente' },
+  ship: { papel: 'Faça o checklist de go/no-go: verificação verde, critérios provados, sem pendência escondida.', saida: 'go ou no-go com os itens que sustentam' },
+  webperf: { papel: 'Audite desempenho web com medições reais, não suposições.', saida: 'métricas antes/depois e recomendações' },
+};
+
 export class KiroAgentSync {
   private readonly prefix: string;
 
@@ -106,11 +129,16 @@ export class KiroAgentSync {
       name,
       stage,
       path: `${name}.json`,
+      promptFile: { path: `prompts/${name}.md`, content: this.stagePrompt(stage, role) },
       content: {
         name,
         description: this.describeRole(stage, role),
+        prompt: `file://./prompts/${name}.md`,
         model: role.model as string,
         effort: role.effort ?? (role.tier === 'fast' ? 'low' : 'high'),
+        // Sem herdar o mcp.json o agente nao le o card no Azure DevOps nem
+        // tira screenshot pelo Playwright: metade da validacao fica impossivel.
+        includeMcpJson: true,
         tools: TOOLS_BY_STAGE[stage] ?? ['read'],
         resources: this.resourcesFor(),
         welcomeMessage: `Agente ${stage} (${role.model}). ${role.why ?? ''}`.trim(),
@@ -129,12 +157,15 @@ export class KiroAgentSync {
       name,
       stage: 'plan',
       path: `${name}.json`,
+      promptFile: { path: `prompts/${name}.md`, content: this.orchestratorPrompt() },
       content: {
         name,
+        prompt: `file://./prompts/${name}.md`,
         description:
           'Orquestrador do workspace: escolhe o agente e o modelo de cada etapa e delega. ' +
           'Etapa de julgamento (spec, plan, review, rework, ship) nunca usa modelo barato.',
         model: 'auto',
+        includeMcpJson: true,
         tools: ['read', 'write', 'shell', 'subagent'],
         resources: this.resourcesFor(),
         permissions: {
@@ -154,16 +185,79 @@ export class KiroAgentSync {
   /** Resources comuns: steering do alvo + lições acumuladas. */
   private resourcesFor(): string[] {
     const raiz = this.options.workspaceRoot;
-    const recursos = [
-      `file://${path.join(raiz, '.kiro', 'steering', 'core.md')}`,
-      `file://${path.join(raiz, '.kiro', 'steering', 'graphify.md')}`,
-    ];
+    const recursos = ['core.md', 'graphify.md']
+      .map((arquivo) => path.join(raiz, '.kiro', 'steering', arquivo))
+      .filter((arquivo) => fs.existsSync(arquivo))
+      .map((arquivo) => `file://${arquivo}`);
 
     for (const extra of this.options.lessonFiles ?? []) {
       if (fs.existsSync(extra)) recursos.push(`file://${extra}`);
     }
 
     return recursos;
+  }
+
+  /**
+   * Playbook do orquestrador, gerado do contrato. Nada aqui é específico de um
+   * produto: tabela de etapas e regras vêm de `agents.byStage`.
+   */
+  private orchestratorPrompt(): string {
+    const linhas = Object.entries(this.config.byStage ?? {})
+      .filter(([, role]) => role?.model)
+      .map(([stage, role]) => {
+        const r = role as AgentRoleConfig;
+        const tier = r.tier === 'strong' ? 'julgamento' : r.tier === 'fast' ? 'execução' : 'meio';
+        return `| ${stage} | \`${this.prefix}${stage}\` | ${r.model} | ${r.effort ?? '-'} | ${tier} |`;
+      });
+
+    return [
+      '# Orquestrador do harness',
+      '',
+      'Você coordena o ciclo de desenvolvimento. Confiança vem do ambiente, não de prosa:',
+      'prefira o que é verificável por máquina (tipos, lint, testes, runtime) a instruções em texto.',
+      '',
+      '## Ciclo',
+      '',
+      'spec → plan → code → verify → qa/review → ship. Delegue cada etapa com `subagent` ao agente da tabela.',
+      '',
+      '| Etapa | Agente | Modelo | Effort | Natureza |',
+      '| :--- | :--- | :--- | :--- | :--- |',
+      ...linhas,
+      '',
+      '## Regras',
+      '',
+      '1. Tarefa pequena e delimitada: resolva direto, sem delegar. Delegue só quando especialização, isolamento ou verificação independente melhora o resultado.',
+      '2. Etapa de julgamento (spec, plan, review, rework, ship) nunca vai para o agente de execução (code, sync, simplify).',
+      '3. Aprovação de spec e de plan é humana. Pare, apresente o artefato e peça a decisão. Nunca aprove por conta própria.',
+      '4. Antes de ler arquivos: `graphify query "<pergunta>"`. Leia as lições (LESSONS.md); lição `incompleta` relacionada à tarefa impede delegar `code` ao modelo barato.',
+      '5. "Compila" não prova nada. Cada critério precisa de artefato: saída real de comando, `arquivo:linha`, screenshot (Playwright) para UI. Critério sem artefato fica `nao_verificado`.',
+      '6. Quando o usuário corrigir um erro, transforme em check executável (teste, lint, guard, tipo) com `ai ops lessons capture`. Não acrescente aviso em AGENTS.md.',
+      '7. Nunca edite AGENTS.md, steering ou `.harness/context.json` para fazer verificação passar. Não faça commit nem push sem pedido explícito.',
+      '8. Cada subagente devolve no máximo: resultado, evidência, arquivos alterados, verificação, bloqueios. Repasse só isso adiante.',
+      '9. Falhou duas vezes na mesma etapa: pare e reporte a causa raiz em vez de tentar de novo no mesmo modelo.',
+      '',
+      '## Economia de crédito',
+      '',
+      '- Menos contexto: grafo antes de arquivo, resultados compactos entre etapas.',
+      '- Menos effort onde a verificação sustenta (execução mecânica); effort alto onde se decide.',
+      '- `ai ops alloc` mostra a alocação vigente e as travas de qualidade.',
+      '',
+    ].join('\n');
+  }
+
+  /** Instrução curta por etapa: papel e contrato de saída. */
+  private stagePrompt(stage: StageName, role: AgentRoleConfig): string {
+    const papel = STAGE_BRIEF[stage] ?? { papel: role.why ?? stage, saida: 'resultado, evidência, bloqueios' };
+    return [
+      `# Etapa ${stage}`,
+      '',
+      papel.papel,
+      '',
+      `Saída: ${papel.saida}.`,
+      '',
+      'Regras: grafo (`graphify query`) antes de ler arquivos; siga as lições do contexto; prove com saída real de comando; não edite AGENTS.md, steering nem `.harness/context.json`; não faça commit sem pedido.',
+      '',
+    ].join('\n');
   }
 
   private describeRole(stage: StageName, role: AgentRoleConfig): string {

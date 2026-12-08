@@ -66,6 +66,8 @@ ausente do CLI).
 | `ai ops alloc` | mostra a alocação de agente e modelo por etapa | relatório | implementado |
 | `ai ops kiro sync-agents` | gera os agentes do Kiro a partir do contrato | `~/.kiro/agents/` | implementado |
 | `ai ops kiro command` | imprime o kiro-cli com agente, modelo e effort da etapa | leitura | implementado |
+| `ai ops demand briefing` | monta o briefing de validação de uma demanda do ADO | relatório | implementado |
+| `ai ops demand validate` | coleta evidência (diff, testes) e grava o laudo | `qa-harness/laudos/` | implementado |
 
 
 ## Nomes depreciados (ocultos, com aviso)

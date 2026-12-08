@@ -7,6 +7,11 @@ import { LessonPromoter, buildLessonsDocPatch } from '../memory/LessonPromoter.j
 import { ProseAuditor } from '../context/ProseAuditor.js';
 import { AgentAllocator, type AgentsConfig } from '../context/AgentAllocator.js';
 import { KiroAgentSync, validateKiroAgents } from '../context/KiroAgentSync.js';
+import { buildDemandContext } from '../spec/DemandContext.js';
+import { readKiroSpec } from '../spec/KiroSpec.js';
+import { buildDemandBriefing, findSpecPath } from '../spec/DemandBriefing.js';
+import { EvidenceCollector } from '../engine/EvidenceCollector.js';
+import { buildLaudo, type CriterionVerdict } from '../spec/LaudoReport.js';
 import { homedir } from 'node:os';
 import type { KiroDemandType } from '../spec/KiroSpec.js';
 import fs from 'node:fs';
@@ -194,6 +199,132 @@ export function registerLessonsCommands(ops: Command): void {
       process.stdout.write(bloco ? `${bloco}\n` : '(nenhuma lição relevante — nada seria injetado)\n');
     });
 
+  const demand = ops
+    .command('demand')
+    .description('Demanda do Azure DevOps: briefing de validação e coleta de evidência');
+
+  demand
+    .command('briefing <id>')
+    .description('Monta o briefing: tipo, filhas→repo, critérios e prova exigida')
+    .option('--spec <path>', 'caminho da spec (default: procura em .kiro/specs)')
+    .option('--json', 'saída em JSON')
+    .action((id: string, opts: { spec?: string; json?: boolean }) => {
+      const local = LocalContextLoader.load(process.cwd());
+      const cfg = local.config as {
+        workspaceRoot?: string;
+        demands?: { types?: Record<string, unknown> };
+      };
+      const raiz = cfg.workspaceRoot ?? process.cwd();
+
+      const specPath = opts.spec ?? findSpecPath(raiz, id);
+      const spec = specPath ? readKiroSpec(path.dirname(path.join(raiz, specPath))) : null;
+
+      const ctx = buildDemandContext({
+        workItemType: (spec?.header.demandType as string) ?? 'Desconhecido',
+        workItemId: id,
+        title: spec?.header.title,
+        children: spec?.header.childCards.map((c) => ({ id: c.id, title: `[${c.role}]` })) ?? [],
+        config: { types: (cfg.demands?.types ?? {}) as never },
+      });
+
+      if (!spec) {
+        log.warn(`Nenhuma spec encontrada para ${id} em .kiro/specs — briefing parcial.`);
+      }
+
+      const briefing = buildDemandBriefing({ demand: ctx, criterios: spec?.criterios ?? [], specPath: specPath ?? undefined });
+
+      if (opts.json) {
+        process.stdout.write(`${JSON.stringify({ demand: ctx, briefing }, null, 2)}
+`);
+        return;
+      }
+
+      process.stdout.write(`${briefing.texto}
+`);
+      if (briefing.semProva.length > 0) {
+        log.warn(`${briefing.semProva.length} critério(s) sem \`prova:\` declarada.`);
+      }
+    });
+
+  demand
+    .command('validate <id>')
+    .description('Coleta a evidência (diff, testes) e grava o laudo — não julga sozinho')
+    .option('--repo <repo...>', 'repos a verificar (default: os das tasks filhas)')
+    .option('--base <branch>', 'branch base do diff', 'develop')
+    .option('--skip-tests', 'só coleta o diff')
+    .action(async (id: string, opts: { repo?: string[]; base: string; skipTests?: boolean }) => {
+      const local = LocalContextLoader.load(process.cwd());
+      const cfg = local.config as {
+        workspaceRoot?: string;
+        demands?: { types?: Record<string, unknown> };
+        e2e?: { evidenceDir?: string };
+      };
+      const raiz = cfg.workspaceRoot ?? process.cwd();
+
+      const specPath = findSpecPath(raiz, id);
+      const spec = specPath ? readKiroSpec(path.dirname(path.join(raiz, specPath))) : null;
+      const repos = opts.repo ?? (cfg.demands ? [] : []);
+
+      const ctx = buildDemandContext({
+        workItemType: (spec?.header.demandType as string) ?? 'Desconhecido',
+        workItemId: id,
+        title: spec?.header.title,
+        children: spec?.header.childCards.map((c) => ({ id: c.id, title: `[${c.role}]` })) ?? [],
+        config: { types: (cfg.demands?.types ?? {}) as never },
+      });
+
+      const alvos = repos.length > 0
+        ? repos
+        : [...new Set(ctx.children.map((c) => c.repo).filter((r): r is string => Boolean(r)))];
+
+      if (alvos.length === 0) {
+        log.err('Nenhum repo identificado. Use --repo <sin.backend|sin.frontend|sin.sql>.');
+        process.exitCode = 1;
+        return;
+      }
+
+      log.info(`coletando evidência de ${id} em ${alvos.join(', ')}`);
+
+      const collector = new EvidenceCollector({
+        workspaceRoot: raiz,
+        evidenceDir: cfg.e2e?.evidenceDir ?? 'qa-harness/evidencias',
+        repos: alvos,
+        baseBranch: opts.base,
+        demandId: id,
+      });
+
+      const evidencias = await collector.collectDiff();
+
+      if (!opts.skipTests) {
+        for (const repo of alvos) {
+          const cmds = repo === 'sin.frontend'
+            ? [['npm run test -- --run', 'testes unitários']]
+            : repo === 'sin.backend'
+              ? [['npm run test', 'testes unitários']]
+              : [];
+          for (const [cmd, prova] of cmds) {
+            log.info(`  ${repo}: ${cmd}`);
+            evidencias.push(await collector.collectCommand(repo, cmd!, prova!));
+          }
+        }
+      }
+
+      const veredictos: CriterionVerdict[] = (spec?.criterios ?? []).map((c) => ({
+        criterio: c,
+        status: 'nao_verificado' as const,
+        evidencia: c.prova ? `prova declarada: ${c.prova}` : '',
+      }));
+
+      const laudo = buildLaudo({ demand: ctx, evidencias, veredictos });
+      const destino = path.join(raiz, ctx.rule.auditDir ?? 'qa-harness/laudos', `laudo-${id}.md`);
+      fs.mkdirSync(path.dirname(destino), { recursive: true });
+      fs.writeFileSync(destino, laudo, 'utf8');
+
+      const falhas = evidencias.filter((e) => e.ok === false).length;
+      log.ok(`laudo em ${path.relative(raiz, destino)}`);
+      log.info(`${evidencias.length} evidência(s) · ${falhas} falha(s) · ${veredictos.length} critério(s) aguardando verificação humana`);
+    });
+
   const kiro = ops
     .command('kiro')
     .description('Integração com o Kiro: gera os agentes a partir do contrato');
@@ -201,9 +332,9 @@ export function registerLessonsCommands(ops: Command): void {
   kiro
     .command('sync-agents')
     .description('Gera os agentes do Kiro com o modelo de cada etapa (default: só mostra)')
-    .option('--emit', 'grava em ~/.kiro/agents/')
-    .option('--dir <path>', 'diretório de destino', path.join(homedir(), '.kiro', 'agents'))
-    .action((opts: { emit?: boolean; dir: string }) => {
+    .option('--emit', 'grava em <workspaceRoot>/.kiro/agents/ (ou em --dir)')
+    .option('--dir <path>', 'diretório de destino (default: .kiro/agents do workspace)')
+    .action((opts: { emit?: boolean; dir?: string }) => {
       const local = LocalContextLoader.load(process.cwd());
       const cfg = local.config as {
         agents?: AgentsConfig;
@@ -218,6 +349,7 @@ export function registerLessonsCommands(ops: Command): void {
       }
 
       const raiz = cfg.workspaceRoot ?? process.cwd();
+      const destinoBase = opts.dir ?? path.join(raiz, '.kiro', 'agents');
       const lessons = path.join(process.cwd(), cfg.lessons?.index ?? '.harness/memory/LESSONS.md');
       const sync = new KiroAgentSync(cfg.agents, { workspaceRoot: raiz, lessonFiles: [lessons] });
       const arquivos = sync.plan();
@@ -234,15 +366,21 @@ export function registerLessonsCommands(ops: Command): void {
           continue;
         }
 
-        const destino = path.join(opts.dir, f.path);
+        const destino = path.join(destinoBase, f.path);
         fs.mkdirSync(path.dirname(destino), { recursive: true });
         fs.writeFileSync(destino, `${JSON.stringify(f.content, null, 2)}
 `, 'utf8');
         log.ok(`gravado ${destino}`);
+
+        if (f.promptFile) {
+          const promptDestino = path.join(destinoBase, f.promptFile.path);
+          fs.mkdirSync(path.dirname(promptDestino), { recursive: true });
+          fs.writeFileSync(promptDestino, f.promptFile.content, 'utf8');
+        }
       }
 
       if (!opts.emit) {
-        log.warn('Nada foi escrito. Use --emit para gravar em ~/.kiro/agents/.');
+        log.warn('Nada foi escrito. Use --emit para gravar em .kiro/agents/ do workspace.');
       }
     });
 
