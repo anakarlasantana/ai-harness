@@ -1,0 +1,158 @@
+import type { StageName } from './stages.js';
+import type { KiroDemandType } from '../spec/KiroSpec.js';
+
+/**
+ * AgentAllocator — quem faz o quê, e com qual modelo.
+ *
+ * PROBLEMA: gastar o modelo caro em tarefa mecânica queima crédito sem ganho;
+ * usar o barato em decisão de arquitetura gera retrabalho — que também custa.
+ *
+ * SOLUÇÃO: alocação **declarativa** (`.harness/context.json → agents`). O
+ * harness lê o catálogo que o alvo declarou e resolve, para cada etapa, qual
+ * agente e qual modelo usar. Nenhum nome de modelo é embutido no código: o
+ * harness não sabe se o alvo usa Kiro, OpenAI ou Claude.
+ *
+ * TRAVA DE QUALIDADE (Lauren Tan, "All Code Is Slop", 15:32):
+ *   "if your inner coding loop produces slop, then automating that loop just
+ *    produces more slop, and you need to throw more and more tokens at the
+ *    problem"
+ *
+ * Economia só vale onde a verificação sustenta. Por isso:
+ *   1. etapa de JULGAMENTO nunca desce para `fast`;
+ *   2. lição incompleta pendente impede `fast` no `code`.
+ *
+ * Precedência: override > byDemand > byStage > models > defaultModel.
+ */
+
+export type CostTier = 'strong' | 'balanced' | 'fast';
+
+export interface AgentRoleConfig {
+  agent?: string;
+  model?: string;
+  tier?: CostTier;
+  why?: string;
+}
+
+export interface AgentsConfig {
+  byStage?: Partial<Record<StageName, AgentRoleConfig>>;
+  byDemand?: Partial<Record<KiroDemandType, Partial<Record<StageName, AgentRoleConfig>>>>;
+  catalog?: string[];
+}
+
+export interface Allocation {
+  stage: StageName;
+  agent?: string;
+  model?: string;
+  tier: CostTier;
+  source: string;
+  /** Ajuste aplicado pela trava (vai para o relatório). */
+  adjusted?: string;
+}
+
+/**
+ * Etapas que julgam ou decidem. Errar aqui contamina tudo depois.
+ */
+export const JUDGEMENT_STAGES: StageName[] = [
+  'spec',
+  'plan',
+  'review',
+  'rework',
+  'ship',
+  'constraints',
+  'design',
+  'design-review',
+];
+
+export class AgentAllocator {
+  constructor(
+    private readonly config: AgentsConfig = {},
+    private readonly legacyModels: Record<string, string> = {},
+    private readonly legacyDefault?: string,
+  ) {}
+
+  /**
+   * Resolve agente/modelo para uma etapa.
+   *
+   * `incompleteLessons` (lições sem prevenção) trava a economia: enquanto houver
+   * dívida de verificação, o `code` não desce para o modelo mais barato.
+   */
+  allocate(
+    stage: StageName,
+    demand?: KiroDemandType,
+    options: { override?: AgentRoleConfig; incompleteLessons?: number } = {},
+  ): Allocation {
+    const doTipo = demand ? this.config.byDemand?.[demand]?.[stage] : undefined;
+    const daEtapa = this.config.byStage?.[stage];
+    const legado = this.legacyModels[stage] ?? this.legacyDefault;
+
+    let escolhido: AgentRoleConfig | undefined;
+    let source = 'default';
+
+    if (options.override) {
+      escolhido = options.override;
+      source = 'override';
+    } else if (doTipo) {
+      escolhido = doTipo;
+      source = `byDemand:${demand}`;
+    } else if (daEtapa) {
+      escolhido = daEtapa;
+      source = 'byStage';
+    } else if (legado) {
+      escolhido = { model: legado };
+      source = 'models';
+    }
+
+    const aplicado = this.applyQualityLock(stage, escolhido?.tier, options.incompleteLessons);
+
+    return {
+      stage,
+      agent: escolhido?.agent,
+      model: escolhido?.model,
+      tier: aplicado.tier,
+      source,
+      adjusted: aplicado.adjusted,
+    };
+  }
+
+  /**
+   * Trava de qualidade: sobe o tier quando a economia comprometeria a correção.
+   * Nunca desce — só impede o barato onde ele custa caro.
+   */
+  private applyQualityLock(
+    stage: StageName,
+    declarado: CostTier | undefined,
+    incompleteLessons?: number,
+  ): { tier: CostTier; adjusted?: string } {
+    const base = declarado ?? (JUDGEMENT_STAGES.includes(stage) ? 'strong' : 'balanced');
+
+    if (JUDGEMENT_STAGES.includes(stage) && base === 'fast') {
+      return {
+        tier: 'balanced',
+        adjusted: `${stage} é etapa de julgamento — tier 'fast' recusado, usando 'balanced'`,
+      };
+    }
+
+    if (stage === 'code' && base === 'fast' && (incompleteLessons ?? 0) > 0) {
+      return {
+        tier: 'balanced',
+        adjusted: `${incompleteLessons} lição(ões) sem prevenção — 'code' não desce para 'fast' até a verificação existir`,
+      };
+    }
+
+    return { tier: base };
+  }
+
+  /** O modelo existe no catálogo declarado? (aviso, não bloqueio) */
+  isKnownModel(model?: string): boolean {
+    if (!model) return true;
+    const catalogo = this.config.catalog ?? [];
+    if (catalogo.length === 0) return true;
+    return catalogo.includes(model);
+  }
+
+  /** Tabela de alocação — para o relatório `ai ops alloc`. */
+  table(demand?: KiroDemandType, incompleteLessons?: number): Allocation[] {
+    const etapas = Object.keys(this.config.byStage ?? {}) as StageName[];
+    return etapas.map((stage) => this.allocate(stage, demand, { incompleteLessons }));
+  }
+}
