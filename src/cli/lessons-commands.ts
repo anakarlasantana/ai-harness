@@ -7,6 +7,7 @@ import { LessonPromoter, buildLessonsDocPatch } from '../memory/LessonPromoter.j
 import { planImprovements, renderImprovements } from '../memory/LessonImprover.js';
 import { ProseAuditor } from '../context/ProseAuditor.js';
 import { AgentAllocator, type AgentsConfig } from '../context/AgentAllocator.js';
+import { laudoPath } from '../audit/LaudoPath.js';
 import {
   expectedConfigCost,
   readCostEntries,
@@ -353,7 +354,9 @@ export function registerLessonsCommands(ops: Command): void {
       }));
 
       const laudo = buildLaudo({ demand: ctx, evidencias, veredictos });
-      const destino = path.join(raiz, ctx.rule.auditDir ?? 'qa-harness/laudos', `laudo-${id}.md`);
+      // Laudo único na auditoria da demanda (ADR 0003): antes este ponto
+      // escrevia em `qa-harness/laudos/laudo-<ID>.md`, fora da auditoria.
+      const destino = laudoPath(raiz, id, 'qa-harness/auditorias/{id}', 'evidencias');
       fs.mkdirSync(path.dirname(destino), { recursive: true });
       fs.writeFileSync(destino, laudo, 'utf8');
 
@@ -522,6 +525,27 @@ ${baratos}/${linhas.length} etapa(s) em perfil econômico; as de julgamento segu
 
       log.info('custo — sem crédito de modelo: lê a tabela `agents` do alvo e os registros locais');
       console.log(renderExpectedCost(local.config));
+
+      // Custo da demanda: lê `custo.json` da auditoria (fonte única, ADR 0003)
+      // e, quando não existe, cai nos registros de execução.
+      if (opts.id) {
+        const dirAuditoria = path.resolve(raiz, `qa-harness/auditorias/${opts.id}`);
+        const arquivo = path.join(dirAuditoria, 'custo.json');
+        if (fs.existsSync(arquivo)) {
+          const c = JSON.parse(fs.readFileSync(arquivo, 'utf8')) as {
+            total?: number;
+            fases?: Record<string, { entradas?: number; total?: number }>;
+          };
+          log.info(`demanda ${opts.id} — custo medido: ${(c.total ?? 0).toFixed(2)} crédito(s)`);
+          for (const [fase, v] of Object.entries(c.fases ?? {})) {
+            log.info(`  ${fase.padEnd(14)} ${String(v.entradas ?? 0).padStart(3)} entrada(s) = ${(v.total ?? 0).toFixed(2)}`);
+          }
+          console.log(renderCost(medido));
+          return;
+        }
+        log.warn(`sem custo.json em ${path.relative(raiz, dirAuditoria)} — usando os registros de execução`);
+      }
+
       console.log(renderCost(medido));
 
       // A pergunta de controle: alguma etapa declarada está cara por acidente?

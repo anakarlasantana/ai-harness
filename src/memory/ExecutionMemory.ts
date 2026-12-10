@@ -83,6 +83,19 @@ export class ExecutionMemory {
     });
   }
 
+  /**
+   * Soma o custo de uma etapa à memória da execução.
+   *
+   * `ai ops cost` lê este array (`.harness/tasks/<id>.json → cost`). É o que
+   * transforma "a tabela de custo está aplicada" em número: sem o registro,
+   * o harness só sabia o custo *esperado* da configuração.
+   */
+  async appendCost(taskId: string, entry: ExecutionRecord['cost'][number]): Promise<ExecutionRecord> {
+    return this.update(taskId, (t) => {
+      t.cost.push(entry);
+    });
+  }
+
   async appendTrace(taskId: string, entry: ExecutionTraceEntry): Promise<ExecutionRecord> {
     return this.update(taskId, (t) => {
       t.executionTrace.push(entry);

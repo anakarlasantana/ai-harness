@@ -36,6 +36,9 @@ import { classifyFinding, coerceCaseVerdict, decideAudit, type RawFinding } from
 import { evaluateGate, parseWaivers, renderGate } from '../audit/AuditGate.js';
 import { buildAuditLaudo, buildCardSummary, buildStateLines } from '../audit/AuditLaudo.js';
 import { buildQaPackage } from '../audit/QaPackage.js';
+import { laudoPath } from '../audit/LaudoPath.js';
+import { manualTestingFromTemplate, renderAuditReadme } from '../audit/AuditReadme.js';
+import { renderCardComment, renderCardPayload, renderEvidencias, renderPrerequisitos, renderSteps } from '../audit/CardFields.js';
 import {
   completenessFor,
   diffRounds,
@@ -44,7 +47,7 @@ import {
   type RoundEntry,
   type RoundsState,
 } from '../audit/PackageRounds.js';
-import { summarizeCost } from '../core/CostReport.js';
+import { readCostEntries, summarizeCost, writeAuditCost } from '../core/CostReport.js';
 import { appendToSection, loadState, saveState } from '../audit/StateStore.js';
 import { compileRules, evaluateCommand } from '../audit/GuardExpectations.js';
 import { readCaseResults, resultFor, orphanResults } from '../audit/CaseResults.js';
@@ -207,6 +210,7 @@ export function registerAuditCommand(verify: Command): void {
     .option('--gate', 'avalia o portão (exit 1 quando pendente)')
     .option('--state', 'grava o estado da demanda em .harness/state/<ID>.md')
     .option('--migrar-auditoria', 'move a auditoria para qa-harness/auditorias/<ID>/ (fonte única)')
+    .option('--publicar-card', 'com --auditar: publica os campos no card (exige autorização e MCP ativo)')
     .option('--limpar-legado', 'com --migrar-auditoria: remove as pastas antigas após conferir a cópia')
     .option('--migrate-state <origem>', 'importa estado legado (nunca sobrescreve)')
     .option('--expectations <command...>', 'julga um comando contra as expectativas do alvo (hook)')
@@ -286,8 +290,23 @@ export function registerAuditCommand(verify: Command): void {
       return;
     }
 
-    // Comportamento anterior (determinístico: testes, lint, tipos, base).
-    await runLegacyAudit(id, root, cfg);
+    // ── Fluxo legado DESCONTINUADO (ADR 0003) ────────────────────────────────
+    // Ele era um segundo produtor de laudo, em `qa-harness/laudos/`, enquanto o
+    // ciclo novo escreve em `qa-harness/auditorias/<ID>/`. Dois laudos para a
+    // mesma demanda, com conteúdos diferentes e datas diferentes: ninguém sabia
+    // qual era "o" veredito. O laudo tem de ser único e o mais atual possível.
+    //
+    // Exit 3 (e não 1): é "não é erro, é comando errado" — mesmo código que o
+    // `--branch` usa para desatualizada, e o hook do alvo já entende isso.
+    log.err(`\`ai verify audit ${id}\` sem etapa foi DESCONTINUADO.`);
+    console.log('');
+    console.log('  O laudo agora é único e vive na auditoria da demanda:');
+    console.log(`    ai verify audit ${id} --auditar     # ciclo completo → qa-harness/auditorias/${id}/`);
+    console.log('');
+    console.log('  Etapas isoladas continuam disponíveis:');
+    console.log(`    --branch · --impact · --plan · --run · --visual-matrix · --laudo · --gate · --state`);
+    console.log(`    --migrar-auditoria (centraliza auditoria antiga)`);
+    process.exitCode = 3;
   });
 }
 
@@ -314,6 +333,7 @@ interface AuditFlags {
   state?: boolean;
   migrateState?: string;
   migrarAuditoria?: boolean;
+  publicarCard?: boolean;
   limparLegado?: boolean;
   expectations?: string[];
   authorized?: string;
@@ -1167,12 +1187,118 @@ async function runAuditar(
   for (const r of diff.regressedCases) console.log(`  ❌ voltou a falhar: ${r}`);
 
   // ── 5. pacote (sempre: o pacote documenta, inclusive a reprovação) ────────
-  const custo = summarizeCost([]);
+  // Custo medido desta demanda: spec/implementação vêm dos registros de
+  // execução (.harness/tasks); a auditoria em si custa 0 crédito de modelo e
+  // o que consumiu é execução + capturas.
+  const raizDoWorkspace = root;
+  const doSpecEImplementacao = readCostEntries(raizDoWorkspace, id);
+  const fases = {
+    spec: doSpecEImplementacao.filter((e) => ['spec', 'plan', 'review'].includes(e.stage)),
+    implementacao: doSpecEImplementacao.filter((e) => ['code', 'qa', 'rework', 'simplify', 'sync', 'debug'].includes(e.stage)),
+    auditoria: [],
+  };
+  writeAuditCost(auditDir, id, fases);
+
+  // Cobertura de caminho para o README (mesma regra do --plan).
+  const coberturaCaminho = evaluatePathCoverage(artefatos.plano, {
+    requirePathCoverage: auditCfg.plan.requirePathCoverage,
+    requiredSadPaths: auditCfg.plan.requiredSadPaths,
+    criteria: auditCfg.plan.criteriaFrom === 'spec' ? readCriteriaDeSpec(root, id) : [],
+    waived: [
+      ...(localizado ? parseWaivers(fs.readFileSync(localizado.arquivo, 'utf8')) : []),
+      ...(fs.existsSync(path.join(auditDir, 'laudo.md'))
+        ? parseWaivers(fs.readFileSync(path.join(auditDir, 'laudo.md'), 'utf8'))
+        : []),
+    ],
+  });
+
+  const custo = summarizeCost(doSpecEImplementacao);
   runPacote(id, root, auditDir, auditCfg, titulo, repoPath, true, {
     round: estadoRodadas.rounds.at(-1)?.index ?? 1,
     roundsState: estadoRodadas,
-    costLines: [`- custo medido: ${custo.total.toFixed(2)} crédito(s)`, `- ${completude.label}`],
+    costLines: [
+      `- custo medido (spec + implementação): ${custo.total.toFixed(2)} crédito(s)`,
+      `- auditoria: 0 crédito de modelo (${artefatos.capturas.length} captura(s), execução por script)`,
+      `- ${completude.label}`,
+    ],
   });
+
+  // ── 6. README da auditoria: o guia legível por qualquer pessoa ────────────
+  // Gerado com os números reais da rodada; a parte "como testar à mão" vem do
+  // template do alvo (conhecimento do time, não muda por demanda).
+  const relatorioCaminho = path.join(auditDir, 'laudo.md');
+  const decisao = fs.existsSync(relatorioCaminho)
+    ? (/## Decisão:\s*`([^`]+)`/.exec(fs.readFileSync(relatorioCaminho, 'utf8'))?.[1] ?? 'pendente')
+    : 'pendente';
+
+  fs.writeFileSync(
+    path.join(auditDir, 'README.md'),
+    renderAuditReadme({
+      id,
+      title: titulo,
+      auditDir,
+      plan: artefatos.plano,
+      pathCoverage: coberturaCaminho,
+      matrix: artefatos.matrix,
+      rounds: estadoRodadas,
+      decision: decisao,
+      gaps: estadoRodadas.rounds.at(-1)?.gaps ?? [],
+      files: doSpecEImplementacao.length > 0 ? [] : [],
+      cost: {
+        total: custo.total,
+        fases: Object.fromEntries(
+          Object.entries(fases).map(([f, e]) => [f, { entradas: e.length, total: summarizeCost(e).total }]),
+        ),
+      },
+      manual: manualTestingFromTemplate(root),
+      branch: undefined,
+    }),
+    'utf8',
+  );
+  log.ok(`guia da auditoria em ${path.relative(root, path.join(auditDir, 'README.md'))}`);
+
+  // ── 7. Campos de QA do card (formato do time) ─────────────────────────────
+  // Gera os 3 campos do `preencher-subtask-qa.md` + a lista de anexos. O
+  // harness NÃO publica: `--publicar-card` é explícito e ainda depende do MCP.
+  const resultadosCt = readCaseResults(auditDir, auditCfg.run?.resultsFile ?? 'resultado-ct.json');
+  const entradasCard = {
+    id,
+    title: titulo,
+    plan: artefatos.plano,
+    pathCoverage: coberturaCaminho,
+    results: [...resultadosCt.byCase.entries()].map(([ct, r]) => ({
+      id: ct,
+      result: r.status,
+      evidence: r.note,
+    })),
+    files: [],
+    repos: [{ repo: path.basename(repoPath) }],
+    captures: artefatos.capturas.map((c) => c.file),
+    profiles: [],
+    gaps: estadoRodadas.rounds.at(-1)?.gaps ?? [],
+    dataNeeds: [],
+    dependencies: [],
+  };
+
+  const dirCard = path.join(auditDir, 'card');
+  fs.mkdirSync(dirCard, { recursive: true });
+  fs.writeFileSync(path.join(dirCard, 'pre-requisitos.html'), renderPrerequisitos(entradasCard), 'utf8');
+  fs.writeFileSync(path.join(dirCard, 'passos-teste.html'), renderSteps(entradasCard), 'utf8');
+  fs.writeFileSync(path.join(dirCard, 'evidencias.html'), renderEvidencias(entradasCard), 'utf8');
+  fs.writeFileSync(
+    path.join(dirCard, 'payload-update.json'),
+    JSON.stringify(renderCardPayload(entradasCard), null, 2),
+    'utf8',
+  );
+  fs.writeFileSync(
+    path.join(auditDir, 'pacote', 'documentos', 'comentario-card.md'),
+    renderCardComment(entradasCard),
+    'utf8',
+  );
+  log.ok(`campos do card em ${path.relative(root, dirCard)}/ (payload-update.json pronto)`);
+  if (!opts.publicarCard) {
+    log.info('não publicado: use `--publicar-card` com autorização (o harness não escreve no Azure sozinho)');
+  }
 
   const destino = path.resolve(
     root,
@@ -1475,178 +1601,6 @@ function runState(id: string, root: string, auditCfg: AuditCfg, titulo?: string)
   log.ok(`estado ${existed ? 'atualizado' : 'criado'}: ${path.relative(root, destino)}`);
 }
 
-/**
- * Comportamento anterior de `verify audit` (sem flags): testes × base, lint e
- * tipos só nas linhas alteradas, base da branch e sondas declaradas.
- *
- * Preservado de propósito: quem já usa não pode ser quebrado por uma flag nova.
- */
-async function runLegacyAudit(
-  id: string,
-  root: string,
-  cfg: {
-    workspaceRoot?: string;
-    demands?: { types?: Record<string, unknown> };
-    e2e?: { evidenceDir?: string };
-    audit?: AuditConfig;
-  },
-): Promise<void> {
-  const audit = cfg.audit ?? {};
-
-  const specPath = findSpecPath(root, id);
-  const spec = specPath ? readKiroSpec(path.dirname(path.join(root, specPath))) : null;
-  const ctx = buildDemandContext({
-    workItemType: (spec?.header.demandType as string) ?? 'Desconhecido',
-    workItemId: id,
-    title: spec?.header.title,
-    children: spec?.header.childCards.map((c) => ({ id: c.id, title: `[${c.role}]` })) ?? [],
-    config: { types: (cfg.demands?.types ?? {}) as never },
-  });
-
-  const repos = [...new Set(ctx.children.map((c) => c.repo).filter((r): r is string => Boolean(r)))];
-  if (repos.length === 0) {
-    log.err('Nenhum repo identificado. Use --repo <repo>.');
-    process.exitCode = 1;
-    return;
-  }
-
-  const evidences: EvidenceItem[] = [];
-  const baseReports: BaseBranchReport[] = [];
-  const baselines: BaselineResult[] = [];
-  const patterns = audit.baseBranches ?? ['develop', 'feature/sprint-*'];
-
-  for (const repo of repos) {
-    const repoPath = path.join(root, repo);
-    const repoCfg = audit.repos?.[repo] ?? {};
-    const branch = await resolveBranch(repoPath, id);
-
-    const report = await checkBaseBranches(repoPath, branch, patterns, {});
-    baseReports.push(report);
-    const base = report.closest ?? 'develop';
-    log.info(`${repo} · ${branch} · base ${base} · ${report.status}`);
-
-    const collector = new EvidenceCollector({
-      workspaceRoot: root,
-      evidenceDir: cfg.e2e?.evidenceDir ?? 'qa-harness/evidencias',
-      repos: [repo],
-      branches: { [repo]: branch },
-      baseBranch: base,
-      demandId: id,
-    });
-    evidences.push(...(await collector.collectDiff()));
-
-    const current = await git(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD']).catch(() => '');
-    const lines = await changedLines(repoPath, base, current === branch ? undefined : branch);
-    const changedFiles = [...lines.keys()].filter((f) => SAFE_PATH.test(f) && fs.existsSync(path.join(repoPath, f)));
-
-    if (repoCfg.lintJson && changedFiles.length > 0) {
-      const res = await runShell(repoPath, repoCfg.lintJson.replace('{files}', changedFiles.join(' ')), 300_000);
-      const findings = filterToChanged(parseEslintJson(res.output, repoPath), lines);
-      evidences.push({
-        kind: 'command',
-        prova: `${repo}: lint nas linhas alteradas`,
-        command: repoCfg.lintJson,
-        content: formatFindings(findings),
-        ok: findings.length === 0,
-        durationMs: res.durationMs,
-      });
-    }
-    if (repoCfg.typecheck) {
-      const res = await runShell(repoPath, repoCfg.typecheck, 900_000);
-      const findings = filterToChanged(parseTscOutput(res.output), lines);
-      evidences.push({
-        kind: 'command',
-        prova: `${repo}: typecheck nas linhas alteradas`,
-        command: repoCfg.typecheck,
-        content: formatFindings(findings),
-        ok: findings.length === 0,
-        durationMs: res.durationMs,
-      });
-    }
-    if (repoCfg.test) {
-      const res = await runShell(repoPath, repoCfg.test, 1_500_000);
-      evidences.push({
-        kind: 'command',
-        prova: `${repo}: suíte de testes`,
-        command: repoCfg.test,
-        content: clip(
-          res.output.trim().split('\n').filter((l) => /Test Files|Tests |FAIL|Duration/.test(l)).slice(-15).join('\n'),
-        ),
-        ok: res.code === 0,
-        durationMs: res.durationMs,
-      });
-      const failed = parseFailedTestFiles(res.output);
-      if (failed.length > 0 && repoCfg.baselineTest) {
-        const mergeBase = await git(repoPath, ['merge-base', base, branch]).catch(() => base);
-        baselines.push(
-          await runOnBaseline({ repoPath, baseRef: mergeBase, files: failed, command: repoCfg.baselineTest }),
-        );
-      }
-    }
-  }
-
-  const probeResults = new Map<string, ProbeResult>();
-  for (const probe of (audit.probes ?? []).filter((p) => !p.demand || p.demand === id)) {
-    const cwd = path.join(root, probe.repo ?? repos[0] ?? '.');
-    log.info(`sonda ${probe.id}`);
-    const res = await runShell(cwd, probe.command, probe.timeoutMs ?? 300_000);
-    const results = parseProbeOutput(res.output);
-    evidences.push({
-      kind: 'command',
-      prova: `sonda ${probe.id}: ${results.length} critério(s) com veredito`,
-      command: probe.command,
-      content: clip(res.output.trim().split('\n').slice(-15).join('\n')),
-      ok: res.code === 0 && results.length > 0,
-      durationMs: res.durationMs,
-    });
-    for (const r of results) probeResults.set(r.criterio, r);
-  }
-
-  for (const [criterio, provas] of Object.entries(audit.evidenceCriteria ?? {})) {
-    if (probeResults.has(criterio)) continue;
-    const matched = evidences.filter((e) => provas.some((p) => e.prova.includes(p)) && e.ok !== undefined);
-    if (matched.length === 0) continue;
-    const failed = matched.filter((e) => e.ok === false);
-    probeResults.set(criterio, {
-      criterio,
-      status: failed.length > 0 ? 'fail' : 'pass',
-      evidencia: matched.map((e) => `${e.ok ? 'ok' : 'falha'}: ${e.prova}`).join('; '),
-    });
-  }
-
-  const verdicts: CriterionVerdict[] = (spec?.criterios ?? []).map((c) => {
-    const r = probeResults.get(c.id);
-    if (r) return { criterio: c, status: r.status, evidencia: r.evidencia ?? '', semArtefato: r.semArtefato };
-    return {
-      criterio: c,
-      status: 'nao_verificado' as const,
-      evidencia: c.prova ? `prova declarada: ${c.prova}` : '',
-      semArtefato: {
-        reason: 'unavailable' as const,
-        detail: 'sem sonda nem artefato; informe se foi feito antes da arquitetura de artefatos',
-      },
-    };
-  });
-
-  const laudo = buildLaudo({
-    demand: ctx,
-    evidencias: evidences,
-    veredictos: verdicts,
-    conduzidoPor: 'ai verify audit',
-    baseBranch: baseReports,
-    baseline: baselines,
-  });
-  const destino = path.join(root, ctx.rule.auditDir ?? 'qa-harness/laudos', `laudo-audit-${id}.md`);
-  fs.mkdirSync(path.dirname(destino), { recursive: true });
-  fs.writeFileSync(destino, laudo, 'utf8');
-
-  const count = (s: CriterionVerdict['status']): number => verdicts.filter((v) => v.status === s).length;
-  log.ok(`laudo em ${path.relative(root, destino)}`);
-  log.info(
-    `${decide(verdicts)} · pass ${count('pass')} · fail ${count('fail')} · nao_verificado ${count('nao_verificado')} · ` +
-      `evidências com falha ${evidences.filter((e) => e.ok === false).length}`,
-  );
-}
 
 
 

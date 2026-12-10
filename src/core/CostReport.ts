@@ -142,6 +142,28 @@ export function readCostEntries(root: string, filtro?: string): CostEntry[] {
   return entries;
 }
 
+/** Grava `custo.json` na pasta da auditoria (medido desta demanda). */
+export function writeAuditCost(
+  auditDir: string,
+  id: string,
+  phases: { spec: CostEntry[]; implementacao: CostEntry[]; auditoria: CostEntry[] },
+): void {
+  const resumo = {
+    id,
+    at: new Date().toISOString(),
+    fases: Object.fromEntries(
+      Object.entries(phases).map(([fase, entradas]) => {
+        const r = summarizeCost(entradas);
+        return [fase, { entradas: entradas.length, total: r.total, porEtapa: r.byStage }];
+      }),
+    ),
+    total: Object.values(phases).reduce((acc, e) => acc + summarizeCost(e).total, 0),
+  };
+
+  fs.mkdirSync(auditDir, { recursive: true });
+  fs.writeFileSync(path.join(auditDir, 'custo.json'), JSON.stringify(resumo, null, 2), 'utf8');
+}
+
 /** Renderiza o custo **esperado** da configuração (0 execução, 0 crédito). */
 export function renderExpectedCost(local: LocalContextConfig): string {
   const linhas = expectedConfigCost(local);

@@ -91,6 +91,26 @@ export const ExecutionRecordSchema = z.object({
   executionTrace: z.array(ExecutionTraceEntrySchema).default([]),
   /** Execuções de verificação (prontidão e ponta-a-ponta) desta task. */
   testRuns: z.array(TestRunSchema).default([]),
+  /**
+   * Custo por etapa desta execução — a medição que faltava.
+   *
+   * Sem isso, "reduzir custo" era opinião: a tabela `agents.byStage` era
+   * aplicada, mas ninguém somava o que cada etapa gastou. `credits` é o
+   * multiplicador declarado do modelo × unidades, não a fatura do provedor
+   * (a CLI do Kiro não devolve consumo por chamada).
+   */
+  cost: z
+    .array(
+      z.object({
+        stage: z.string(),
+        model: z.string(),
+        effort: z.string().optional(),
+        credits: z.number().default(0),
+        units: z.number().default(1),
+        at: z.string().optional(),
+      }),
+    )
+    .default([]),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -109,6 +129,7 @@ export function createExecutionRecord(id: string, description = ''): ExecutionRe
     qaFeedbackHistory: [],
     executionTrace: [],
     testRuns: [],
+    cost: [],
     createdAt: now,
     updatedAt: now,
   };

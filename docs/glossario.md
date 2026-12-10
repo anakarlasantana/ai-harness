@@ -78,6 +78,7 @@ ausente do CLI).
 | `ai ops audit-prose` | mede a dívida de prosa: regras que deveriam ser lint | relatório | implementado |
 | `ai ops alloc` | mostra a alocação de agente e modelo por etapa | relatório | implementado |
 | `ai ops cost` | custo esperado da configuração e o custo real medido, por etapa | relatório | implementado |
+| `ai verify audit --auditar --publicar-card` | publica os 3 campos de QA no card e anexa as evidências (exige autorização) | card atualizado | implementado |
 | `ai ops kiro sync-agents` | gera os agentes do Kiro a partir do contrato | `~/.kiro/agents/` | implementado |
 | `ai ops kiro command` | imprime o kiro-cli com agente, modelo e effort da etapa | leitura | implementado |
 | `ai ops demand briefing` | monta o briefing de validação de uma demanda do ADO | relatório | implementado |

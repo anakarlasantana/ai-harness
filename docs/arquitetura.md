@@ -167,6 +167,9 @@ centraliza, conferindo a contagem de arquivos e preservando o legado com
 | `QaPackage` | pacote de QA montado **à mão** por HU (`documentos/`, `prints/`, HTML) — agora derivado, 0 crédito |
 | `RepoResolver` | auditoria escolhendo repo **em ordem alfabética** (o repo de infra vinha primeiro) e concluindo "não implementado" com o código no repo da demanda |
 | `PackageRounds` | pacote que contava **só a última rodada**: correção escondia o passado e regressão passava invisível |
+| `LaudoPath` | **dois laudos** para a mesma demanda, em pastas diferentes, com vereditos distintos |
+| `AuditReadme` | auditoria que só quem a escreveu entendia: sem guia de "o que era, o que foi feito, como testar" |
+| `CardFields` | campos de QA do card (`Steps`, `PreRequisitos`, `Evidências`) preenchidos à mão, sem anexar as evidências |
 | `RunBudget` | orçamento esgotado deixou **6 casos INCONCLUSIVO** |
 | `EvidenceMatrix` | captura sem par claro/escuro, sem 1366, não inspecionada |
 | `PngReader` + `PixelInspector` | captura trocada, tema não aplicado, região clara no escuro — **medido sem ver** |

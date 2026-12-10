@@ -3,11 +3,13 @@ import path from 'node:path';
 import type { Command } from 'commander';
 import type { AppEnv, ProviderKind } from '../config/env.js';
 import { ContextAssembler } from '../context/ContextAssembler.js';
+import { creditFor } from '../core/CostReport.js';
 import { LocalContextLoader, localProvider } from '../context/LocalContextLoader.js';
 import {
   resolveStageModel,
   resolveStageModelFallbacks,
   resolveStageEffort,
+  allocatedForStage,
   resolveStageMcpTools,
   resolveStageProvider,
   resolveStageTuning,
@@ -249,6 +251,20 @@ async function runStage(args: RunStageArgs): Promise<void> {
   }
   const files = extractFilesFromText(result.finalText);
   if (files.length > 0) await session.memory.addFiles(taskId, files);
+
+  // ── Medição de custo por etapa ─────────────────────────────────────────────
+  // Registra o que ESTA etapa gastou: modelo, effort e multiplicador declarado
+  // (`agents.credits`). `ai ops cost` soma por demanda e por fase. Sem isso a
+  // tabela de custo era aplicada mas invisível — economia virava opinião.
+  const alocado = allocatedForStage(stage, session.local.config);
+  await session.memory.appendCost(taskId, {
+    stage,
+    model: model ?? alocado.model ?? '(default)',
+    effort: effort ?? alocado.effort,
+    credits: creditFor(model ?? alocado.model, session.local.config.agents?.credits as Record<string, number>),
+    units: 1,
+    at: new Date().toISOString(),
+  });
 
   outputResult(flags, result.finalText, {
     stage,
