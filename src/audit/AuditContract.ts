@@ -135,11 +135,75 @@ export const BudgetRuleSchema = z.object({
 /** Formato do plano de testes do alvo. */
 export const PlanRuleSchema = z.object({
   template: z.string().optional(),
-  ctIdPattern: z.string().default('CT-\\d{3}'),
+  /**
+   * Padrão de id dos casos. O default aceita `CT-001` (pacote de QA) e
+   * `CT-A1`/`CT-B10` (plano por fase) — os dois formatos que o time escreve.
+   * O alvo que usa outro (ex.: `TC-1`) declara o dele.
+   *
+   * Apertar demais aqui custa caro: um plano legível dado como ilegível faz o
+   * sensor acusar 5 categorias tristes de um arquivo que ninguém leu.
+   */
+  ctIdPattern: z.string().default('CT-(?:[A-Z])?\\d{1,3}'),
   types: z.array(z.string().min(1)).optional(),
   /** Seções que o plano precisa ter. */
   sections: z.array(z.string().min(1)).optional(),
+
+  // ── Caminho feliz × triste (ADR 0001) ────────────────────────────────────
+  /**
+   * Nome da coluna que declara o caminho. `null` desliga a leitura — o alvo
+   * que usa outro vocabulário declara o dele (`cenário`, `via`…).
+   */
+  pathColumn: z.string().nullable().default('Caminho'),
+  /**
+   * Cobrar cobertura de caminho. `false` (default) preserva o comportamento
+   * anterior: plano legado sem a coluna continua passando com aviso.
+   */
+  requirePathCoverage: z.boolean().default(false),
+  /**
+   * Categorias tristes obrigatórias. Vazio = só cobra "existe algum triste".
+   * Cada uma pode ser dispensada no laudo com `n/a caminho:<cat>: <motivo>`.
+   */
+  requiredSadPaths: z
+    .array(z.enum(['permissao', 'dado-invalido', 'duplicidade', 'nao-encontrado', 'erro-api', 'vazio']))
+    .default([]),
+  /**
+   * De onde vêm os critérios para conferir "todo CA tem caso feliz":
+   * a spec do alvo (`spec/`). `null` desliga a conferência por critério.
+   */
+  criteriaFrom: z.enum(['spec', 'none']).default('none'),
+  /**
+   * Exige implementação detectada para executar o plano.
+   *
+   * O plano é o roteiro da auditoria de código que **já existe** — rodá-lo
+   * contra uma spec não implementada mede ficção. `true` (default): recusa com
+   * exit 1 e explica; o humano pode forçar com `--sem-implementacao`.
+   */
+  requireImplementation: z.boolean().default(true),
 });
+
+/** Formato do pacote de QA (molde do time, gerado sem modelo). */
+export const PackageRuleSchema = z.object({
+  /** Pasta de saída; `{id}` é substituído. */
+  dir: z.string().default('qa-harness/pacotes/{id}'),
+  /** Nome do HTML de evidências; `{id}` é substituído. */
+  html: z.string().default('evidencias-{id}.html'),
+  /** Subpasta das capturas numeradas. */
+  prints: z.string().default('prints'),
+  /** Subpasta dos documentos. */
+  documents: z.string().default('documentos'),
+  /** Embutir as imagens no HTML (arquivo único, como o pacote do time). */
+  embedImages: z.boolean().default(true),
+  /** Gera o `LEIA-ME.md` com resumo e pendências. */
+  readme: z.boolean().default(true),
+  /**
+   * Só gera o pacote quando há implementação detectada.
+   *
+   * O pacote documenta a auditoria de código que **já existe**; empacotar uma
+   * spec não implementada produz dossiê de capturas que não existem.
+   */
+  requireImplementation: z.boolean().default(true),
+});
+
 
 /** Formato do laudo: o harness preenche o template do alvo, não o dele. */
 export const LaudoRuleSchema = z.object({
@@ -252,6 +316,7 @@ export const AuditContractSchema = z
     visual: VisualRuleSchema.optional(),
     budget: BudgetRuleSchema.optional(),
     plan: PlanRuleSchema.optional(),
+    package: PackageRuleSchema.optional(),
     laudo: LaudoRuleSchema.optional(),
     decide: DecideRuleSchema.optional(),
     prose: ProseRuleSchema.optional(),
@@ -270,6 +335,7 @@ export type ResolvedAuditContract = AuditContract & {
   visual: z.infer<typeof VisualRuleSchema>;
   budget: z.infer<typeof BudgetRuleSchema>;
   plan: z.infer<typeof PlanRuleSchema>;
+  package: z.infer<typeof PackageRuleSchema>;
   laudo: z.infer<typeof LaudoRuleSchema>;
   decide: z.infer<typeof DecideRuleSchema>;
   prose: z.infer<typeof ProseRuleSchema>;
@@ -297,6 +363,7 @@ export function resolveAuditContract(raw: unknown): ResolvedAuditContract {
     visual: VisualRuleSchema.parse(base.visual ?? {}),
     budget: BudgetRuleSchema.parse(base.budget ?? {}),
     plan: PlanRuleSchema.parse(base.plan ?? {}),
+    package: PackageRuleSchema.parse(base.package ?? {}),
     laudo: LaudoRuleSchema.parse(base.laudo ?? {}),
     decide: DecideRuleSchema.parse(base.decide ?? {}),
     prose: ProseRuleSchema.parse(base.prose ?? {}),

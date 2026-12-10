@@ -41,6 +41,8 @@ export interface AgentsConfig {
   byStage?: Partial<Record<StageName, AgentRoleConfig>>;
   byDemand?: Partial<Record<KiroDemandType, Partial<Record<StageName, AgentRoleConfig>>>>;
   catalog?: string[];
+  /** Multiplicador de crédito por modelo (`qwen3-coder-next: 0.05`). */
+  credits?: Record<string, number>;
 }
 
 export interface Allocation {

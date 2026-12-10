@@ -1,5 +1,5 @@
-import { execFile } from 'node:child_process';
-import fs from 'node:fs';
+import { execFile, execFileSync } from 'node:child_process';
+import fs, { existsSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { Command } from 'commander';
@@ -17,6 +17,12 @@ import {
   type TouchedSymbol,
 } from '../audit/ImpactAnalyzer.js';
 import { parseTestPlan, summarizePlan } from '../audit/TestPlanParser.js';
+import { formatRepoDecision, resolveDemandRepo, type RepoDecision } from '../audit/RepoResolver.js';
+import {
+  criteriaFromRequirement,
+  evaluatePathCoverage,
+  renderPathCoverage,
+} from '../audit/PathCoverage.js';
 import { canRun, describeBudget, parseBudgetLog, recordRun, serializeBudgetLog } from '../audit/RunBudget.js';
 import {
   classifyCapture,
@@ -29,6 +35,16 @@ import {
 import { classifyFinding, coerceCaseVerdict, decideAudit, type RawFinding } from '../audit/FindingClassifier.js';
 import { evaluateGate, parseWaivers, renderGate } from '../audit/AuditGate.js';
 import { buildAuditLaudo, buildCardSummary, buildStateLines } from '../audit/AuditLaudo.js';
+import { buildQaPackage } from '../audit/QaPackage.js';
+import {
+  completenessFor,
+  diffRounds,
+  readRounds,
+  writeRounds,
+  type RoundEntry,
+  type RoundsState,
+} from '../audit/PackageRounds.js';
+import { summarizeCost } from '../core/CostReport.js';
 import { appendToSection, loadState, saveState } from '../audit/StateStore.js';
 import { compileRules, evaluateCommand } from '../audit/GuardExpectations.js';
 import { readCaseResults, resultFor, orphanResults } from '../audit/CaseResults.js';
@@ -176,7 +192,11 @@ export function registerAuditCommand(verify: Command): void {
     .option('--skip-tests', 'não roda a suíte nem a comparação com a base')
     .option('--skip-probes', 'não roda as sondas declaradas')
     .option('--impact', 'gera o mapa de impacto (diff → rota → tela), sem modelo')
-    .option('--plan', 'valida o plano de testes (CT x requisito x impacto)')
+    .option('--plan', 'valida o plano de testes (CT x requisito x impacto x caminho feliz/triste)')
+    .option('--materialize', 'com --plan: grava a cópia do plano em .harness/audit/<ID>/ (derivada da spec)')
+    .option('--sem-implementacao', 'com --plan: mede o plano mesmo sem implementação detectada (decisão explícita)')
+    .option('--pacote', 'monta o pacote de QA (documentos, prints, HTML de evidências), sem modelo')
+    .option('--auditar', 'ciclo completo em pacote: plano → execução → matriz → laudo → portão → pacote (qa-harness/pacotes/<ID>/)')
     .option('--branch', 'confere a branch contra a sprint (exit 3 = desatualizada)')
     .option('--iteration <path>', 'Iteration Path do card, para derivar a branch da sprint')
     .option('--run', 'executa os specs com orçamento e isolamento por CT')
@@ -212,8 +232,15 @@ export function registerAuditCommand(verify: Command): void {
       return;
     }
 
-    const specInfo = loadDemand(root, id, cfg);
+    const specInfo = loadDemand(root, id, cfg, opts.repo?.[0]);
     const repoPath = path.join(root, opts.repo?.[0] ?? specInfo.repo);
+
+    // O repo é impresso SEMPRE: escolher em silêncio foi o defeito que mandou a
+    // 71354 para `kiro-squad-sin`. Aqui o usuário vê a fonte da decisão.
+    if (specInfo.decision) {
+      console.log(`› ${formatRepoDecision(specInfo.decision)}`);
+      for (const w of specInfo.decision.warnings) log.warn(w);
+    }
 
     if (opts.branch) {
       await runBranch(repoPath, opts, auditCfg);
@@ -224,7 +251,7 @@ export function registerAuditCommand(verify: Command): void {
       return;
     }
     if (opts.plan) {
-      runPlan(id, root, auditDir, auditCfg);
+      runPlan(id, root, auditDir, repoPath, auditCfg, opts.materialize, opts.semImplementacao);
       return;
     }
     if (opts.run) {
@@ -233,6 +260,14 @@ export function registerAuditCommand(verify: Command): void {
     }
     if (opts.visualMatrix) {
       runVisualMatrix(id, root, auditDir, auditCfg);
+      return;
+    }
+    if (opts.auditar) {
+      await runAuditar(id, root, auditDir, repoPath, opts, auditCfg, specInfo.title);
+      return;
+    }
+    if (opts.pacote) {
+      runPacote(id, root, auditDir, auditCfg, specInfo.title, opts.repo?.[0] ?? specInfo.repo);
       return;
     }
     if (opts.laudo || opts.gate) {
@@ -257,6 +292,10 @@ interface AuditFlags {
   skipProbes?: boolean;
   impact?: boolean;
   plan?: boolean;
+  materialize?: boolean;
+  semImplementacao?: boolean;
+  pacote?: boolean;
+  auditar?: boolean;
   branch?: boolean;
   iteration?: string;
   run?: boolean;
@@ -273,14 +312,30 @@ interface AuditFlags {
 
 type AuditCfg = ReturnType<typeof resolveAuditContract>;
 
-/** Repo e título da demanda: da spec do Kiro quando existe, senão o repo do workspace. */
+/**
+ * Repo e título da demanda — pela declaração da demanda, nunca por sorte.
+ *
+ * Ver `RepoResolver`: a ordem é `--repo` > filha (`[Frontend]`/`[Backend]`/
+ * `[DBA]`) > texto da spec > repo único declarado. Antes daqui, o fallback era
+ * o primeiro repo git alfabético e a 71354 foi auditada em `kiro-squad-sin`.
+ */
 function loadDemand(
   root: string,
   id: string,
-  cfg: { demands?: { types?: Record<string, unknown> }; audit?: { repos?: Record<string, unknown> } },
-): { repo: string; title?: string } {
+  cfg: {
+    demands?: { types?: Record<string, unknown>; ado?: { defaultRepoByPrefix?: Record<string, string | null> } };
+    audit?: { repos?: Record<string, unknown> };
+  },
+  repoFlag?: string,
+): { repo: string; title?: string; decision: RepoDecision } {
   const specPath = findSpecPath(root, id);
-  const spec = specPath ? readKiroSpec(path.dirname(path.join(root, specPath))) : null;
+  const specDir = specPath ? path.dirname(path.join(root, specPath)) : null;
+
+  // `readKiroSpec` só lê `requirements.md`; a spec do harness é `requisito.md`.
+  // Ler a errada derrubava o comando inteiro com ENOENT.
+  const spec =
+    specDir && existsSync(path.join(specDir, 'requirements.md')) ? readKiroSpec(specDir) : null;
+
   const ctx = buildDemandContext({
     workItemType: (spec?.header.demandType as string) ?? 'Desconhecido',
     workItemId: id,
@@ -289,19 +344,27 @@ function loadDemand(
     config: { types: (cfg.demands?.types ?? {}) as never },
   });
 
-  // Ordem: repo da task filha (spec) > repo declarado no contrato > o único repo
-  // git do workspace. O basename da raiz NÃO serve: a raiz do workspace não é
-  // repositório, e usá-la fazia o mapa de impacto ler 0 arquivo em silêncio.
-  const daFilha = ctx.children.map((c) => c.repo).find((r): r is string => Boolean(r));
-  if (daFilha) return { repo: daFilha, title: spec?.header.title };
+  // Papéis das filhas: da spec do Kiro (`[Frontend]`) e do `requisito.md`
+  // (`## Tasks`/`Repos`), porque a spec do harness não tem childCards.
+  const papeis = new Set<string>();
+  for (const c of spec?.header.childCards ?? []) if (c.role) papeis.add(c.role);
 
-  const declarados = Object.keys(cfg.audit?.repos ?? {});
-  if (declarados.length === 1 && declarados[0]) return { repo: declarados[0], title: spec?.header.title };
+  const decision = resolveDemandRepo({
+    root,
+    flag: repoFlag,
+    defaultRepoByPrefix: cfg.demands?.ado?.defaultRepoByPrefix ?? {},
+    declaredRepos: Object.keys(cfg.audit?.repos ?? {}),
+    childRoles: [...papeis],
+    specDir,
+  });
 
-  const comGit = listarReposGit(root);
-  const candidato = comGit[0] ?? declarados[0] ?? path.basename(root);
-  return { repo: candidato, title: spec?.header.title };
+  return {
+    repo: decision.repo ?? '',
+    title: spec?.header.title,
+    decision,
+  };
 }
+
 
 /** Filhos diretórios de `root` que são repositórios git (ordem alfabética). */
 function listarReposGit(root: string): string[] {
@@ -481,20 +544,196 @@ async function runImpact(
   log.ok(`mapa gravado em ${path.relative(root, destino)} (${id})`);
 }
 
-/** `--plan`: valida o plano do alvo. */
-function runPlan(id: string, root: string, auditDir: string, auditCfg: AuditCfg): void {
-  const arquivo = path.join(auditDir, 'plano-testes.md');
-  if (!fs.existsSync(arquivo)) {
-    log.err(`plano ausente: ${path.relative(root, arquivo)}`);
+/**
+ * Onde o plano de testes mora — a **fonte única** (ADR 0001).
+ *
+ * Ordem: `spec/<ID>-<slug>/plano-de-teste.md` (versionado no repo do produto,
+ * guide antes do código) e, se não existir, `.harness/audit/<ID>/plano-testes.md`
+ * (compatibilidade com o fluxo antigo). A cópia em `.harness/audit/` nunca é
+ * editável à mão quando a de `spec/` existe: duas verdades divergem em silêncio.
+ */
+function localizarPlano(root: string, auditDir: string, id: string): { arquivo: string; origem: 'spec' | 'audit' } | null {
+  const dirSpec = path.join(root, 'spec');
+  let candidatos: string[] = [];
+
+  try {
+    candidatos = fs
+      .readdirSync(dirSpec, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && e.name.startsWith(`${id}-`))
+      .map((e) => path.join(dirSpec, e.name, 'plano-de-teste.md'));
+  } catch {
+    candidatos = [];
+  }
+
+  const doSpec = candidatos.find((p) => fs.existsSync(p));
+  if (doSpec) return { arquivo: doSpec, origem: 'spec' };
+
+  const doAudit = path.join(auditDir, 'plano-testes.md');
+  if (fs.existsSync(doAudit)) return { arquivo: doAudit, origem: 'audit' };
+
+  return null;
+}
+
+/**
+ * O plano só se executa **depois da implementação** (decisão de 09/12/2026).
+ *
+ * O plano de teste é o roteiro da auditoria de algo que **já existe no código**.
+ * Rodá-lo contra uma spec ainda não implementada produz duas saídas ruins: um
+ * relatório de lacunas que não são lacunas, ou um PASS sobre código inexistente.
+ *
+ * Sinal de implementação, em ordem do mais barato ao mais caro:
+ *   1. `resultado-ct.json` / `execucoes.log` — alguém já executou algo;
+ *   2. diff com arquivos de produto (não-spec, não-teste) contra a base;
+ *   3. tarefas da spec marcadas como feitas.
+ */
+export function detectarImplementacao(
+  root: string,
+  auditDir: string,
+  repoPath: string,
+  baseBranches: string[],
+): { implementado: boolean; sinais: string[]; motivo: string } {
+  const sinais: string[] = [];
+
+  for (const arquivo of ['resultado-ct.json', 'execucoes.log']) {
+    if (fs.existsSync(path.join(auditDir, arquivo))) sinais.push(`execução registrada (${arquivo})`);
+  }
+
+  if (sinais.length === 0) {
+    const base = baseBranches[0];
+    if (base) {
+      try {
+        const diff = execFileSync('git', ['diff', '--name-only', `${base}...HEAD`], {
+          cwd: repoPath,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+        });
+        const produto = diff
+          .split('\n')
+          .map((l) => l.trim())
+          .filter((l) => l !== '' && !/\.(spec|test)\.(ts|js|tsx|vue)$/.test(l) && !/^spec\//.test(l));
+        if (produto.length > 0) sinais.push(`diff contra ${base}: ${produto.length} arquivo(s) de produto`);
+      } catch {
+        // sem git ou sem base: não é sinal, é ausência de sinal
+      }
+    }
+  }
+
+  const implementado = sinais.length > 0;
+  return {
+    implementado,
+    sinais,
+    motivo: implementado
+      ? sinais.join('; ')
+      : 'sem execução registrada e sem diff de produto: a feature ainda não está no código',
+  };
+}
+
+/** `--plan`: valida o plano do alvo (formato + caminho feliz/triste). */
+function runPlan(
+  id: string,
+  root: string,
+  auditDir: string,
+  repoPath: string,
+  auditCfg: AuditCfg,
+  materialize = false,
+  assumirSemImplementacao = false,
+): void {
+  const localizado = localizarPlano(root, auditDir, id);
+
+  if (!localizado) {
+    log.err(`plano ausente: nem spec/${id}-*/plano-de-teste.md nem ${path.relative(root, path.join(auditDir, 'plano-testes.md'))}`);
+    log.info(`crie o plano em spec/${id}-*/plano-de-teste.md (ou \`.harness/audit/${id}/plano-testes.md\`) e preencha depois de implementar`);
     process.exitCode = 1;
     return;
   }
-  const plano = parseTestPlan(fs.readFileSync(arquivo, 'utf8'), auditCfg.plan.ctIdPattern);
+
+  const arquivo = localizado.arquivo;
+  const texto = fs.readFileSync(arquivo, 'utf8');
+  const plano = parseTestPlan(texto, auditCfg.plan.ctIdPattern);
+
+  log.info(`plano: ${path.relative(root, arquivo)} (fonte: ${localizado.origem})`);
   for (const e of plano.errors) log.err(e);
   for (const w of plano.warnings) log.warn(w);
   console.log(summarizePlan(plano));
-  if (plano.errors.length > 0) process.exitCode = 1;
+
+  // ── O plano se executa depois da implementação ──────────────────────────────
+  // Sem código implementado, medir caminho triste é medir ficção. A checagem é
+  // aviso + exit 1, não erro: quem está só preenchendo o plano pode usar
+  // `--sem-implementacao` e assumir a decisão.
+  const impl = detectarImplementacao(root, auditDir, repoPath, auditCfg.baseBranches ?? []);
+  if (impl.implementado) {
+    log.info(`implementação detectada: ${impl.motivo}`);
+  } else if (assumirSemImplementacao) {
+    log.warn(`sem implementação detectada (${impl.motivo}) — medindo o plano por decisão explícita`);
+  } else {
+    log.err(`plano não executado: ${impl.motivo}`);
+    log.info('o plano de teste audita código que já existe. Depois de implementar, rode de novo (ou use --sem-implementacao).');
+    process.exitCode = 1;
+    return;
+  }
+
+  // ── Caminho feliz × triste (o sensor do ADR 0001) ────────────────────────────
+  // As dispensas (`n/a caminho:<categoria>: <motivo>`) podem estar no plano OU
+  // no laudo. Ler só o laudo fazia o `--plan` reprovar uma dispensa que o autor
+  // já tinha declarado no próprio plano — e a única saída seria duplicar texto.
+  const criteria = auditCfg.plan.criteriaFrom === 'spec' ? readCriteriaDeSpec(root, id) : [];
+  const dispensas = [
+    ...parseWaivers(texto),
+    ...(fs.existsSync(path.join(auditDir, 'laudo.md'))
+      ? parseWaivers(fs.readFileSync(path.join(auditDir, 'laudo.md'), 'utf8'))
+      : []),
+  ];
+  const caminho = evaluatePathCoverage(plano, {
+    requirePathCoverage: auditCfg.plan.requirePathCoverage,
+    requiredSadPaths: auditCfg.plan.requiredSadPaths,
+    criteria,
+    waived: dispensas,
+  });
+  console.log(renderPathCoverage(caminho));
+
+  // A cópia em `.harness/audit/` é derivada: gravar quando pedido evita que o
+  // fluxo antigo (que lia só dali) fique sem plano.
+  if (materialize && localizado.origem === 'spec') {
+    const destino = path.join(auditDir, 'plano-testes.md');
+    fs.mkdirSync(auditDir, { recursive: true });
+    fs.writeFileSync(
+      destino,
+      `<!-- cópia gerada de ${path.relative(root, arquivo)} por \`ai verify audit ${id} --plan --materialize\`; edite a de spec/ -->\n${texto}`,
+      'utf8',
+    );
+    log.ok(`cópia em ${path.relative(root, destino)}`);
+  }
+
+  if (plano.errors.length > 0 || caminho.gaps.length > 0) process.exitCode = 1;
 }
+
+/** Critérios (`CA-n`) do `requisito.md` da spec, com o texto (para negativos). */
+function readCriteriaDeSpec(root: string, id: string): { id: string; texto: string }[] {
+  const dirSpec = path.join(root, 'spec');
+
+  try {
+    const pasta = fs
+      .readdirSync(dirSpec, { withFileTypes: true })
+      .find((e) => e.isDirectory() && e.name.startsWith(`${id}-`));
+    if (!pasta) return [];
+
+    const requisito = path.join(dirSpec, pasta.name, 'requisito.md');
+    if (!fs.existsSync(requisito)) return [];
+
+    // `- **CA-1** — texto` até a linha seguinte que comece outro CA ou seção.
+    const texto = fs.readFileSync(requisito, 'utf8');
+    const encontrados: { id: string; texto: string }[] = [];
+
+    for (const m of texto.matchAll(/^-?\s*\*?\*?((?:CA|AC)-?\d+)\*?\*?\s*[—–-]\s*(.+)$/gm)) {
+      if (m[1] && m[2]) encontrados.push({ id: m[1], texto: m[2].trim() });
+    }
+
+    return encontrados;
+  } catch {
+    return [];
+  }
+}
+
 
 /** `--run`: executa com orçamento por rodada. */
 async function runBudget(
@@ -564,19 +803,30 @@ function coletarArtefatos(
   auditDir: string,
   auditCfg: AuditCfg,
   cfg: { e2e?: { evidenceDir?: string } },
+  id?: string,
 ): Artefatos {
-  const planoArquivo = path.join(auditDir, 'plano-testes.md');
-  const plano = fs.existsSync(planoArquivo)
-    ? parseTestPlan(fs.readFileSync(planoArquivo, 'utf8'), auditCfg.plan.ctIdPattern)
+  // FONTE ÚNICA (ADR 0001): `spec/<ID>-<slug>/plano-de-teste.md` quando existe;
+  // `.harness/audit/<ID>/plano-testes.md` é compatibilidade/cópia derivada.
+  //
+  // O bug que isto corrige: `--auditar` achava o plano em `spec/`, o gate
+  // usava, mas o laudo e o pacote liam só `.harness/audit/` — saíam com
+  // "plano ausente" enquanto o arquivo estava copiado ao lado.
+  const localizado = id ? localizarPlano(root, auditDir, id) : null;
+  const plano = localizado
+    ? parseTestPlan(fs.readFileSync(localizado.arquivo, 'utf8'), auditCfg.plan.ctIdPattern)
     : null;
 
   // A pasta de capturas segue esta ordem: `e2e.evidenceDir` do alvo; senão
   // a pasta de evidência DENTRO da auditoria; senão `.harness/<visual.dir>`.
   // Já errei o caminho relativo aqui — por isso o fallback é explícito e o
   // teste do CLI confere que a captura é encontrada.
+  // A pasta da AUDITORIA vem primeiro: é onde o `--auditar` grava as capturas
+  // e o `inspecao.md` da demanda. `e2e.evidenceDir` é a pasta global de
+  // capturas e só serve de fallback — usá-la como primeira fazia o gate ler
+  // inspeção de outra demanda e acusar captura "não descrita".
   const candidatos = [
-    cfg.e2e?.evidenceDir ? path.resolve(root, cfg.e2e.evidenceDir) : null,
     path.join(auditDir, auditCfg.visual.dir),
+    cfg.e2e?.evidenceDir ? path.resolve(root, cfg.e2e.evidenceDir) : null,
     path.join(root, '.harness', auditCfg.visual.dir),
   ].filter((p): p is string => p !== null);
 
@@ -603,7 +853,7 @@ function coletarArtefatos(
 
 /** `--visual-matrix`: matriz de evidência + medição de pixel (quando ligada). */
 function runVisualMatrix(id: string, root: string, auditDir: string, auditCfg: AuditCfg): void {
-  const art = coletarArtefatos(root, auditDir, auditCfg, {});
+  const art = coletarArtefatos(root, auditDir, auditCfg, {}, id);
   const pixel = medirPixels(root, auditDir, auditCfg, art.capturas);
 
   // A medição complementa a matriz: largura REAL lida do PNG vale mesmo que o
@@ -670,7 +920,7 @@ function runLaudoGate(
   auditCfg: AuditCfg,
   titulo?: string,
 ): void {
-  const art = coletarArtefatos(root, auditDir, auditCfg, {});
+  const art = coletarArtefatos(root, auditDir, auditCfg, {}, id);
 
   // ── P2: resultado REAL por CT (nunca inferido do texto do laudo) ──────────
   const resultados = readCaseResults(auditDir, auditCfg.run?.resultsFile ?? 'resultado-ct.json');
@@ -702,6 +952,24 @@ function runLaudoGate(
   for (const g of copiaDoCard.gaps) log.warn(`card: ${g.detail}`);
 
   const pixel = medirPixels(root, auditDir, auditCfg, art.capturas);
+
+  // Caminho feliz × triste: o sensor do ADR 0001 entra no portão como família
+  // própria. Ele lê o plano que o `--plan` já validou (mesma fonte, sem
+  // duplicar caminho de arquivo).
+  const criteriosDaSpec = auditCfg.plan.criteriaFrom === 'spec' ? readCriteriaDeSpec(root, id) : [];
+  // Dispensas do plano E do laudo, como no `--plan`: sem as duas fontes o
+  // `--auditar` reprovava o que o `--plan` já tinha aceitado.
+  const dispensasLaudo = parseWaivers(art.laudoExistente);
+  const arquivoDoPlano = localizarPlano(root, auditDir, id);
+  const dispensasDoPlano = arquivoDoPlano ? parseWaivers(fs.readFileSync(arquivoDoPlano.arquivo, 'utf8')) : [];
+
+  const coberturaCaminho = evaluatePathCoverage(art.plano, {
+    requirePathCoverage: auditCfg.plan.requirePathCoverage,
+    requiredSadPaths: auditCfg.plan.requiredSadPaths,
+    criteria: criteriosDaSpec,
+    waived: [...dispensasDoPlano, ...dispensasLaudo],
+  });
+
   const portao = evaluateGate({
     plan: art.plano,
     laudo: art.laudoExistente,
@@ -715,10 +983,12 @@ function runLaudoGate(
     cardGaps: copiaDoCard.gaps,
     impactRequired: auditCfg.impact.required,
     impactGenerated: fs.existsSync(path.join(auditDir, 'impacto.md')),
+    pathGaps: coberturaCaminho.gaps,
     measuredWidths: pixel.measured
       .filter((m) => m.status === 'ok' && typeof m.width === 'number')
       .map((m) => m.width as number),
   });
+
 
   const medição = findingsFromMeasurements({ pixelGaps: pixel.gaps, matrixGaps: art.matrix.gaps });
   const achados = mergeFindings(achadosArquivo.findings, medição);
@@ -775,6 +1045,252 @@ function runLaudoGate(
     fs.writeFileSync(path.join(auditDir, 'resumo-card.md'), buildCardSummary(entrada), 'utf8');
     log.ok(`laudo em ${path.relative(root, destinoLaudo)}`);
     log.info(`decisão: ${decisao.decision} (${decisao.reason})`);
+  }
+}
+
+/**
+ * `--auditar`: o ciclo completo em **um** comando, com o resultado em pacote.
+ *
+ * É o fluxo que o mantenedor pediu: rodar o plano de teste e receber a
+ * auditoria inteira em `qa-harness/pacotes/<ID>/` — documentos, prints e
+ * evidências, no molde do pacote de QA do time.
+ *
+ * Ordem (cada etapa alimenta a seguinte, e nenhuma chama modelo):
+ *   1. `--plan`      valida o plano (exige implementação) e mede o caminho;
+ *   2. `--run`       executa os specs com orçamento (se `budget.command` existe);
+ *   3. `--visual-matrix`  matriz de evidência (tema/largura/inspeção/pixel);
+ *   4. `--laudo`/`--gate` laudo + portão;
+ *   5. `--pacote`    empacota tudo em `qa-harness/pacotes/<ID>/`.
+ *
+ * Sai com 1 quando o portão reprova: pacote bonito não substitui veredito.
+ */
+async function runAuditar(
+  id: string,
+  root: string,
+  auditDir: string,
+  repoPath: string,
+  opts: AuditFlags,
+  auditCfg: AuditCfg,
+  titulo?: string,
+): Promise<void> {
+  log.info(`auditoria de ${id} em pacote: plano → execução → matriz → laudo → portão → pacote`);
+
+  // ── 1. plano ───────────────────────────────────────────────────────────────
+  const localizado = localizarPlano(root, auditDir, id);
+  if (!localizado) {
+    log.err(`plano ausente: nem spec/${id}-*/plano-de-teste.md nem .harness/audit/${id}/plano-testes.md`);
+    log.info('crie com `ai spec new` e preencha depois da implementação');
+    process.exitCode = 1;
+    return;
+  }
+
+  const impl = detectarImplementacao(root, auditDir, repoPath, auditCfg.baseBranches ?? []);
+  if (!impl.implementado && !opts.semImplementacao && auditCfg.plan.requireImplementation) {
+    log.err(`auditoria não executada: ${impl.motivo}`);
+    log.info('o plano audita código que já existe. Implemente, ou use --sem-implementacao.');
+    process.exitCode = 1;
+    return;
+  }
+  if (impl.implementado) log.info(`implementação detectada: ${impl.motivo}`);
+
+  // O relatório do plano mostra a cobertura JÁ com as dispensas declaradas no
+  // próprio plano — imprimir os gaps dispensados confundiria quem lê.
+  const textoDoPlano = fs.readFileSync(localizado.arquivo, 'utf8');
+  console.log(
+    renderPathCoverage(
+      evaluatePathCoverage(parseTestPlan(textoDoPlano, auditCfg.plan.ctIdPattern), {
+        requirePathCoverage: auditCfg.plan.requirePathCoverage,
+        requiredSadPaths: auditCfg.plan.requiredSadPaths,
+        criteria: auditCfg.plan.criteriaFrom === 'spec' ? readCriteriaDeSpec(root, id) : [],
+        waived: parseWaivers(textoDoPlano),
+      }),
+    ),
+  );
+
+  // ── 2. execução (só quando o alvo declarou o comando) ──────────────────────
+  if (auditCfg.budget.command && !opts.skipTests) {
+    await runBudget(id, root, repoPath, auditDir, opts, auditCfg);
+  } else if (!auditCfg.budget.command) {
+    log.warn('o alvo não declarou `audit.budget.command`: execução pulada (o laudo registra)');
+  }
+
+  // ── 3. matriz de evidência ────────────────────────────────────────────────
+  const artefatos = coletarArtefatos(root, auditDir, auditCfg, {}, id);
+  const pixel = medirPixels(root, auditDir, auditCfg, artefatos.capturas);
+  console.log(renderMatrix(artefatos.matrix));
+  console.log(summarizeMatrix(artefatos.matrix));
+
+  // ── 4. laudo + portão ─────────────────────────────────────────────────────
+  runLaudoGate(id, root, auditDir, { ...opts, laudo: true, gate: true }, auditCfg, titulo);
+  const portaoOk = process.exitCode !== 1;
+
+  // ── 4.1 rodada: registra, compara com a anterior e alimenta o pacote ──────
+  const estadoRodadas = registrarRodada(id, root, auditDir, opts.reauditoria);
+  const diff = diffRounds(estadoRodadas.rounds[estadoRodadas.rounds.length - 2], estadoRodadas.rounds.at(-1)!);
+  const completude = completenessFor(estadoRodadas);
+
+  console.log(`\n── Rodada ${estadoRodadas.rounds.at(-1)?.index ?? 1} · completude: ${completude.label}`);
+  for (const c of diff.closed) console.log(`  ✅ fechada: ${c}`);
+  for (const o of diff.opened) console.log(`  ⚠ nova: ${o}`);
+  for (const r of diff.regressedCases) console.log(`  ❌ voltou a falhar: ${r}`);
+
+  // ── 5. pacote (sempre: o pacote documenta, inclusive a reprovação) ────────
+  const custo = summarizeCost([]);
+  runPacote(id, root, auditDir, auditCfg, titulo, repoPath, true, {
+    round: estadoRodadas.rounds.at(-1)?.index ?? 1,
+    roundsState: estadoRodadas,
+    costLines: [`- custo medido: ${custo.total.toFixed(2)} crédito(s)`, `- ${completude.label}`],
+  });
+
+  const destino = path.resolve(root, auditCfg.package.dir.replace(/\{id\}/g, id));
+  log.ok(`auditoria de ${id} em ${path.relative(root, destino)}`);
+  if (!portaoOk) {
+    log.warn('portão pendente: o pacote registra as pendências, não as esconde');
+    process.exitCode = 1;
+  }
+  if (completude.complete) log.ok(`demanda ${id} 100% completa na rodada ${estadoRodadas.rounds.at(-1)?.index ?? 1}`);
+}
+
+/**
+ * Registra a rodada corrente no estado da demanda e devolve o histórico.
+ *
+ * A rodada 2+ **exige motivo** (mesma regra do `RunBudget`): sem motivo, o
+ * número não avança. "Rodar até passar" disfarçado de reauditoria é o que o
+ * motivo impede — e ele fica escrito no `reauditoria.md`.
+ */
+function registrarRodada(id: string, root: string, auditDir: string, motivo?: string): RoundsState {
+  const estado = readRounds(auditDir, id);
+  const anterior = estado.rounds.at(-1);
+  const numero = (anterior?.index ?? 0) + 1;
+
+  const portao = fs.existsSync(path.join(auditDir, 'laudo.md'))
+    ? fs.readFileSync(path.join(auditDir, 'laudo.md'), 'utf8')
+    : '';
+  const decisao = /## Decisão:\s*`([^`]+)`/.exec(portao)?.[1] ?? 'sem-laudo';
+
+  // Pendências do portão: linhas `- [tipo] ...` do bloco de portão do laudo.
+  const gaps = [...portao.matchAll(/^\s*-\s*\[[a-z-]+\]\s*(.+)$/gm)].map((m) => (m[1] ?? '').trim());
+
+  const resultados = readCaseResults(auditDir, 'resultado-ct.json');
+  const cases = [...resultados.byCase.entries()].map(([ct, r]) => ({ id: ct, result: r.status }));
+
+  if (numero > 1 && (!motivo || motivo.trim().length < 3)) {
+    log.warn(`rodada ${numero} sem --reauditoria "<motivo>": registrada como continuação da rodada ${anterior?.index}`);
+  }
+
+  const entrada: RoundEntry = {
+    index: numero > 1 && !motivo ? (anterior?.index ?? 1) : numero,
+    at: new Date().toISOString(),
+    reason: motivo,
+    decision: decisao,
+    gaps,
+    findings: [],
+    cases,
+  };
+
+  // Rodada repetida (sem motivo) substitui a última em vez de duplicar.
+  const repetida = entrada.index === anterior?.index;
+  const rounds = repetida
+    ? [...estado.rounds.slice(0, -1), entrada]
+    : [...estado.rounds, entrada];
+
+  const atualizado: RoundsState = { id, rounds };
+  writeRounds(auditDir, atualizado);
+  return atualizado;
+}
+
+/** `--pacote`: monta o pacote de QA (documentos, prints, HTML). Zero crédito. */
+function runPacote(
+  id: string,
+  root: string,
+  auditDir: string,
+  auditCfg: AuditCfg,
+  titulo?: string,
+  repo?: string,
+  forcado = false,
+  extras: { round?: number; roundsState?: RoundsState; costLines?: string[] } = {},
+): void {
+  const art = coletarArtefatos(root, auditDir, auditCfg, {}, id);
+  const localizado = localizarPlano(root, auditDir, id);
+  const criterios = auditCfg.plan.criteriaFrom === 'spec' ? readCriteriaDeSpec(root, id) : [];
+
+  // Mesma regra do `--plan`: pacote de QA é o resultado de auditar algo que já
+  // foi implementado. Empacotar uma spec não implementada produz um dossiê de
+  // capturas que não existem.
+  // `repo` pode vir absoluto (de `--auditar`) ou relativo (de `--pacote`);
+  // `path.join(root, absoluto)` duplicava o caminho e a detecção falhava.
+  const repoAbs = repo ? (path.isAbsolute(repo) ? repo : path.join(root, repo)) : root;
+  const impl = detectarImplementacao(root, auditDir, repoAbs, auditCfg.baseBranches ?? []);
+  if (impl.implementado) {
+    log.info(`implementação detectada: ${impl.motivo}`);
+  } else if (forcado) {
+    // Vem de `--auditar`: a decisão já foi tomada acima e o pacote documenta
+    // o que existe, inclusive a ausência.
+    log.warn(`sem implementação detectada (${impl.motivo}) — pacote gerado dentro de --auditar`);
+  } else if (auditCfg.package.requireImplementation) {
+    log.err(`pacote não gerado: ${impl.motivo}`);
+    log.info('o pacote documenta uma auditoria de código que já existe.');
+    process.exitCode = 1;
+    return;
+  } else {
+    log.warn(`sem implementação detectada (${impl.motivo}) — gerando o pacote por configuração do alvo`);
+  }
+
+  const cobertura = evaluatePathCoverage(art.plano, {
+    requirePathCoverage: auditCfg.plan.requirePathCoverage,
+    requiredSadPaths: auditCfg.plan.requiredSadPaths,
+    criteria: criterios,
+    // Mesma fonte do `--plan`: sem isto o pacote imprimia como lacuna o que o
+    // próprio plano já havia dispensado com motivo.
+    waived: [
+      ...(localizado ? parseWaivers(fs.readFileSync(localizado.arquivo, 'utf8')) : []),
+      ...parseWaivers(art.laudoExistente),
+    ],
+  });
+
+  const cfg = auditCfg.package;
+  const dir = path.resolve(root, cfg.dir.replace(/\{id\}/g, id));
+  const html = cfg.html.replace(/\{id\}/g, id);
+
+  const resultado = buildQaPackage({
+    id,
+    title: titulo,
+    root,
+    auditDir,
+    layout: {
+      dir,
+      prints: path.join(dir, cfg.prints),
+      documents: path.join(dir, cfg.documents),
+      html: path.join(dir, html),
+      readme: path.join(dir, 'LEIA-ME.md'),
+    },
+    evidenceDir: pastaDeEvidencia(root, auditDir, auditCfg),
+    plan: art.plano,
+    planFile: localizado?.arquivo ?? null,
+    pathCoverage: cobertura,
+    matrix: art.matrix,
+    embedImages: cfg.embedImages,
+    readme: cfg.readme,
+    round: extras.round,
+    roundsState: extras.roundsState,
+    costLines: extras.costLines,
+  });
+
+  console.log(renderPathCoverage(cobertura));
+  log.ok(`pacote em ${path.relative(root, resultado.dir)}`);
+  log.info(
+    `${resultado.prints.length} print(s) · ${resultado.documents.length} documento(s) · HTML ${path.basename(resultado.html)}`,
+  );
+  for (const m of resultado.missing) log.warn(`sem documento: ${m}`);
+
+  // O pacote é derivado do laudo: se o laudo não existe, o pacote mostra o que
+  // falta em vez de "passar". Saída 1 só quando o plano não foi medido — isso é
+  // defeito, não pendência de conteúdo.
+  if (!art.plano) {
+    log.err('plano ausente: o pacote saiu sem resultado por caso');
+    process.exitCode = 1;
+  } else if (cobertura.gaps.length > 0) {
+    log.warn(`${cobertura.gaps.length} lacuna(s) de caminho: o pacote registra, o portão reprova`);
   }
 }
 

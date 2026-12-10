@@ -32,7 +32,9 @@ export type GateKind =
   | 'ends-with-question'
   | 'prose'
   | 'pixel'
-  | 'card';
+  | 'card'
+  | 'path';
+
 
 export interface GateGap {
   kind: GateKind;
@@ -82,7 +84,14 @@ export interface GateInput {
   impactRequired?: boolean;
   /** `impacto.md` existe na pasta da demanda? */
   impactGenerated?: boolean;
+  /**
+   * Lacunas de caminho feliz/triste (`PathCoverage`). Cada uma pode ser
+   * dispensada com `n/a caminho:<categoria>: <motivo>` — o mesmo escape das
+   * outras famílias, para o `n/a` não virar tapume.
+   */
+  pathGaps?: { subject: string; detail: string }[];
 }
+
 
 export interface GateReport {
   ok: boolean;
@@ -106,15 +115,26 @@ export function parseWaivers(
   let dentro = false;
 
   for (const linha of laudo.split('\n')) {
-    const secao = /^##\s+(.+)$/.exec(linha);
+    const secao = /^#{1,3}\s+(?:[\d.]+\s*)?(.+)$/.exec(linha);
     if (secao?.[1]) {
+      // Título numerado (`## 9. Limitações…`) tem de casar: o plano do time
+      // numera as seções, e exigir prefixo exato fazia a dispensa sumir.
       dentro = secao[1].trim().toLowerCase().startsWith(sectionName.toLowerCase());
       continue;
     }
     if (!dentro) continue;
 
-    const m = /\bn\/a\s+([\w./:\-\s]{2,60}?)\s*:\s*(.{10,})$/.exec(linha);
-    if (m?.[1] && m[2]) waivers.push({ item: m[1].trim(), reason: m[2].trim() });
+    // O item pode ter dois-pontos (`caminho:duplicidade`), então o separador é
+    // o **último** `: ` seguido de motivo. Regex não-greedy partia
+    // `caminho` | `duplicidade: motivo…`, e a dispensa nunca casava.
+    const pos = linha.search(/\bn\/a\s+/);
+    if (pos < 0) continue;
+
+    const resto = linha.slice(pos).replace(/`/g, '').trim();
+    const separador = /^n\/a\s+(.+?):\s+(.+)$/.exec(resto);
+    if (separador?.[1] && separador[2] && separador[2].length >= 10) {
+      waivers.push({ item: separador[1].trim(), reason: separador[2].trim() });
+    }
   }
 
   return waivers;
@@ -263,6 +283,15 @@ export function evaluateGate(input: GateInput): GateReport {
       subject: 'impacto.md',
       detail: 'mapa de impacto não gerado (`ai verify audit <ID> --impact` é pré-requisito do plano)',
     });
+  }
+
+  // 11. caminho feliz × triste (ADR 0001). O plano pode citar o requisito e
+  //     ainda assim só testar o caminho em que tudo dá certo — foi o defeito
+  //     estrutural dos planos feitos depois do código. Dispensa idem: `n/a
+  //     caminho:<categoria>: <motivo>`.
+  for (const p of input.pathGaps ?? []) {
+    if (waivedItem(p.subject, input.waived)) continue;
+    gaps.push({ kind: 'path', subject: p.subject, detail: p.detail });
   }
 
   return {

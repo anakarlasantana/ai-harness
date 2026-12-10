@@ -49,8 +49,8 @@ export interface RunOptions {
    * first provider hiccup (see the 'envok' incident).
    */
   modelFallbacks?: string[];
-  /** Sampling overrides for this stage. */
-  tuning?: { maxTokens?: number; temperature?: number };
+  /** Sampling overrides for this stage (inclui `effort`, o vetor de custo). */
+  tuning?: { maxTokens?: number; temperature?: number; effort?: string };
   /** Whitelist of MCP tool names for this stage (undefined = all). */
   mcpTools?: string[];
 }

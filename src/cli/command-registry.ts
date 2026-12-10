@@ -7,6 +7,7 @@ import { LocalContextLoader, localProvider } from '../context/LocalContextLoader
 import {
   resolveStageModel,
   resolveStageModelFallbacks,
+  resolveStageEffort,
   resolveStageMcpTools,
   resolveStageProvider,
   resolveStageTuning,
@@ -184,6 +185,10 @@ async function runStage(args: RunStageArgs): Promise<void> {
   const tuning = resolveStageTuning(stage, session.local.config);
   const mcpTools = resolveStageMcpTools(stage, session.local.config);
 
+  // Effort vem da mesma alocação que escolheu o modelo (byDemand > byStage):
+  // sem isto, o `effort` declarado no contrato nunca chegava à CLI do Kiro.
+  const effort = resolveStageEffort(stage, session.local.config);
+
   if (flags.dryRun) {
     const mcpCount = session.registry.list().length;
     log.info(
@@ -229,7 +234,7 @@ async function runStage(args: RunStageArgs): Promise<void> {
     enableTools: usesTools,
     model,
     modelFallbacks,
-    tuning,
+    tuning: { ...tuning, ...(effort ? { effort } : {}) },
     mcpTools,
   };
 

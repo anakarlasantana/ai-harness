@@ -59,6 +59,12 @@ const LocalConfigSchema = z.object({
       catalog: z.array(z.string()).optional(),
       byStage: z.record(z.string(), z.any()).optional(),
       byDemand: z.record(z.string(), z.record(z.string(), z.any())).optional(),
+      /**
+       * Multiplicador de crédito por modelo (ex.: `qwen3-coder-next: 0.05`).
+       * Sem isso o harness conta execuções, não custo — e "otimizar" vira
+       * opinião. Lido de `kiro-cli chat --list-models`.
+       */
+      credits: z.record(z.string(), z.number()).optional(),
     })
     .optional(),
 

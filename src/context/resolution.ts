@@ -2,16 +2,24 @@ import type { AppEnv, ProviderKind } from '../config/env.js';
 import { resolveEndpoint, resolveModelFallbacks, resolveProviderKind } from '../providers/EndpointResolver.js';
 import { qualifyModel } from '../providers/model-slug.js';
 import type { LocalContextConfig } from './LocalContextLoader.js';
+import { AgentAllocator, type AgentsConfig, type Allocation } from './AgentAllocator.js';
 
 /**
  * Resolution of per-stage configuration (model + provider + sampling).
  *
  * Precedence (highest first):
  *   1. CLI flag (--model / --provider)
- *   2. .harness/context.json : models[stage] / provider / providerByStage[stage]
- *   3. .harness/context.json : defaultModel
- *   4. env (.env)            : HARNESS_MODEL / CLAUDE_MODEL / OPENAI_MODEL
- *   5. provider default
+ *   2. `.harness/context.json : agents.byDemand[tipo][stage]`
+ *   3. `.harness/context.json : agents.byStage[stage]`   ← a tabela de custo
+ *   4. `.harness/context.json : models[stage]`
+ *   5. `.harness/context.json : defaultModel`
+ *   6. env (.env) : HARNESS_MODEL / CLAUDE_MODEL / OPENAI_MODEL
+ *   7. provider default
+ *
+ * POR QUE `agents.byStage` VEM ANTES DE `models`: antes desta ordem, o harness
+ * lia só `models[stage]`. Num alvo que declara a tabela fina em `agents.byStage`
+ * e **não** declara `models` (o caso do IN), tudo caía no `defaultModel` — a
+ * tabela de custo era decorativa e o crédito vazava por igual em toda etapa.
  *
  * Names in `.harness/context.json` stay PLAIN (`qwen3-32b`, not
  * `qwen/qwen3-32b`) so one repo can swap endpoints via `.env` alone; the
@@ -26,8 +34,13 @@ export function resolveStageModel(
   const resolved = resolveEndpoint(env);
   const slug = resolved.slug;
 
+  // 2/3. Alocação declarada (byDemand > byStage), com as travas de qualidade.
+  const alocado = allocatedForStage(stage, local);
+  const daTabela = cliModel ? undefined : alocado.model;
+
   const raw =
     cliModel ??
+    daTabela ??
     local.models?.[stage] ??
     local.defaultModel ??
     resolved.profile.defaultModel;
@@ -40,6 +53,43 @@ export function resolveStageModel(
 
   return qualifyModel(raw, slug);
 }
+
+/**
+ * Alocação resolvida de uma etapa (modelo + effort), respeitando a tabela do
+ * alvo e as travas do `AgentAllocator` (julgamento nunca desce; lição
+ * incompleta bloqueia `fast` no `code`).
+ *
+ * Exportada porque `resolveStageEffort` e o relatório de custo precisam da
+ * MESMA decisão — duas fontes divergiriam em silêncio.
+ */
+export function allocatedForStage(
+  stage: string,
+  local: LocalContextConfig,
+  options: { demand?: Parameters<AgentAllocator['allocate']>[1]; incompleteLessons?: number } = {},
+): Allocation {
+  const allocator = new AgentAllocator(
+    (local.agents ?? {}) as AgentsConfig,
+    (local.models ?? {}) as Record<string, string>,
+    local.defaultModel,
+  );
+  return allocator.allocate(stage as Parameters<AgentAllocator['allocate']>[0], options.demand, {
+    incompleteLessons: options.incompleteLessons,
+  });
+}
+
+/**
+ * Esforço de raciocínio da etapa — o segundo maior vetor de custo depois do
+ * modelo. `KiroProvider` repassa como `--effort`; sem isto, o effort declarado
+ * em `agents.byStage` nunca chegava à CLI.
+ */
+export function resolveStageEffort(
+  stage: string,
+  local: LocalContextConfig,
+  options: { demand?: Parameters<AgentAllocator['allocate']>[1]; incompleteLessons?: number } = {},
+): string | undefined {
+  return allocatedForStage(stage, local, options).effort;
+}
+
 
 /** Reserve models (qualified) configured for this app via HARNESS_MODEL_FALLBACKS. */
 export function resolveStageModelFallbacks(env: AppEnv): string[] {

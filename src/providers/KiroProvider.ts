@@ -157,10 +157,15 @@ export class KiroProvider implements LLMProvider {
     const bin = this.binPath as string;
     const args = ['chat', '--no-interactive', '-w', 'never'];
     if (options?.model) args.push('--model', options.model);
+    // `--effort` é o que separa "mesmo modelo, custo baixo" de "mesmo modelo,
+    // custo alto". Sem repassar, o effort da tabela do alvo morria no contrato.
+    if (options?.effort) args.push('--effort', options.effort);
     args.push(prompt);
 
     log.debug(
-      `KiroProvider: spawnSync ${bin}${options?.model ? ` --model ${options.model}` : ''} (prompt ${prompt.length} chars).`,
+      `KiroProvider: spawnSync ${bin}${options?.model ? ` --model ${options.model}` : ''}${
+        options?.effort ? ` --effort ${options.effort}` : ''
+      } (prompt ${prompt.length} chars).`,
     );
     const res = spawnSync(bin, args, {
       encoding: 'utf8',

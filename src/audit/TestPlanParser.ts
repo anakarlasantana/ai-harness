@@ -13,6 +13,18 @@
 
 export type PlanCaseType = 'api' | 'ui' | 'estatico' | 'outro';
 
+/**
+ * Caminho que o caso percorre.
+ *
+ * Existe porque "cobrir o requisito" é pouco: o defeito que chega ao cliente
+ * mora no triste (permissão negada, dado inválido, 404, 5xx). Sem esta
+ * dimensão, um plano de 25 casos felizes parece completo e não é.
+ *
+ * `undefined` = o plano não declarou a coluna (plano legado). O parser avisa e
+ * segue — reprovar por coluna ausente quebraria todo plano já auditado.
+ */
+export type CasePath = 'feliz' | 'triste' | 'regressao';
+
 export interface PlanCase {
   /** `CT-001` */
   id: string;
@@ -24,10 +36,16 @@ export interface PlanCase {
   type: PlanCaseType;
   /** Texto original da coluna Tipo (para o relatório). */
   rawType: string;
+  /** Caminho declarado (`feliz`/`triste`/`regressao`) ou `undefined` se o plano não tem a coluna. */
+  path?: CasePath;
+  /** Texto original da coluna Caminho. */
+  rawPath?: string;
   /** Módulo (quando a coluna existir). */
   module?: string;
   /** Prioridade declarada (quando a coluna existir). */
   priority?: string;
+  /** Perfil declarado na coluna Perfil (usado para cobrir permissão negada). */
+  profile?: string;
   /** Tema/largura declarados no caso (claro/escuro/1366). */
   themes: string[];
 }
@@ -38,10 +56,27 @@ export interface ParsedPlan {
   sections: string[];
   /** Áreas de impacto citadas (`| \`X\` | ... |`), uma por linha. */
   impactAreas: string[];
+  /** O plano declara a coluna Caminho? (legado = false) */
+  hasPathColumn: boolean;
   /** Problema de formato que impede a medição. */
   errors: string[];
   /** Avisos que não impedem, mas o autor deve saber. */
   warnings: string[];
+}
+
+/**
+ * Infere o tipo quando o plano não declara a coluna `Tipo`.
+ *
+ * O plano real do time (`| CT | CA | Perfil | Passos | Resultado |`) não tem
+ * coluna de tipo, mas o texto diz: "API", "POST 201", "tela", "screenshot".
+ * Sem a inferência, todo caso caía em `outro` e a matriz de evidência deixava
+ * de exigir claro/escuro de um CT que é claramente de UI.
+ */
+export function inferCaseType(linha: string, titulo: string): PlanCaseType {
+  const texto = `${titulo} ${linha}`.toLowerCase();
+  if (/screenshot|screenshot|tela|browser|devtools|claro e escuro|captura/.test(texto)) return 'ui';
+  if (/\b(api|curl|get|post|patch|put|delete|http|status)\b/.test(texto)) return 'api';
+  return 'outro';
 }
 
 /** Normaliza o texto da coluna Tipo em algo comparável. */
@@ -52,6 +87,23 @@ export function normalizeCaseType(raw: string): PlanCaseType {
   if (/\bui\b|\bbrowser\b|\btela\b/.test(t)) return 'ui';
   return 'outro';
 }
+
+/**
+ * Normaliza o texto da coluna Caminho.
+ *
+ * Aceita o vocabulário que o time já usa de fato (`UI/Negativo`,
+ * `caminho triste`, `happy path`) além dos três valores canônicos — o objetivo
+ * é medir plano escrito por humano, não obrigar retrabalho de nomenclatura.
+ */
+export function normalizeCasePath(raw: string): CasePath | undefined {
+  const t = raw.toLowerCase().trim();
+  if (t === '') return undefined;
+  if (/triste|negativ|erro|falha|sad|invalid|permiss/.test(t)) return 'triste';
+  if (/regress/.test(t)) return 'regressao';
+  if (/feliz|happy|positiv|sucesso/.test(t)) return 'feliz';
+  return undefined;
+}
+
 
 /** Divide uma linha de tabela markdown em células (respeitando `\|`). */
 export function splitRow(row: string): string[] {
@@ -92,6 +144,8 @@ interface ColumnMap {
   type: number;
   module?: number;
   priority?: number;
+  path?: number;
+  profile?: number;
 }
 
 /** Descobre o índice de cada coluna pelo cabeçalho — o alvo escolhe a ordem. */
@@ -111,18 +165,27 @@ export function mapColumns(headers: string[]): ColumnMap | null {
       if (exato >= 0) return exato;
     }
     for (const nome of nomes) {
+      // `ct` é o único nome curto ambíguo: como prefixo casaria com "caminho".
+      // Já `ca` (critério) e `id` precisam casar como prefixo de "CA"/"ID".
+      if (nome === 'ct') continue;
       const prefixo = norm.findIndex((h) => h.startsWith(nome));
       if (prefixo >= 0) return prefixo;
     }
     return -1;
   };
 
+  // `ct` é o cabeçalho usado em planos reais do time (coluna `| CT | Perfil | …`).
+  // Como prefixo, `ct` casaria com "caminho"; o `acha` só aceita exato para 2 letras.
   const id = acha('id', 'ct');
-  const title = acha('caso', 'título', 'titulo', 'descrição', 'descricao');
-  const requirements = acha('requisito', 'req', 'critério', 'criterio');
+  const title = acha('caso', 'título', 'titulo', 'descrição', 'descricao', 'passos', 'passo');
+  const requirements = acha('requisito', 'req', 'critério', 'criterio', 'ca');
+  // `Tipo` é opcional de propósito: plano real do time escreve
+  // `| CT | CA | Perfil | Passos | Resultado esperado |` e não declara tipo.
+  // Exigir a coluna fazia um plano legível ser dado como ilegível — e aí o
+  // sensor acusava categorias tristes de um arquivo que ninguém leu.
   const type = acha('tipo');
 
-  if (id < 0 || type < 0) return null;
+  if (id < 0) return null;
   const titleIdx = title >= 0 && title !== id ? title : id;
 
   return {
@@ -132,8 +195,14 @@ export function mapColumns(headers: string[]): ColumnMap | null {
     type,
     module: acha('módulo', 'modulo'),
     priority: acha('prioridade', 'prio'),
+    // `caminho` é o nome canônico; `cenário`/`via` são aceitos porque o plano
+    // do time mistura vocabulário (Böckeler: o harness mede, não dita prosa).
+    path: acha('caminho', 'cenário', 'cenario', 'path'),
+    profile: acha('perfil', 'persona', 'usuário', 'usuario'),
   };
 }
+
+
 
 /**
  * Lê o plano.
@@ -148,6 +217,7 @@ export function parseTestPlan(markdown: string, ctIdPattern = 'CT-\\d{3}'): Pars
   const warnings: string[] = [];
   const sections: string[] = [];
   const impactAreas: string[] = [];
+  let hasPathColumn = false;
 
   // Cada tabela é lida em separado: o plano tem várias (requisitos, impacto,
   // casos). Escolher o header uma vez só globalmente pegava a tabela errada —
@@ -187,7 +257,10 @@ export function parseTestPlan(markdown: string, ctIdPattern = 'CT-\\d{3}'): Pars
     // senão uma tabela mínima nunca é reconhecida.
     if (!colunas) {
       const mapa = mapColumns(celulas);
-      if (mapa) colunas = mapa;
+      if (mapa) {
+        colunas = mapa;
+        if (mapa.path !== undefined && mapa.path >= 0) hasPathColumn = true;
+      }
       continue;
     }
 
@@ -201,21 +274,28 @@ export function parseTestPlan(markdown: string, ctIdPattern = 'CT-\\d{3}'): Pars
     }
 
     vistos++;
-    const tipoRaw = celulas[colunas.type] ?? '';
+    const tipoRaw = colunas.type !== undefined && colunas.type >= 0 ? (celulas[colunas.type] ?? '') : '';
     const requisitos = colunas.requirements >= 0 ? extractRequirements(celulas[colunas.requirements] ?? '') : [];
     const temas = ['claro', 'escuro', '1366', '1920'].filter((t) => linha.toLowerCase().includes(t));
+    const rawPath = colunas.path !== undefined && colunas.path >= 0 ? (celulas[colunas.path] ?? '') : '';
+    const titulo = (celulas[colunas.title] ?? '').replace(/[`*]/g, '').trim();
 
     casos.push({
       id: idLimpo,
-      title: (celulas[colunas.title] ?? '').replace(/[`*]/g, '').trim(),
+      title: titulo,
       requirements: requisitos,
-      type: normalizeCaseType(tipoRaw),
+      // Sem coluna de tipo, infere pelo texto (o plano do time não declara tipo).
+      type: tipoRaw.trim() === '' ? inferCaseType(linha, titulo) : normalizeCaseType(tipoRaw),
       rawType: tipoRaw,
+      path: normalizeCasePath(rawPath),
+      rawPath,
       module: colunas.module !== undefined && colunas.module >= 0 ? celulas[colunas.module] : undefined,
       priority: colunas.priority !== undefined && colunas.priority >= 0 ? celulas[colunas.priority] : undefined,
+      profile: colunas.profile !== undefined && colunas.profile >= 0 ? celulas[colunas.profile] : undefined,
       themes: temas,
     });
   }
+
 
   if (vistos === 0) {
     errors.push(`nenhum caso de teste no padrão "${ctIdPattern}" — o plano precisa de uma tabela com coluna ID e Tipo`);
@@ -226,8 +306,24 @@ export function parseTestPlan(markdown: string, ctIdPattern = 'CT-\\d{3}'): Pars
     warnings.push(`${semRequisito.length} caso(s) sem requisito citado: ${semRequisito.map((c) => c.id).join(', ')}`);
   }
 
-  return { cases: casos, sections, impactAreas, errors, warnings };
+  // Plano legado (sem a coluna Caminho): AVISO, nunca erro. Reprovar aqui
+  // quebraria todo plano já auditado — o alvo liga a exigência em
+  // `audit.plan.requirePathCoverage`, onde é política, não parser.
+  if (!hasPathColumn && casos.length > 0) {
+    warnings.push(
+      'plano sem coluna "Caminho" (feliz/triste/regressao): a cobertura de caminho triste não pode ser medida',
+    );
+  }
+  const semCaminho = casos.filter((c) => hasPathColumn && c.path === undefined);
+  if (semCaminho.length > 0) {
+    warnings.push(
+      `${semCaminho.length} caso(s) sem caminho reconhecido em "Caminho": ${semCaminho.map((c) => c.id).join(', ')} — use feliz, triste ou regressao`,
+    );
+  }
+
+  return { cases: casos, sections, impactAreas, hasPathColumn, errors, warnings };
 }
+
 
 /** Resumo para o CLI e para o laudo. */
 export function summarizePlan(plan: ParsedPlan): string {
@@ -236,5 +332,14 @@ export function summarizePlan(plan: ParsedPlan): string {
     return acc;
   }, {});
   const tipos = Object.entries(porTipo).map(([t, n]) => `${t} ${n}`).join(' · ');
-  return `${plan.cases.length} caso(s) (${tipos || 'nenhum'}) · ${plan.impactAreas.length} área(s) de impacto`;
+
+  const caminhos = plan.cases.reduce<Record<string, number>>((acc, c) => {
+    const k = c.path ?? 'sem-caminho';
+    acc[k] = (acc[k] ?? 0) + 1;
+    return acc;
+  }, {});
+  const porCaminho = Object.entries(caminhos).map(([k, n]) => `${k} ${n}`).join(' · ');
+
+  return `${plan.cases.length} caso(s) (${tipos || 'nenhum'}) · caminho: ${porCaminho} · ${plan.impactAreas.length} área(s) de impacto`;
 }
+

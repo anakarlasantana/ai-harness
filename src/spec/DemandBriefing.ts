@@ -154,16 +154,28 @@ export function buildDemandBriefing(input: DemandBriefingInput): DemandBriefing 
   return { texto: linhas.join('\n'), comandos, semProva };
 }
 
-/** Procura a spec da demanda em `.kiro/specs` ou `spec/`. */
+/**
+ * Procura a spec da demanda em `.kiro/specs` ou `spec/`.
+ *
+ * DOIS FORMATOS, de propósito: o Kiro escreve `requirements.md`; o
+ * `ai spec new` do harness escreve `requisito.md`. Aceitar só o primeiro fazia
+ * toda spec criada pelo harness "não existir" — e o efeito era grave: sem spec,
+ * o repo da task filha nunca era resolvido e a auditoria caía num repositório
+ * alfabético qualquer (`kiro-squad-sin`).
+ */
 export function findSpecPath(root: string, workItemId: string): string | null {
+  const arquivos = ['requirements.md', 'requisito.md'];
+
   for (const base of ['.kiro/specs', 'spec']) {
     const dir = path.join(root, base);
     if (!fs.existsSync(dir)) continue;
 
     for (const entrada of fs.readdirSync(dir, { withFileTypes: true })) {
       if (!entrada.isDirectory() || !entrada.name.includes(workItemId)) continue;
-      const candidato = path.join(dir, entrada.name, 'requirements.md');
-      if (fs.existsSync(candidato)) return path.relative(root, candidato);
+      for (const arquivo of arquivos) {
+        const candidato = path.join(dir, entrada.name, arquivo);
+        if (fs.existsSync(candidato)) return path.relative(root, candidato);
+      }
     }
   }
   return null;

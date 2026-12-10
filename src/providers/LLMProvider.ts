@@ -78,6 +78,12 @@ export interface CompletionOptions {
    * the harness assigns different models per stage/persona (cost optimization).
    */
   model?: string;
+  /**
+   * Reasoning effort (`low` … `max`). Segundo vetor de custo depois do modelo:
+   * o mesmo modelo em `high` gasta várias vezes o de `low`. Providers que não
+   * têm o conceito ignoram.
+   */
+  effort?: string;
 }
 
 export interface LLMProvider {

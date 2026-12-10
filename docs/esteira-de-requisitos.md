@@ -7,14 +7,50 @@ código. Nada aqui decide *o que* construir — decide *quando* construir.
 
 ```
 spec/<ID>-<slug>/
-├── requisito.md   # frontmatter flat + História, Regras, CA-n (com `prova:`), Não-objetivos
-├── desenho.md     # arquivos, contratos, fronteira, riscos
-└── tarefas.md     # T-n · escopo · fronteira · cobre · wave
+├── requisito.md        # frontmatter flat + História, Regras, CA-n (com `prova:`), Não-objetivos
+├── plano-de-teste.md   # CT × requisito × caminho (feliz/triste) — NASCE com a spec
+├── desenho.md          # arquivos, contratos, fronteira, riscos
+└── tarefas.md          # T-n · escopo · fronteira · cobre · wave
 ```
 
 `CA-n` + `prova:` é o elo com o teste: `unit:<arquivo>`, `jornada:<nome>@<passo>`
 ou `api:<nome>` (fase E). O índice de requisitos e o rastreio são **derivados**
 (`gen-requisitos` / `gen-rastreio` no alvo), com `--check` no gate do repo.
+
+### Quando o plano é preenchido e executado
+
+O plano **nasce vazio** com a spec (estrutura + lembrete) e só é **executado
+depois da implementação** — é o roteiro da auditoria de código que já existe.
+
+| Momento | O que acontece |
+| :--- | :--- |
+| `ai spec new` | grava `plano-de-teste.md` com as colunas e duas linhas de exemplo, sem CT inventado |
+| implementação | a feature entra no código; é agora que se sabe qual perfil bloqueia, qual id dá 404, qual regra recusa |
+| preenchimento | o plano é preenchido com casos concretos, um `feliz` por critério e os `triste` reais |
+| `ai verify audit --plan` | **recusa** rodar sem implementação detectada; com ela, mede formato e caminho |
+| `ai verify audit --pacote` | monta o pacote de QA (testes felizes e tristes, prints, evidências) |
+
+Por que não preencher antes: os dois planos reais do workspace (`59076`,
+`71354`) só são específicos porque listam perfil real, versão de área, curso e
+capacidade — dados que existem apenas depois do código. Gerar CTs antes produz
+template com cara de cobertura (ADR 0001 §8).
+
+```bash
+ai spec new <ID> "<título>" --tipo Improvement   # cria requisito.md + plano vazio
+ai spec new <ID> "<título>" --tristes permissao,erro-api   # escolhe as categorias tristes
+ai spec new <ID> "<título>" --sem-plano          # só o requisito
+```
+
+A coluna **`Caminho`** aceita `feliz`, `triste` e `regressao`. As categorias
+tristes exigidas vêm de `audit.plan.requiredSadPaths` no alvo; cada uma pode ser
+dispensada no laudo com `n/a caminho:<categoria>: <motivo>`.
+
+### Fonte única do plano
+
+`spec/<ID>-<slug>/plano-de-teste.md` é a fonte. O `--plan` lê daí primeiro e do
+`.harness/audit/<ID>/plano-testes.md` só como compatibilidade. Para o fluxo
+antigo, `--plan --materialize` grava a cópia derivada (com cabeçalho dizendo de
+onde veio) — cópia que se sabe cópia não vira segunda verdade.
 
 ## 2. Os comandos
 

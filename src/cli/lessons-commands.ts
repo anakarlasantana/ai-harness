@@ -7,6 +7,13 @@ import { LessonPromoter, buildLessonsDocPatch } from '../memory/LessonPromoter.j
 import { planImprovements, renderImprovements } from '../memory/LessonImprover.js';
 import { ProseAuditor } from '../context/ProseAuditor.js';
 import { AgentAllocator, type AgentsConfig } from '../context/AgentAllocator.js';
+import {
+  expectedConfigCost,
+  readCostEntries,
+  renderCost,
+  renderExpectedCost,
+  summarizeCost,
+} from '../core/CostReport.js';
 import { KiroAgentSync, validateKiroAgents } from '../context/KiroAgentSync.js';
 import { buildDemandContext } from '../spec/DemandContext.js';
 import { readKiroSpec } from '../spec/KiroSpec.js';
@@ -493,6 +500,35 @@ export function registerLessonsCommands(ops: Command): void {
       const baratos = linhas.filter((l) => l.tier !== 'strong').length;
       log.info(`
 ${baratos}/${linhas.length} etapa(s) em perfil econômico; as de julgamento seguem no modelo forte.`);
+    });
+
+  ops
+    .command('cost')
+    .description('Custo por etapa: esperado da configuração (0 crédito) e o real medido')
+    .option('--id <id>', 'filtra pelos registros de uma demanda')
+    .option('--json', 'saída em JSON')
+    .action((opts: { id?: string; json?: boolean }) => {
+      const local = LocalContextLoader.load(process.cwd());
+      const esperado = expectedConfigCost(local.config);
+
+      // `dir` é `<workspace>/.harness`; a raiz da demanda é a pasta acima.
+      const raiz = local.dir ? path.dirname(local.dir) : process.cwd();
+      const medido = summarizeCost(readCostEntries(raiz, opts.id));
+
+      if (opts.json) {
+        console.log(JSON.stringify({ esperado, medido }, null, 2));
+        return;
+      }
+
+      log.info('custo — sem crédito de modelo: lê a tabela `agents` do alvo e os registros locais');
+      console.log(renderExpectedCost(local.config));
+      console.log(renderCost(medido));
+
+      // A pergunta de controle: alguma etapa declarada está cara por acidente?
+      const caras = esperado.filter((e) => /^(code|simplify|sync)$/.test(e.stage) && e.credits > 0.5);
+      for (const c of caras) {
+        log.warn(`${c.stage} está em ${c.model} (${c.credits.toFixed(2)}x) — etapa mecânica custando como julgamento`);
+      }
     });
 
   ops

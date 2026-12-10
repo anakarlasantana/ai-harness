@@ -103,7 +103,41 @@ revisão deste código) mostrou o risco de presumir:
 | `engine/QALoop` + `E2ERunner` | verificação executada, não opinada | 2 |
 | `spec/HumanApproval` | gate humano (TTY); agente e CI recusados | guardrail |
 
-### Auditoria (`src/audit/`) — 17 motores, cada um contra um defeito medido
+## 5. Custo por etapa (o que faz "otimizar" ser medível)
+
+O harness declara **onde** economizar (`agents.byStage`) e **quanto custa** cada
+modelo (`agents.credits`, lido de `kiro-cli chat --list-models`). Sem isso,
+"reduzir custo" é opinião.
+
+| Peça | Papel |
+| :--- | :--- |
+| `agents.byStage` | etapa → agente, modelo, tier e **effort** |
+| `agents.credits` | multiplicador de crédito por modelo (`qwen3-coder-next: 0.05`) |
+| `AgentAllocator` | aplica a tabela com as travas (julgamento nunca `fast`; lição incompleta bloqueia `fast` no `code`) |
+| `resolveStageModel` / `resolveStageEffort` | lê a tabela **antes** de `models`/default — a ordem que faltava |
+| `CostReport` (`ai ops cost`) | custo esperado da configuração + o real medido por etapa |
+
+**A regra de ouro**, declarada pelo mantenedor: etapa que **analisa e valida o
+código atual para criar a spec** usa o modelo mais inteligente; etapa de
+**implementação** usa o mais barato. A trava garante que barato nunca vaza para
+etapa de julgamento.
+
+## 6. O pacote como documento vivo
+
+`--auditar` registra cada rodada em `.harness/audit/<ID>/rodadas.json` e o
+pacote reflete o acumulado:
+
+| Arquivo | O que conta |
+| :--- | :--- |
+| `laudo-rodada-<N>.md` | uma por rodada, nunca sobrescrita |
+| `pendencias.md` | lista viva: aberta agora, ~~fechada~~ com a rodada em que fechou |
+| `reauditoria.md` | histórico + o que **abriu** depois de uma correção (regressão) |
+| `LEIA-ME.md` | `Completude: x/y fechadas · n abertas · rodada N` |
+
+`100%` só com portão sem pendência **e** decisão `approved`.
+`approved_with_restrictions` é resultado real, mas não é completo.
+
+## Auditoria (`src/audit/`) — 19 motores, cada um contra um defeito medido
 
 | Módulo | Defeito que resolve |
 | :--- | :--- |
@@ -111,6 +145,10 @@ revisão deste código) mostrou o risco de presumir:
 | `SprintResolver` | branch nascida de sprint antiga (laudo condicionado ao push) |
 | `ImpactAnalyzer` | **537 falsos positivos** por homônimo (`execute`, `findAll`) |
 | `TestPlanParser` | CT sem requisito; tabela errada lida; tabela de 2 colunas descartada |
+| `PathCoverage` | plano **só-feliz** aprovado: o defeito do cliente mora no caminho triste (ADR 0001) |
+| `QaPackage` | pacote de QA montado **à mão** por HU (`documentos/`, `prints/`, HTML) — agora derivado, 0 crédito |
+| `RepoResolver` | auditoria escolhendo repo **em ordem alfabética** (o repo de infra vinha primeiro) e concluindo "não implementado" com o código no repo da demanda |
+| `PackageRounds` | pacote que contava **só a última rodada**: correção escondia o passado e regressão passava invisível |
 | `RunBudget` | orçamento esgotado deixou **6 casos INCONCLUSIVO** |
 | `EvidenceMatrix` | captura sem par claro/escuro, sem 1366, não inspecionada |
 | `PngReader` + `PixelInspector` | captura trocada, tema não aplicado, região clara no escuro — **medido sem ver** |

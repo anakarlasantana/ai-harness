@@ -52,7 +52,26 @@ ok(
     return m !== null && m.type === 0 && m.id === 1 && m.requirements === 3;
   })(),
 );
-ok('mapColumns exige ID e Tipo', mapColumns(['Caso', 'Requisito']) === null);
+ok('mapColumns exige ID', mapColumns(['Caso', 'Requisito']) === null);
+ok(
+  'mapColumns aceita tabela sem Tipo (formato do plano do time)',
+  (() => {
+    const m = mapColumns(['CT', 'CA', 'Perfil', 'Passos', 'Resultado esperado']);
+    return m !== null && m.id === 0 && m.requirements === 1 && m.profile === 2 && m.type === -1;
+  })(),
+);
+ok(
+  'mapColumns lê id no cabeçalho "CT"',
+  mapColumns(['CT', 'Tipo'])?.id === 0,
+  JSON.stringify(mapColumns(['CT', 'Tipo'])),
+);
+ok(
+  'mapColumns não confunde "Caminho" com id',
+  (() => {
+    const m = mapColumns(['ID', 'Tipo', 'Caminho']);
+    return m !== null && m.id === 0 && m.path === 2;
+  })(),
+);
 
 // ── plano real ──────────────────────────────────────────────────────────────
 if (!existsSync(PLANO_REAL)) {
@@ -111,6 +130,28 @@ if (!existsSync(PLANO_REAL)) {
     outro.cases.length === 1 && outro.cases[0]?.id === 'TC-1',
     JSON.stringify(outro),
   );
+}
+
+// ── segundo fixture real: plano por fase (`CT-A1`…), sem coluna Tipo ────────
+const PLANO_FASES =
+  process.env.HARNESS_PLAN_FIXTURE_FASES ??
+  '/home/sn-387116/Documents/IN/spec/71354-editar-capacidade-em-curso-sem-perfil/plano-de-teste.md';
+
+if (!existsSync(PLANO_FASES)) {
+  console.log(`  skip fixture por fase ausente (${PLANO_FASES})`);
+} else {
+  const fases = parseTestPlan(readFileSync(PLANO_FASES, 'utf8'), String.raw`CT-(?:[A-Z])?\d{1,3}`);
+
+  ok('plano por fase: sem erro de formato', fases.errors.length === 0, JSON.stringify(fases.errors));
+  ok('plano por fase: lê os casos (CT-A1…CT-B12)', fases.cases.length >= 16, String(fases.cases.length));
+  ok('plano por fase: primeiro caso é CT-A1', fases.cases[0]?.id === 'CT-A1', fases.cases[0]?.id);
+  ok(
+    'plano por fase: infere tipo sem coluna Tipo',
+    fases.cases.some((c) => c.type === 'ui' || c.type === 'api'),
+    JSON.stringify([...new Set(fases.cases.map((c) => c.type))]),
+  );
+  ok('plano por fase: não inventa caminho quando a coluna falta', fases.cases.every((c) => c.path === undefined) || fases.hasPathColumn);
+  ok('plano por fase: reconhece a coluna Caminho quando existe', fases.hasPathColumn === true || fases.warnings.some((w) => /Caminho/.test(w)));
 }
 
 if (falhas.length > 0) {

@@ -77,10 +77,49 @@ function ai(...args) {
 }
 
 // ── plano ───────────────────────────────────────────────────────────────────
-const plano = ai('--plan');
+// O plano só se executa depois da implementação (ADR 0001 §8): sem sinal de
+// código, o `--plan` recusa. Aqui provamos as duas metades da regra.
+const semImpl = ai('--plan');
+ok(
+  '--plan recusa sem implementação detectada',
+  semImpl.code === 1 && /não executado/.test(semImpl.out),
+  semImpl.out.trim(),
+);
+ok('--plan explica o motivo da recusa', /ainda não está no código/.test(semImpl.out), semImpl.out.trim());
+
+const plano = ai('--plan', '--sem-implementacao');
 ok('--plan lê o plano do alvo', plano.code === 0 && /1 caso\(s\)/.test(plano.out), plano.out.trim());
 
-// ── matriz: sem captura reprova ────────────────────────────────────────────
+// ── pacote ─────────────────────────────────────────────────────────────────
+// `--pacote` entrega a auditoria em qa-harness/pacotes/<ID>/ (molde do time):
+// documentos/, prints/ e HTML único com as imagens embutidas.
+// Antes: sem sinal de implementação ele RECUSA — é a regra (ADR 0001 §8).
+const pacoteSemImpl = ai('--pacote');
+ok(
+  '--pacote recusa sem implementação detectada',
+  pacoteSemImpl.code === 1 && /não gerado/.test(pacoteSemImpl.out),
+  pacoteSemImpl.out.trim().slice(-160),
+);
+
+// Sinal de execução registrada: agora o pacote pode ser gerado.
+writeFileSync(
+  path.join(auditDir, 'resultado-ct.json'),
+  JSON.stringify([{ ct: 'CT-001', status: 'pass', evidence: 'execucao.log:1' }]),
+);
+
+const pacote = ai('--pacote');
+ok('--pacote sai com 0', pacote.code === 0, pacote.out.trim().slice(-200));
+
+const raizPacote = path.join(ws, 'qa-harness', 'pacotes', '999');
+ok('--pacote cria a pasta do pacote', existsSync(raizPacote), raizPacote);
+ok('--pacote cria documentos/', existsSync(path.join(raizPacote, 'documentos')));
+ok('--pacote cria prints/', existsSync(path.join(raizPacote, 'prints')));
+ok('--pacote cria o HTML de evidências', existsSync(path.join(raizPacote, 'evidencias-999.html')));
+ok('--pacote cria o LEIA-ME.md', existsSync(path.join(raizPacote, 'LEIA-ME.md')));
+ok(
+  '--pacote copia o plano para documentos/',
+  existsSync(path.join(raizPacote, 'documentos', 'plano-de-testes.md')),
+);
 const semCaptura = ai('--visual-matrix');
 ok('--visual-matrix sem captura reprova (exit 1)', semCaptura.code === 1, String(semCaptura.code));
 ok('--visual-matrix diz qual CT falta', /CT-001/.test(semCaptura.out));
