@@ -1,0 +1,95 @@
+# Plano de Testes — <ID> (<título>)
+
+> Gerado por `ai spec new`. Este é o **plano** da auditoria: ele é **executado
+> depois da implementação**, quando a feature já está no código — é aí que se
+> sabe quais caminhos tristes são reais. Custo de geração: zero crédito de
+> modelo.
+>
+> Regras de preenchimento:
+> 1. Todo `CA-n` do `requisito.md` precisa de ao menos **um caso `feliz`**.
+> 2. Todo plano executável precisa de ao menos **um caso `triste`**.
+> 3. As categorias tristes exigidas pelo alvo (`audit.plan.requiredSadPaths`)
+>    precisam aparecer em algum caso `triste` — ou ser dispensadas na seção 7
+>    com `n/a caminho:<categoria>: <motivo>`.
+> 4. A coluna `Caminho` aceita: `feliz`, `triste`, `regressao`.
+> 5. `ai verify audit <ID> --plan` recusa rodar sem implementação detectada.
+
+**Título:** <título>
+**Tipo de demanda:** <Improvement | User Story | Ticket | Incident>
+**Sprint alvo:** <Sprint-AAAA-NNN> · **Branch:** `<branch>@<hash>`
+**Fontes:** <AC do card, comentários, tasks filhas>
+
+## 1. Testabilidade
+
+<O que é testável por API e por UI. Dependências de dados. Perfis (com e sem
+permissão). Temas e larguras exigidos. Se não houver protótipo, diga.>
+
+## 2. Requisitos consolidados
+
+| ID | Requisito | Origem |
+| :--- | :--- | :--- |
+| R1 | <requisito em uma frase> | <AC-n / comentário / CA da task> |
+
+## 3. Mapa de impacto
+
+Fonte: `impacto.md` (`ai verify audit <ID> --impact`).
+
+| Área (rota/tela) | Por que é afetada | CT(s) de regressão | Ou n/a: motivo |
+| :--- | :--- | :--- | :--- |
+| `exemplo` | <chamador alterado> | CT-001 | |
+
+## 3.1 Matriz de variações (por tela tocada)
+
+| Tela | Claro | Escuro | 1920 | 1366 | Perfis com acesso | Perfil sem acesso | Vazio | Texto longo | Erro API | Teclado |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| <tela> | CT-001 | CT-001 | CT-001 | CT-001 | CT-001 | CT-002 | CT-002 | CT-002 | CT-003 | CT-002 |
+
+## 4. Abordagem
+
+| Nível | Execução |
+| :--- | :--- |
+| Unitário | <comando declarado em audit.repos> |
+| Integração/API | <comando> |
+| Sistema/Aceitação | <harness declarado em audit.budget.command> |
+
+Critérios de entrada: <branch atualizada, ambiente, migrations>.
+Critérios de saída: todo CT com resultado e evidência; nenhum P0/P1 aberto;
+caminho feliz e triste cobertos.
+
+## 5. Casos de teste
+
+> **Preencha depois da implementação.** O plano é o roteiro da auditoria de
+> código que já existe: com a feature no código você sabe quais caminhos
+> tristes são reais (perfil que bloqueia, 404 que ocorre, regra que recusa).
+> Antes disso, preencher aqui é chute com cara de plano.
+
+| ID | Caso | Módulo | Prioridade | Tipo | Caminho | Requisito | Perfil | Tema |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| CT-001 | | | Crítica | | feliz | | | n/a |
+| CT-002 | | | Crítica | | triste | | | n/a |
+
+## 6. Cenários BDD (pt-BR)
+
+```gherkin
+Funcionalidade: <nome da funcionalidade>
+  Contexto:
+    Dado que sou <perfil com acesso>
+
+  Cenário: CT-001 <caminho feliz>
+    Quando <ação>
+    Então <resultado observável>
+
+  Cenário: CT-003 <caminho triste: sem permissão>
+    Dado que sou <perfil SEM acesso>
+    Quando <ação>
+    Então <bloqueio observável>
+```
+
+## 7. Limitações desta execução
+
+<O que não é possível verificar e por quê. Use `n/a <item>: <motivo>` para
+dispensar itens no portão — sem motivo, o portão reprova. Exemplos de
+dispensa válida:>
+
+- `n/a caminho:duplicidade: a entidade não tem chave natural única`
+- `n/a caminho:permissao: a tela não tem controle de acesso próprio`

@@ -11,7 +11,10 @@ import {
   identity,
   askDecision,
 } from '../spec/HumanApproval.js';
-import { findSpec, listSpecs, slugify, type SpecDocument } from '../spec/SpecDocument.js';
+import { criteriaSha, findSpec, listSpecs, openSpec, slugify, type SpecDocument } from '../spec/SpecDocument.js';
+import { renderTestPlan } from '../spec/TestPlanScaffold.js';
+import { SAD_CATEGORIES, type SadCategory } from '../audit/PathCoverage.js';
+
 
 /**
  * `ai spec` — levantar, revisar e **aprovar** uma spec.
@@ -23,6 +26,9 @@ interface SpecFlags {
   json?: boolean;
   dir?: string;
   por?: string;
+  tipo?: string;
+  tristes?: string;
+  semPlano?: boolean;
 }
 
 export function registerSpecCommand(parent: Command, env: AppEnv): void {
@@ -56,8 +62,14 @@ export function registerSpecCommand(parent: Command, env: AppEnv): void {
     .command('new')
     .argument('<id>', 'id da spec (ex.: RV-042, FEAT-001)')
     .argument('<titulo...>', 'título da feature')
-    .description('Abre uma spec em skeleton (spec/<ID>-<slug>/requisito.md)')
+    .description('Abre uma spec em skeleton (spec/<ID>-<slug>/requisito.md + plano-de-teste.md)')
     .option('--dir <path>', 'diretório do repositório (default: cwd)')
+    .option('--tipo <tipo>', 'tipo da demanda (Improvement, User Story, Ticket…)')
+    .option(
+      '--tristes <lista>',
+      `categorias tristes exigidas, separadas por vírgula (default: ${SAD_CATEGORIES.slice(0, 5).join(',')})`,
+    )
+    .option('--sem-plano', 'não cria o plano de teste (só o requisito)')
     .action((id: string, titulo: string[], opts: SpecFlags) => {
       const cwd = resolveDir(opts, env);
       const nome = titulo.join(' ');
@@ -68,11 +80,44 @@ export function registerSpecCommand(parent: Command, env: AppEnv): void {
       }
 
       fs.mkdirSync(pasta, { recursive: true });
-      fs.writeFileSync(path.join(pasta, 'requisito.md'), skeleton(id, nome), 'utf8');
+      const requisito = path.join(pasta, 'requisito.md');
+      fs.writeFileSync(requisito, skeleton(id, nome, opts.tipo), 'utf8');
 
-      log.ok(`${id}: skeleton em ${path.relative(cwd, pasta)}/requisito.md`);
+      log.ok(`${id}: skeleton em ${path.relative(cwd, requisito)}`);
+
+      // ── O plano de teste nasce junto (ADR 0001) ─────────────────────────────
+      // Guide antes do código; o sensor é o `ai verify audit --plan`. A leitura
+      // dos critérios é do ARQUIVO recém-escrito: zero crédito de modelo.
+      if (!opts.semPlano) {
+        const plano = path.join(pasta, 'plano-de-teste.md');
+        const criterios = openSpec(cwd, pasta).criterios.map((c) => ({ id: c.id, texto: c.texto }));
+        const tristes = (opts.tristes ? opts.tristes.split(',') : SAD_CATEGORIES.slice(0, 5))
+          .map((t) => t.trim())
+          .filter((t) => (SAD_CATEGORIES as string[]).includes(t)) as SadCategory[];
+
+        fs.writeFileSync(
+          plano,
+          renderTestPlan({
+            id,
+            titulo: nome,
+            tipo: opts.tipo,
+            criteria: criterios,
+            requiredSadPaths: tristes,
+            templatePath: path.join(cwd, '.harness', 'templates', 'plano-de-teste.md'),
+          }),
+          'utf8',
+        );
+
+        log.ok(`${id}: plano de teste em ${path.relative(cwd, plano)} (esqueleto vazio)`);
+        console.log(
+          `  preencha depois da implementação · ${criterios.length} critério(s) a cobrir · categorias tristes: ${tristes.join(', ')}`,
+        );
+        console.log('  o plano é executado na auditoria: `ai verify audit <ID> --plan` (recusa sem implementação)');
+      }
+
       console.log(`  próximo: preencha os CA-n com \`prova:\` e rode \`ai spec review ${id}\``);
     });
+
 
   spec
     .command('review')
@@ -202,10 +247,11 @@ function report(spec: SpecDocument, dor: { bloqueios: string[]; avisos: string[]
   return linhas.join('\n');
 }
 
-function skeleton(id: string, titulo: string): string {
+function skeleton(id: string, titulo: string, tipo?: string): string {
   return `---
 id: ${id}
 titulo: ${titulo}
+tipo: ${tipo ?? 'User Story'}
 persona: cliente
 prioridade: MEDIA
 origem:
@@ -224,9 +270,12 @@ Como …, quero …, para ….
 
 - **CA-1** — When …, the sistema shall ….
   prova: \`unit:backend/src/…/__tests__/….spec.ts\`
+- **CA-2** — If …, the sistema shall ….
+  prova: \`unit:backend/src/…/__tests__/….spec.ts\`
 
 ## Não-objetivos
 
 - …
 `;
 }
+
