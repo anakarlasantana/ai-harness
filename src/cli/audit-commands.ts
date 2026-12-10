@@ -206,6 +206,8 @@ export function registerAuditCommand(verify: Command): void {
     .option('--laudo', 'gera o laudo consolidado no formato do alvo')
     .option('--gate', 'avalia o portão (exit 1 quando pendente)')
     .option('--state', 'grava o estado da demanda em .harness/state/<ID>.md')
+    .option('--migrar-auditoria', 'move a auditoria para qa-harness/auditorias/<ID>/ (fonte única)')
+    .option('--limpar-legado', 'com --migrar-auditoria: remove as pastas antigas após conferir a cópia')
     .option('--migrate-state <origem>', 'importa estado legado (nunca sobrescreve)')
     .option('--expectations <command...>', 'julga um comando contra as expectativas do alvo (hook)')
     .option('--authorized <escopo>', 'escopos autorizados vigentes (commit,push,remote-write)');
@@ -219,7 +221,7 @@ export function registerAuditCommand(verify: Command): void {
     };
     const auditCfg = resolveAuditContract(local.config.audit);
     const root = cfg.workspaceRoot ?? process.cwd();
-    const auditDir = path.join(root, '.harness', 'audit', id);
+    const auditDir = resolverAuditDir(root, id, auditCfg);
 
     // `--expectations` é a chamada do hook: não depende de demanda.
     if (opts.expectations && opts.expectations.length > 0) {
@@ -229,6 +231,11 @@ export function registerAuditCommand(verify: Command): void {
 
     if (opts.migrateState) {
       await runMigrateState(id, root, opts.migrateState, auditCfg);
+      return;
+    }
+
+    if (opts.migrarAuditoria) {
+      runMigrarAuditoria(id, root, auditCfg, opts.limparLegado === true);
       return;
     }
 
@@ -306,11 +313,36 @@ interface AuditFlags {
   gate?: boolean;
   state?: boolean;
   migrateState?: string;
+  migrarAuditoria?: boolean;
+  limparLegado?: boolean;
   expectations?: string[];
   authorized?: string;
 }
 
 type AuditCfg = ReturnType<typeof resolveAuditContract>;
+
+/**
+ * Onde a auditoria da demanda mora — **um lugar só** (ADR 0003).
+ *
+ * `qa-harness/auditorias/<ID>/` é a fonte e o entregável. O caminho é
+ * declarável (`audit.auditDir.dir`); o default mantém o molde do time.
+ *
+ * LEGADO: se a pasta nova ainda não existe mas `.harness/audit/<ID>/` existe,
+ * usamos a antiga e avisamos — migrar é ato explícito (`--migrar-auditoria`),
+ * não efeito colateral de rodar a auditoria.
+ */
+function resolverAuditDir(root: string, id: string, auditCfg: AuditCfg): string {
+  const novo = path.resolve(root, auditCfg.auditDir.dir.replace(/\{id\}/g, id));
+  const legado = path.join(root, '.harness', 'audit', id);
+
+  if (fs.existsSync(novo)) return novo;
+  if (fs.existsSync(legado)) {
+    log.warn(`auditoria da ${id} ainda em .harness/audit — rode \`ai verify audit ${id} --migrar-auditoria\` para centralizar`);
+    return legado;
+  }
+
+  return novo;
+}
 
 /**
  * Repo e título da demanda — pela declaração da demanda, nunca por sorte.
@@ -1142,7 +1174,10 @@ async function runAuditar(
     costLines: [`- custo medido: ${custo.total.toFixed(2)} crédito(s)`, `- ${completude.label}`],
   });
 
-  const destino = path.resolve(root, auditCfg.package.dir.replace(/\{id\}/g, id));
+  const destino = path.resolve(
+    root,
+    auditCfg.package.dir.replace(/\{audit\}/g, path.relative(root, auditDir)).replace(/\{id\}/g, id),
+  );
   log.ok(`auditoria de ${id} em ${path.relative(root, destino)}`);
   if (!portaoOk) {
     log.warn('portão pendente: o pacote registra as pendências, não as esconde');
@@ -1199,6 +1234,104 @@ function registrarRodada(id: string, root: string, auditDir: string, motivo?: st
   return atualizado;
 }
 
+/**
+ * `--migrar-auditoria`: move a auditoria para o lugar único (ADR 0003).
+ *
+ * Junta as duas pastas que existiam:
+ *   `.harness/audit/<ID>/*`      → fonte (plano, laudo, resultados, evidências)
+ *   `qa-harness/pacotes/<ID>/*`  → entregável antigo
+ * para `qa-harness/auditorias/<ID>/`, com o pacote em `pacote/`.
+ *
+ * SEGURANÇA: nunca apaga nada antes de copiar e conferir a contagem. A pasta
+ * antiga recebe um `MIGRADO.md` apontando para o novo lugar; a remoção é
+ * decisão do time (ou `--limpar-legado`, explícito).
+ */
+function runMigrarAuditoria(
+  id: string,
+  root: string,
+  auditCfg: AuditCfg,
+  limparLegado: boolean,
+): void {
+  const destino = path.resolve(root, auditCfg.auditDir.dir.replace(/\{id\}/g, id));
+  const legado = path.join(root, '.harness', 'audit', id);
+  const pacoteAntigo = path.join(root, 'qa-harness', 'pacotes', id);
+
+  const origens = [legado, pacoteAntigo].filter((p) => fs.existsSync(p));
+  if (origens.length === 0) {
+    log.err(`nada para migrar: nem ${path.relative(root, legado)} nem ${path.relative(root, pacoteAntigo)} existem`);
+    process.exitCode = 1;
+    return;
+  }
+
+  const contar = (dir: string): number => {
+    let total = 0;
+    for (const entrada of fs.readdirSync(dir, { withFileTypes: true })) {
+      total += entrada.isDirectory() ? contar(path.join(dir, entrada.name)) : 1;
+    }
+    return total;
+  };
+
+  const antes = origens.reduce((acc, p) => acc + contar(p), 0);
+  fs.mkdirSync(destino, { recursive: true });
+
+  // 1. a fonte da auditoria vem primeiro (não sobrescreve o que o pacote trouxe)
+  if (fs.existsSync(legado)) {
+    fs.cpSync(legado, destino, { recursive: true, force: true });
+    log.ok(`fonte copiada: ${path.relative(root, legado)} → ${path.relative(root, destino)}`);
+  }
+
+  // 2. o pacote antigo vai para `pacote/` (é o formato declarado agora)
+  if (fs.existsSync(pacoteAntigo)) {
+    const pacoteDestino = path.join(destino, 'pacote');
+    fs.mkdirSync(pacoteDestino, { recursive: true });
+    fs.cpSync(pacoteAntigo, pacoteDestino, { recursive: true, force: true });
+    log.ok(`pacote copiado: ${path.relative(root, pacoteAntigo)} → ${path.relative(root, pacoteDestino)}`);
+  }
+
+  const depois = contar(destino);
+  if (depois < antes) {
+    log.err(`cópia incompleta: ${depois} arquivo(s) no destino, ${antes} na origem — NADA foi apagado`);
+    process.exitCode = 1;
+    return;
+  }
+
+  fs.writeFileSync(
+    path.join(destino, 'MIGRACAO.md'),
+    [
+      `# Migração da auditoria ${id}`,
+      '',
+      `- destino: \`${path.relative(root, destino)}\``,
+      `- origens: ${origens.map((p) => `\`${path.relative(root, p)}\``).join(', ')}`,
+      `- arquivos conferidos: ${depois}`,
+      `- data: ${new Date().toISOString()}`,
+      '',
+      'Esta pasta é a **fonte única** da auditoria. O pacote de QA está em `pacote/`.',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+
+  // 3. marca o legado (não apaga por omissão)
+  for (const origem of origens) {
+    if (!limparLegado) {
+      fs.writeFileSync(
+        path.join(origem, 'MIGRADO.md'),
+        `Movido para \`${path.relative(root, destino)}\`. Não edite aqui: esta pasta é legado.\n`,
+        'utf8',
+      );
+    }
+  }
+
+  if (limparLegado) {
+    for (const origem of origens) fs.rmSync(origem, { recursive: true, force: true });
+    log.ok(`legado removido: ${origens.map((p) => path.relative(root, p)).join(', ')}`);
+  } else {
+    log.info(`legado preservado com MIGRADO.md — remova com --limpar-legado quando conferir`);
+  }
+
+  log.ok(`${id}: auditoria centralizada em ${path.relative(root, destino)} (${depois} arquivo(s))`);
+}
+
 /** `--pacote`: monta o pacote de QA (documentos, prints, HTML). Zero crédito. */
 function runPacote(
   id: string,
@@ -1249,7 +1382,9 @@ function runPacote(
   });
 
   const cfg = auditCfg.package;
-  const dir = path.resolve(root, cfg.dir.replace(/\{id\}/g, id));
+  // `{audit}` é a pasta da auditoria (um lugar só); `{id}` continua aceito
+  // para o alvo que preferir um caminho fixo.
+  const dir = path.resolve(root, cfg.dir.replace(/\{audit\}/g, path.relative(root, auditDir)).replace(/\{id\}/g, id));
   const html = cfg.html.replace(/\{id\}/g, id);
 
   const resultado = buildQaPackage({

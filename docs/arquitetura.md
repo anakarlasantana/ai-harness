@@ -137,6 +137,24 @@ pacote reflete o acumulado:
 `100%` só com portão sem pendência **e** decisão `approved`.
 `approved_with_restrictions` é resultado real, mas não é completo.
 
+## 6. A auditoria em um lugar só (ADR 0003)
+
+`qa-harness/auditorias/<ID>/` é **fonte e entregável**: nada é copiado, nada
+envelhece.
+
+```
+qa-harness/auditorias/<ID>/
+├── plano-testes.md · impacto.md · laudo.md · resumo-card.md
+├── resultado-ct.json · achados.json · rodadas.json · execucoes.log
+├── evidencias/          capturas + inspecao.md
+└── pacote/              LEIA-ME.md · evidencias-<ID>.html · prints/ · documentos/
+```
+
+Antes eram duas pastas (`.harness/audit/<ID>/` + `qa-harness/pacotes/<ID>/`) e
+elas divergiram: a fonte tinha 8 prints, o pacote 3. `--migrar-auditoria`
+centraliza, conferindo a contagem de arquivos e preservando o legado com
+`MIGRADO.md` até `--limpar-legado`.
+
 ## Auditoria (`src/audit/`) — 19 motores, cada um contra um defeito medido
 
 | Módulo | Defeito que resolve |

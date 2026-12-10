@@ -23,10 +23,13 @@ const ok = (nome, condicao, detalhe = '') => {
 };
 
 const ws = mkdtempSync(path.join(tmpdir(), 'harness-cli-'));
-const auditDir = path.join(ws, '.harness', 'audit', '999');
-const evidDir = path.join(ws, '.harness', 'evidencias');
+// Layout único (ADR 0003): a auditoria mora em qa-harness/auditorias/<ID>/.
+// O `.harness/` continua existindo para o contrato e o estado do agente.
+const auditDir = path.join(ws, 'qa-harness', 'auditorias', '999');
+const evidDir = path.join(auditDir, 'evidencias');
 mkdirSync(auditDir, { recursive: true });
 mkdirSync(evidDir, { recursive: true });
+mkdirSync(path.join(ws, '.harness'), { recursive: true });
 
 writeFileSync(
   path.join(ws, '.harness', 'context.json'),
@@ -110,7 +113,7 @@ writeFileSync(
 const pacote = ai('--pacote');
 ok('--pacote sai com 0', pacote.code === 0, pacote.out.trim().slice(-200));
 
-const raizPacote = path.join(ws, 'qa-harness', 'pacotes', '999');
+const raizPacote = path.join(ws, 'qa-harness', 'auditorias', '999', 'pacote');
 ok('--pacote cria a pasta do pacote', existsSync(raizPacote), raizPacote);
 ok('--pacote cria documentos/', existsSync(path.join(raizPacote, 'documentos')));
 ok('--pacote cria prints/', existsSync(path.join(raizPacote, 'prints')));

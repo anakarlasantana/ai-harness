@@ -181,10 +181,25 @@ export const PlanRuleSchema = z.object({
   requireImplementation: z.boolean().default(true),
 });
 
+/**
+ * Onde a auditoria de uma demanda mora — **um lugar só** (ADR 0003).
+ *
+ * Antes: fonte em `.harness/audit/<ID>/` (memória do agente, não versionada) e
+ * cópia em `qa-harness/pacotes/<ID>/` (entregável). Duas pastas que divergiam
+ * em silêncio — o pacote ficou com 3 prints enquanto a fonte tinha 8.
+ *
+ * Agora: `qa-harness/auditorias/<ID>/` é fonte **e** entregável; o pacote vive
+ * em `pacote/` dentro dela. Nada é copiado, nada fica velho.
+ */
+export const AuditDirRuleSchema = z.object({
+  /** Raiz das auditorias; `{id}` é substituído. */
+  dir: z.string().default('qa-harness/auditorias/{id}'),
+});
+
 /** Formato do pacote de QA (molde do time, gerado sem modelo). */
 export const PackageRuleSchema = z.object({
   /** Pasta de saída; `{id}` é substituído. */
-  dir: z.string().default('qa-harness/pacotes/{id}'),
+  dir: z.string().default('{audit}/pacote'),
   /** Nome do HTML de evidências; `{id}` é substituído. */
   html: z.string().default('evidencias-{id}.html'),
   /** Subpasta das capturas numeradas. */
@@ -317,6 +332,7 @@ export const AuditContractSchema = z
     budget: BudgetRuleSchema.optional(),
     plan: PlanRuleSchema.optional(),
     package: PackageRuleSchema.optional(),
+    auditDir: AuditDirRuleSchema.optional(),
     laudo: LaudoRuleSchema.optional(),
     decide: DecideRuleSchema.optional(),
     prose: ProseRuleSchema.optional(),
@@ -336,6 +352,7 @@ export type ResolvedAuditContract = AuditContract & {
   budget: z.infer<typeof BudgetRuleSchema>;
   plan: z.infer<typeof PlanRuleSchema>;
   package: z.infer<typeof PackageRuleSchema>;
+  auditDir: z.infer<typeof AuditDirRuleSchema>;
   laudo: z.infer<typeof LaudoRuleSchema>;
   decide: z.infer<typeof DecideRuleSchema>;
   prose: z.infer<typeof ProseRuleSchema>;
@@ -364,6 +381,7 @@ export function resolveAuditContract(raw: unknown): ResolvedAuditContract {
     budget: BudgetRuleSchema.parse(base.budget ?? {}),
     plan: PlanRuleSchema.parse(base.plan ?? {}),
     package: PackageRuleSchema.parse(base.package ?? {}),
+    auditDir: AuditDirRuleSchema.parse(base.auditDir ?? {}),
     laudo: LaudoRuleSchema.parse(base.laudo ?? {}),
     decide: DecideRuleSchema.parse(base.decide ?? {}),
     prose: ProseRuleSchema.parse(base.prose ?? {}),

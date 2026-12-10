@@ -50,8 +50,9 @@ ausente do CLI).
 | `ai verify e2e` | roda as jornadas declaradas (+ digest) | `testRuns[]` | implementado |
 | `ai verify api` | persona de API (L1) | veredito | implementado |
 | `ai verify audit` | auditoria da demanda: testes × base, lint e tipos no diff, base da branch, sondas | laudo | implementado |
-| `ai verify audit --impact` | mapa de impacto: diff → símbolo (call-site) → controller → rota → tela; ruído agrupado | `.harness/audit/<ID>/impacto.md` | implementado |
+| `ai verify audit --impact` | mapa de impacto: diff → símbolo (call-site) → controller → rota → tela; ruído agrupado | `qa-harness/auditorias/<ID>/impacto.md` | implementado |
 | `ai verify audit --plan` | valida o plano de testes: CT sem requisito, matriz vazia, impacto não citado | relatório | implementado |
+| `ai verify audit --migrar-auditoria` | centraliza a auditoria da demanda em `qa-harness/auditorias/<ID>/` (fonte + pacote) | auditoria migrada | implementado |
 | `ai verify audit --branch` | branch × sprint (exit 3 = desatualizada, não audite) | relatório | implementado |
 | `ai verify audit --run` | executa os specs com orçamento por rodada (`--reauditoria "<motivo>"` abre nova) | `execucoes.log` | implementado |
 | `ai verify audit --visual-matrix` | matriz de evidência: claro/escuro por CT de UI, largura menor, inspeção declarada | relatório | implementado |
