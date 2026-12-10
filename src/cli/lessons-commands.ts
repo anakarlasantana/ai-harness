@@ -8,6 +8,7 @@ import { planImprovements, renderImprovements } from '../memory/LessonImprover.j
 import { ProseAuditor } from '../context/ProseAuditor.js';
 import { AgentAllocator, type AgentsConfig } from '../context/AgentAllocator.js';
 import { laudoPath } from '../audit/LaudoPath.js';
+import { atribuirEtapa, lerTurnos, renderUsoKiro, resumirUso } from '../core/KiroUsage.js';
 import {
   expectedConfigCost,
   readCostEntries,
@@ -509,10 +510,32 @@ ${baratos}/${linhas.length} etapa(s) em perfil econômico; as de julgamento segu
     .command('cost')
     .description('Custo por etapa: esperado da configuração (0 crédito) e o real medido')
     .option('--id <id>', 'filtra pelos registros de uma demanda')
+    .option('--kiro', 'custo REAL do Kiro (metering_usage), por etapa, persona, modelo e subpasta')
+    .option('--sub <pasta>', 'com --kiro: limita a uma subpasta do workspace (ex.: meu-repo)')
+    .option('--desde <data>', 'com --kiro: turnos com fim a partir desta data (YYYY-MM-DD)')
     .option('--json', 'saída em JSON')
-    .action((opts: { id?: string; json?: boolean }) => {
+    .action((opts: { id?: string; json?: boolean; kiro?: boolean; sub?: string; desde?: string }) => {
       const local = LocalContextLoader.load(process.cwd());
       const esperado = expectedConfigCost(local.config);
+
+      // ── Custo REAL do Kiro (metering_usage) ────────────────────────────────
+      // O credito por turno e medido pelo proprio Kiro em ~/.kiro/sessions.
+      // Antes o harness dizia que isso nao existia e estimava por multiplicador.
+      if (opts.kiro) {
+        const raizWorkspace = local.dir ? path.dirname(local.dir) : process.cwd();
+        const prefixo = opts.sub ? path.join(raizWorkspace, opts.sub) : raizWorkspace;
+        const lidos = lerTurnos({ workspacePrefixo: prefixo, desde: opts.desde });
+        const turnos = atribuirEtapa(lidos.turnos, []);
+        const uso = resumirUso(turnos, { ...lidos, workspacePrefixo: prefixo });
+
+        if (opts.json) {
+          console.log(JSON.stringify(uso, null, 2));
+          return;
+        }
+
+        console.log(renderUsoKiro(uso, opts.sub ? `subpasta ${opts.sub}` : `workspace ${path.basename(raizWorkspace)} (raiz + subpastas)`));
+        return;
+      }
 
       // `dir` é `<workspace>/.harness`; a raiz da demanda é a pasta acima.
       const raiz = local.dir ? path.dirname(local.dir) : process.cwd();

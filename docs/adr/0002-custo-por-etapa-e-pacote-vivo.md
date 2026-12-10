@@ -84,9 +84,15 @@ etapa de implementação, a mais frequente, custava 20× o necessário.
 - **`agents.credits` precisa ser atualizado** quando a tabela do Kiro muda. Sem
   isso, o relatório avisa (`modelo sem multiplicador — 1.00x assumido`) em vez
   de mentir.
-- **Custo real por tokens ainda não é lido do provedor** (a CLI do Kiro não
-  devolve consumo por chamada). Medimos por **unidade × multiplicador**, que é
-  proporção, não fatura.
+> **ERRATA (2026-12-10): a limitacao abaixo e FALSA.** O Kiro grava o credito
+> real por turno em `~/.kiro/sessions/**` (`metering_usage`, `unit: "credit"`) e a
+> documentacao oficial confirma (`kiro.credits.used` por requisicao no OTel).
+> O `KiroUsage` (ADR 0005) le esse valor; o multiplicador fica so como
+> **fallback**, marcado `fonte: estimativa`. Texto original preservado abaixo.
+>
+> ~~Custo real por tokens ainda nao e lido do provedor (a CLI do Kiro nao devolve
+> consumo por chamada). Medimos por unidade x multiplicador, que e proporcao,
+> nao fatura.~~
 - **Completude exige `approved`**: uma demanda com P3 declarado fica em
   `approved_with_restrictions` e o pacote **não** fecha em 100%. É política
   conservadora de propósito.

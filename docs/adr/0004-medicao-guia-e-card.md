@@ -26,9 +26,12 @@
 - A auditoria registra `credits: 0` e o que consumiu (execuções, capturas):
   auditoria sem modelo é um fato a declarar, não a esconder.
 
-**LIMITAÇÃO DECLARADA:** a CLI do Kiro não devolve consumo por chamada. O número
-é **unidade × multiplicador de crédito da configuração** — proporção, não
-fatura. Nunca será apresentado como fatura.
+> **ERRATA (2026-12-10): a limitacao abaixo e FALSA.** O Kiro grava o credito
+> real por turno (`metering_usage` em `~/.kiro/sessions`). O `KiroUsage` (ADR 0005)
+> le esse valor e o multiplicador virou fallback declarado.
+>
+> ~~A CLI do Kiro nao devolve consumo por chamada: o numero e unidade x
+> multiplicador, proporcao e nao fatura.~~
 
 ### 2.2 Guia da auditoria (`auditorias/<ID>/README.md`)
 

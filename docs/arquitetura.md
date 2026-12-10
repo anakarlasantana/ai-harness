@@ -116,6 +116,7 @@ modelo (`agents.credits`, lido de `kiro-cli chat --list-models`). Sem isso,
 | `AgentAllocator` | aplica a tabela com as travas (julgamento nunca `fast`; lição incompleta bloqueia `fast` no `code`) |
 | `resolveStageModel` / `resolveStageEffort` | lê a tabela **antes** de `models`/default — a ordem que faltava |
 | `CostReport` (`ai ops cost`) | custo esperado da configuração + o real medido por etapa |
+| `KiroUsage` (`ai ops cost --kiro`) | **custo REAL** do Kiro (`metering_usage` em `~/.kiro/sessions`), por etapa, persona, subpasta e dia — sem admin |
 
 **A regra de ouro**, declarada pelo mantenedor: etapa que **analisa e valida o
 código atual para criar a spec** usa o modelo mais inteligente; etapa de
