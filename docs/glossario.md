@@ -58,6 +58,7 @@ ausente do CLI).
 | `ai verify audit --visual-matrix` | matriz de evidência: claro/escuro por CT de UI, largura menor, inspeção declarada | relatório | implementado |
 | `ai verify audit --laudo` | laudo consolidado no formato do alvo + resumo para o card | `laudo.md` | implementado |
 | `ai verify audit --gate` | portão: impacto, resultado, inspeção, tema/largura, execução, seções (exit 1 = pendente) | veredito | implementado |
+| `ai verify audit <ID> --autonomous` | ciclo autônomo: veredito de 3 estados (APROVADA/REPROVADA/PENDENTE) com 4 taxas, próxima ação, ledger de bugs e estado da autonomia — exit 0 só em APROVADA | leitura | implementado |
 | `ai verify audit --state` | grava o estado da demanda em `.harness/state/<ID>.md` | estado | implementado |
 | `ai verify audit --migrate-state <origem>` | importa estado legado para o `.harness` (nunca sobrescreve) | estado | implementado |
 | `ai verify audit --expectations <cmd...>` | julga um comando contra as expectativas do alvo (usado pelo hook) | exit 2 = bloqueado | implementado |
@@ -75,12 +76,18 @@ ausente do CLI).
 | `ai ops lessons audit` | aponta lições incompletas e candidatas a promoção | relatório | implementado |
 | `ai ops lessons improve` | fila de melhoria: lição repetida sem prevenção vira **sugestão de check** (`--strict` = gate) | relatório | implementado |
 | `ai ops lessons relevant <objetivo>` | mostra o bloco que seria injetado no prompt | leitura | implementado |
+| `ai ops knowledge build` | gera `.harness/knowledge/` a partir do grafo (0 crédito) | `.harness/knowledge/` | implementado |
+| `ai ops knowledge show <objetivo>` | mostra o mapa direcional que seria injetado para um objetivo | leitura | implementado |
+| `ai ops knowledge check` | valida o knowledge (ausente/vazio/link quebrado reprova) | relatório | implementado |
+| `ai ops umbrella sync` | gera o bloco de regra do harness nos arquivos de cada provedor (Kiro, Cline, Cursor, Claude, Copilot…) | arquivos de regra | implementado |
+| `ai ops umbrella check` | gate: com `.harness/` presente, provedor declarado sem o bloco reprova | relatório | implementado |
 | `ai ops audit-prose` | mede a dívida de prosa: regras que deveriam ser lint | relatório | implementado |
 | `ai ops alloc` | mostra a alocação de agente e modelo por etapa | relatório | implementado |
 | `ai ops cost` | custo esperado da configuração e o custo real medido, por etapa | relatório | implementado |
 | `ai ops cost --kiro` | custo REAL do Kiro (`metering_usage`): total, por etapa, persona, modelo, subpasta e dia | relatório | implementado |
 | `ai verify audit --auditar --publicar-card` | publica os 3 campos de QA no card e anexa as evidências (exige autorização) | card atualizado | implementado |
 | `ai ops kiro sync-agents` | gera os agentes do Kiro a partir do contrato | `~/.kiro/agents/` | implementado |
+| `ai ops kiro check-agents` | valida os agentes do workspace: toda etapa tem agente e nenhum em `auto` (gate) | relatório | implementado |
 | `ai ops kiro command` | imprime o kiro-cli com agente, modelo e effort da etapa | leitura | implementado |
 | `ai ops demand briefing` | monta o briefing de validação de uma demanda do ADO | relatório | implementado |
 | `ai ops demand validate` | coleta evidência (diff, testes) e grava o laudo | `qa-harness/laudos/` | implementado |

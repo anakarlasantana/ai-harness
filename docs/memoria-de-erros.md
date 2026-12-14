@@ -112,6 +112,47 @@ banco vetorial criaria uma terceira fonte para manter sincronizada. Se o volume
 de lições crescer além de algumas centenas, a decisão deve ser revista com
 medição — não por preferência.
 
+## 6.1 Memória direcional: onde atuar antes de ler arquivo
+
+O mesmo raciocínio da lição (conhecimento que muda comportamento) vale para
+**onde mexer**. `.harness/knowledge/` é o mapa direcional do alvo, gerado por
+`ai ops knowledge build` a **0 crédito** (lê o grafo AST + pastas + specs e
+lições existentes):
+
+```
+.harness/knowledge/
+├── index.json        → [ { area, arquivos, termos, arquivo } ]
+├── flows/<area>.md   → entrada → camadas → arquivos-âncora → testes
+└── hotspots.md       → o que já quebrou (lições) + nós do grafo
+```
+
+O `KnowledgeRouter` escolhe o fluxo pelo **mesmo** score lexical do
+`LessonRetriever` (arquivo em comum + termo de domínio + vocabulário) e o
+`ContextAssembler` injeta o recorte (≤ 800 tok) **antes** do modelo decidir
+onde ler. `graphify explain`/`affected` (≤ 400 tok) complementam com
+"quem consome". O `AGENTS.md`/`instructions.md` passa a entrar **filtrado**
+por seção relevante (`filterRelevantSections`): o guia inteiro ia no prompt
+(8.687 de 12.267 chars = 71%).
+
+Regra que permanece: se o knowledge não existe ou não case, o bloco é vazio e
+a etapa segue como antes — otimização, nunca dependência. `ai ops knowledge
+check` reprova índice ausente/vazio/link quebrado (`check:knowledge-router`).
+
+### Medir antes de otimizar (o número que sustenta a frente)
+
+`ai ops cost --kiro` lê o `metering_usage` real e agora agrupa **por demanda**
+(o id sai do título da sessão) e aceita `--demanda <id>`:
+
+```bash
+ai ops cost --kiro              # total, etapa, modelo, demanda, dia
+ai ops cost --kiro --demanda 71354
+```
+
+Medido no /IN: **4.718 de 5.440 créditos (87%) em `nao-atribuido`/`auto`** — o
+chat sem agente de etapa. A 71354 sozinha: 414,74 créditos, 100% em `auto`.
+Por isso `ai ops kiro check-agents` é gate: toda etapa precisa de agente com
+modelo próprio (nunca `auto`) e o orquestrador precisa delegar (`subagent`).
+
 ## 7. Limites declarados
 
 - A lição **não** substitui teste: ela aponta o teste que impede a repetição.

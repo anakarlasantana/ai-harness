@@ -1,3 +1,4 @@
+import { evaluateAdjacentCoverage, type TouchedSymbol } from './AdjacentCoverage.js';
 import type { MatrixReport } from './EvidenceMatrix.js';
 import type { ParsedPlan } from './TestPlanParser.js';
 
@@ -23,6 +24,7 @@ import type { ParsedPlan } from './TestPlanParser.js';
 
 export type GateKind =
   | 'impact'
+  | 'adjacent'
   | 'result'
   | 'inspection'
   | 'theme'
@@ -58,6 +60,10 @@ export interface GateInput {
   uiCases: string[];
   /** `n/a <item>: <motivo>` aceitos, extraídos da seção Limitações. */
   waived: { item: string; reason: string }[];
+  /** Símbolos do diff com consumidor fora do arquivo (store, nome duplicado). */
+  adjacentSymbols?: TouchedSymbol[];
+  /** Tipos que o alvo cobra (`impact.adjacentCaseFor`). Vazio = não cobra. */
+  adjacentCaseFor?: ('shared-state' | 'duplicate-name')[];
   /** Dívida de prosa (opcional): regra em prosa que já poderia ser check. */
   proseDebt?: {
     veredicto: 'ok' | 'divida' | 'excessiva';
@@ -183,6 +189,20 @@ export function evaluateGate(input: GateInput): GateReport {
     }
   } else {
     gaps.push({ kind: 'impact', subject: 'plano', detail: 'plano de testes ausente ou ilegível' });
+  }
+
+  // 1b. fluxo vizinho: símbolo compartilhado sem CT é regressão esperando acontecer.
+  // Só cobra o que o alvo declarou em `impact.adjacentCaseFor` (default: nada).
+  if (input.plan && (input.adjacentCaseFor ?? []).length > 0) {
+    const casos = input.plan.cases.map((c) => ({ id: c.id, text: c.title ?? '' }));
+    gaps.push(
+      ...evaluateAdjacentCoverage({
+        symbols: input.adjacentSymbols ?? [],
+        cases: casos,
+        requiredFor: input.adjacentCaseFor ?? [],
+        waived: input.waived,
+      }),
+    );
   }
 
   // 2. resultado por CT

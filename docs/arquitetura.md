@@ -93,6 +93,8 @@ revisão deste código) mostrou o risco de presumir:
 | Módulo | Papel | Camada |
 | :--- | :--- | :--- |
 | `context/GraphQuery` + `GraphContext` | subgrafo focado antes de ler arquivo (~300 tokens vs ~1.600) | 1 |
+| `context/KnowledgeRouter` + `KnowledgeBuilder` | mapa direcional do alvo (fluxos/arquivos-âncora) gerado do grafo a 0 crédito | 1 |
+| `context/UmbrellaSync` (`ai ops umbrella sync\|check`) | guarda-chuva cross-tool: a mesma regra do harness nos arquivos de regra de cada provedor declarado no contrato — genérico, nada fixo no código | 1 |
 | `context/LocalContextLoader` | contrato `.harness/context.json` — o repositório é o sistema de registro | 1 |
 | `memory/LessonStore` + `LessonRetriever` | memória episódica e semântica, com teto por prompt | 1 |
 | `memory/LessonPromoter` | lição → artefato executável (`promote`) | 1 |
@@ -116,7 +118,8 @@ modelo (`agents.credits`, lido de `kiro-cli chat --list-models`). Sem isso,
 | `AgentAllocator` | aplica a tabela com as travas (julgamento nunca `fast`; lição incompleta bloqueia `fast` no `code`) |
 | `resolveStageModel` / `resolveStageEffort` | lê a tabela **antes** de `models`/default — a ordem que faltava |
 | `CostReport` (`ai ops cost`) | custo esperado da configuração + o real medido por etapa |
-| `KiroUsage` (`ai ops cost --kiro`) | **custo REAL** do Kiro (`metering_usage` em `~/.kiro/sessions`), por etapa, persona, subpasta e dia — sem admin |
+| `KiroUsage` (`ai ops cost --kiro`) | **custo REAL** do Kiro (`metering_usage` em `~/.kiro/sessions`), por etapa, persona, subpasta, dia e **demanda** (id do título da sessão); `--demanda <id>` filtra uma demanda |
+| `KiroAgentSync` (`ai ops kiro sync-agents\|check-agents`) | materializa e valida os agentes de etapa — nenhum em `auto` (onde o chat gastava 87% do crédito real) |
 
 **A regra de ouro**, declarada pelo mantenedor: etapa que **analisa e valida o
 código atual para criar a spec** usa o modelo mais inteligente; etapa de
@@ -156,7 +159,7 @@ elas divergiram: a fonte tinha 8 prints, o pacote 3. `--migrar-auditoria`
 centraliza, conferindo a contagem de arquivos e preservando o legado com
 `MIGRADO.md` até `--limpar-legado`.
 
-## Auditoria (`src/audit/`) — 19 motores, cada um contra um defeito medido
+## Auditoria (`src/audit/`) — 23 motores, cada um contra um defeito medido
 
 | Módulo | Defeito que resolve |
 | :--- | :--- |
@@ -182,7 +185,17 @@ centraliza, conferindo a contagem de arquivos e preservando o legado com
 | `AuditGate` | laudo que fecha sem portão (10 famílias de pendência) |
 | `AuditLaudo` | laudo na prosa do harness, não do alvo; seções faltando |
 | `GuardExpectations` | agente que se autoriza (`push --force` liberado por "autorizo push") |
-
+| `StateDecision` | `--state` gravava `pendente · 0/0 capturas` como **constante**, num laudo `changes_required` com 35 capturas (Improvement 61321): a decisão passa a ser derivada de `resultado-ct.json` + laudo |
+| `ImpactCoverage` | mapa de impacto que **omite** arquivo do diff e **inventa** arquivo que a demanda não toca — medido no 61321, nas duas direções |
+| `AdjacentCoverage` | estado compartilhado (store) e nome duplicado sem CT de fluxo vizinho: a demanda altera o que outra tela consome e ninguém testa |
+| `EvidenceConsistency` | `resultado-ct.json` contradizendo a pasta de evidências: CT inconclusivo com captura, arquivo citado inexistente, caminho fora da auditoria (medido na reauditoria do 61321) |
+| `AuditVerdict` | veredito de 3 estados (APROVADA/REPROVADA/PENDENTE) com 4 taxas separadas — nunca "100% verde com falha" |
+| `AuditAutonomy` | próxima ação da auditoria derivada de artefato (impact/plan/run/retest/laudo/gate/publish/done) + tetos (rodada/orçamento) |
+| `BugLedger` | ciclo do bug: aberto → correção → reteste; só fecha com EVIDÊNCIA de reteste |
+| `AzureCards` | publica no card via MCP de forma idempotente e só com autorização — campos, comentário e anexos |
+| `AuditAutonomous` | agrega os artefatos → veredito + próxima ação + bugs (o cérebro do `--autonomous`) |
+| `CtRunner` | executa um CT com o comando que o ALVO declara (`audit.ctTests` / `testCommands` / `repos.<repo>.test`); sem declaração → inconclusivo |
+| `AuthorizationFile` | a autorização vem do USUÁRIO (arquivo que o hook grava da frase), não do agente; `--authorized` só vale em TTY humano |
 ## 6. Definição de pronto (executável, não em prosa)
 
 ```bash

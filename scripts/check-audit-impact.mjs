@@ -182,6 +182,50 @@ ok(
   invokes(sosia, 'execute', 'method') === false && isDeclaration('  async execute(): Promise<void> {}', 'execute'),
 );
 
+// ── diff × mapa: as duas divergências do 61321 ───────────────────────────
+// O impacto.md omitiu 2 arquivos que o git diff tocava e inventou 2 que ele
+// não tocava. Sem esta medida, "o mapa está completo" era prosa.
+const { compareTouchedWithMap, matchGlob } = await import(
+  path.join(RAIZ, 'dist', 'audit', 'ImpactCoverage.js')
+);
+
+ok('glob ** casa em qualquer profundidade', matchGlob('src/a/b/c.vue', '**/*.vue'));
+ok('glob de teste é ignorável', matchGlob('src/a/x.spec.ts', '**/*.spec.ts'));
+ok('glob não casa arquivo de outra extensão', matchGlob('src/a/x.vue', '**/*.spec.ts') === false);
+
+// caso real: mapa do 61321 × diff real do 61321
+const mapa61321 = [
+  'src/views/itineraries/areas/courses/capacities/CapacitiesCard.vue',
+  'src/views/itineraries/areas/courses/capacities/CapacitiesWithoutProfileCard.vue',
+  'src/views/itineraries/updates/committees/courses/committee-steps/step-five/type-occupation/FunctionsTabs.vue',
+  'src/views/itineraries/updates/committees/courses/committee-steps/step-five/type-occupation/SubfunctionsTabs.vue',
+  'src/views/itineraries/updates/courses/capacities/UpdateCapacityHandler.vue',
+];
+const diff61321 = [
+  'src/views/itineraries/updates/committees/courses/committee-steps/step-five/type-occupation/CapacitiesCard.vue',
+  'src/views/itineraries/updates/committees/courses/committee-steps/step-five/type-occupation/CapacitiesCard.spec.ts',
+  'src/views/itineraries/updates/committees/courses/committee-steps/step-five/type-occupation/FunctionsTabs.vue',
+  'src/views/itineraries/updates/committees/courses/committee-steps/step-five/type-occupation/SubfunctionsTabs.vue',
+  'src/views/itineraries/updates/committees/courses/committee-steps/step-five/type-occupation/SubfunctionsTabs.spec.ts',
+];
+const cobertura = compareTouchedWithMap({ touchedFiles: diff61321, mappedFiles: mapa61321 });
+ok('61321: o mapa omitia CapacitiesCard.vue do step-five', cobertura.missing.some((f) => f.includes('step-five') && f.endsWith('CapacitiesCard.vue')), JSON.stringify(cobertura.missing));
+ok('61321: o mapa inventava UpdateCapacityHandler.vue', cobertura.phantom.some((f) => f.endsWith('UpdateCapacityHandler.vue')), JSON.stringify(cobertura.phantom));
+ok('61321: cobertura não pode ser ok', cobertura.ok === false);
+ok('61321: .spec.ts não entra como pendência', !cobertura.missing.some((f) => f.endsWith('.spec.ts')));
+
+// mapa correto passa
+const coberturaOk = compareTouchedWithMap({
+  touchedFiles: ['src/a/Componente.vue', 'src/a/Componente.spec.ts'],
+  mappedFiles: ['src/a/Componente.vue'],
+});
+ok('mapa que cobre o diff passa', coberturaOk.ok === true, JSON.stringify(coberturaOk));
+ok('arquivo só de teste não exige área', coberturaOk.total === 1, `total=${coberturaOk.total}`);
+
+// mapa vazio nunca passa com diff relevante
+const semMapa = compareTouchedWithMap({ touchedFiles: ['src/a/Componente.vue'], mappedFiles: [] });
+ok('diff sem mapa nenhum falha', semMapa.ok === false);
+
 if (falhas.length > 0) {
   console.error(`\ncheck-audit-impact: ${falhas.length} falha(s)`);
   for (const f of falhas) console.error(`  - ${f}`);

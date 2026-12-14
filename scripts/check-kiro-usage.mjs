@@ -20,7 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const { creditosDe, turnosDeSessao, lerTurnos, casaPrefixo, atribuirEtapa, resumirUso } = await import(
+const { creditosDe, turnosDeSessao, lerTurnos, casaPrefixo, atribuirEtapa, resumirUso, demandaDe } = await import(
   path.join(RAIZ, 'dist', 'core', 'KiroUsage.js')
 );
 
@@ -117,6 +117,14 @@ ok('resumo declara a fonte', uso.fonte === 'sessao-kiro', uso.fonte);
 ok('resumo agrupa por etapa', uso.porEtapa.length >= 2, String(uso.porEtapa.length));
 ok('resumo agrupa por subpasta', uso.porSubpasta.some((s) => s.subpasta === 'sin.backend'), JSON.stringify(uso.porSubpasta));
 ok('resumo agrupa por dia', uso.porDia.some((d) => d.dia === '2026-12-10'), JSON.stringify(uso.porDia));
+ok('resumo agrupa por demanda (sem-id quando nao ha)', uso.porDemanda.some((d) => d.demanda === 'sem-id'), JSON.stringify(uso.porDemanda));
+
+// ── 7. demanda extraida do titulo da sessao ────────────────────────────────
+ok('demandaDe: "HU 59151" → 59151', demandaDe('HU 59151: Validação Completa') === '59151');
+ok('demandaDe: "Auditoria HU 46339" → 46339', demandaDe('Auditoria HU 46339') === '46339');
+ok('demandaDe: RW vence', demandaDe('fix RW-2026-001 no 71354') === 'RW-2026-001');
+ok('demandaDe: sem id -> undefined', demandaDe('New Session') === undefined);
+ok('demandaDe: ano nao vira demanda', demandaDe('Revisão 2026') === undefined);
 
 rmSync(home, { recursive: true, force: true });
 

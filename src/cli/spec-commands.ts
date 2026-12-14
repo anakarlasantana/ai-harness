@@ -12,6 +12,8 @@ import {
   askDecision,
 } from '../spec/HumanApproval.js';
 import { criteriaSha, findSpec, listSpecs, openSpec, slugify, type SpecDocument } from '../spec/SpecDocument.js';
+import { LocalContextLoader } from '../context/LocalContextLoader.js';
+import { KnowledgeRouter, type KnowledgeConfig } from '../context/KnowledgeRouter.js';
 import { renderTestPlan } from '../spec/TestPlanScaffold.js';
 import { SAD_CATEGORIES, type SadCategory } from '../audit/PathCoverage.js';
 
@@ -84,6 +86,16 @@ export function registerSpecCommand(parent: Command, env: AppEnv): void {
       fs.writeFileSync(requisito, skeleton(id, nome, opts.tipo), 'utf8');
 
       log.ok(`${id}: skeleton em ${path.relative(cwd, requisito)}`);
+
+      // ── Contexto direcional (0 crédito) ────────────────────────────────────
+      // Anexa o recorte do mapa direcional + arquivos candidatos ao requisito,
+      // para a spec nascer com "onde atua" em vez de obrigar o modelo a ler o
+      // repositório para descobrir. É otimização: sem knowledge, não anexa.
+      const contexto = contextoDirecional(cwd, nome);
+      if (contexto) {
+        fs.appendFileSync(requisito, contexto, 'utf8');
+        log.ok(`${id}: contexto direcional anexado ao requisito`);
+      }
 
       // ── O plano de teste nasce junto (ADR 0001) ─────────────────────────────
       // Guide antes do código; o sensor é o `ai verify audit --plan`. A leitura
@@ -245,6 +257,24 @@ function report(spec: SpecDocument, dor: { bloqueios: string[]; avisos: string[]
 
   linhas.push('');
   return linhas.join('\n');
+}
+
+/**
+ * Recorte "onde atua" para o requisito nascer com mapa (0 crédito).
+ * Usa o mapa direcional do alvo (`.harness/knowledge`), se existir; sem ele
+ * devolve '' e o skeleton fica como antes.
+ */
+function contextoDirecional(cwd: string, titulo: string): string {
+  try {
+    const local = LocalContextLoader.load(cwd);
+    const cfg = (local.config as { knowledge?: KnowledgeConfig }).knowledge ?? {};
+    if (cfg.enabled === false) return '';
+    const bloco = new KnowledgeRouter(cwd, cfg).blockFor(titulo);
+    if (!bloco) return '';
+    return `\n## Contexto (mapa direcional — gerado por \`ai ops knowledge build\`)\n\n${bloco}\n`;
+  } catch {
+    return '';
+  }
 }
 
 function skeleton(id: string, titulo: string, tipo?: string): string {

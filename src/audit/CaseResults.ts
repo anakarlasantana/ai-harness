@@ -96,6 +96,16 @@ export function readCaseResults(auditDir: string, fileName = 'resultado-ct.json'
       continue;
     }
 
+    // `pass` com RESSALVA não é pass (missão §6: "ressalva não substitui
+    // execução"). O laudo da HU 70154 marcou 5 CTs como `pass` com a nota
+    // "⚠️ comprovado-com-instrumentação" — e o veredito virou "aprovado com
+    // ressalvas". Aqui esse `pass` desce para `inconclusivo` declarado.
+    if (status === 'pass' && ressalvaNaNota(e.note)) {
+      warnings.push(`${ct}: "pass" com ressalva (${String(e.note).slice(0, 40)}) — rebaixado para inconclusivo`);
+      byCase.set(ct, { ct, status: 'inconclusivo', note: `ressalva: ${e.note ?? ''}`.trim(), evidence: e.evidence });
+      continue;
+    }
+
     // `pass` sem evidência não é pass: rebaixa e registra o motivo.
     if (status === 'pass' && (!e.evidence || e.evidence.trim().length < 3)) {
       warnings.push(`${ct}: "pass" sem evidência — rebaixado para inconclusivo`);
@@ -137,4 +147,9 @@ export function summarizeResults(results: ResultsRead): string {
   return Object.entries(contagem)
     .map(([s, n]) => `${s} ${n}`)
     .join(' · ');
+}
+/** `pass` com nota de ressalva (instrumentação, mock, "não verificado"). */
+export function ressalvaNaNota(note: unknown): boolean {
+  if (typeof note !== 'string' || note.trim().length === 0) return false;
+  return /(^|[^a-z])(⚠|⚠️)|comprovado-com-instrumenta|instrumenta[çc][ãa]o|mockad|simulad|n[ãa]o verificado|ressalva/i.test(note);
 }

@@ -6,14 +6,15 @@ deles. O que muda por app é o `.harness/context.json` do alvo.
 
 ## Definition of Done (executável)
 
-`npm run check` tem de terminar com **EXIT 0** e imprimir **dezoito** linhas
+`npm run check` tem de terminar com **EXIT 0** e imprimir **vinte e sete** linhas
 `tudo ok` antes de qualquer commit:
 
 ```
 cli · names · spec · plan · base · audit · contract · audit-sprint ·
 audit-impact · audit-plan · audit-budget · audit-visual · audit-findings ·
 audit-state · audit-gate · audit-guard · audit-cli · audit-inputs ·
-docs · pixel · genericity · lesson-improve · audit-prose
+docs · pixel · genericity · lesson-improve · knowledge-router · kiro-agents · umbrella ·
+audit-verdict · bug-ledger · audit-autonomy · azure-cards · ct-runner · authorization · audit-prose
 ```
 
 O hook `.githooks/pre-commit` roda o mesmo comando; nunca use `--no-verify`.

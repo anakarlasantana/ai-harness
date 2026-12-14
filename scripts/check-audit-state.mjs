@@ -5,7 +5,7 @@
  * Prova o que importa: append não apaga, replace troca só a seção pedida,
  * migração nunca sobrescreve destino, e o arquivo é ida-e-volta estável.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -131,7 +131,135 @@ ok(
   statePath('.harness/state', '59076'),
 );
 
+// ── runState × artefatos: o defeito do 61321 ─────────────────────────────
+// `ai verify audit <ID> --state` gravava `pendente` e `0/0 capturas` como
+// CONSTANTES, sem ler o laudo nem o resultado-ct.json. O 61321 recebeu
+// "auditoria pendente · nenhum achado" com 35 capturas e 10 CTs executados.
+// A trava mede a decisão DERIVADA contra o artefato, nunca a prosa.
+const { deriveStateDecision, decisionMatchesArtifacts } = await import(
+  path.join(RAIZ, 'dist', 'audit', 'StateDecision.js')
+);
+
+const semArtefato = deriveStateDecision({ cases: [] });
+ok('sem resultado-ct.json a decisão é nao_verificado', semArtefato.decision === 'nao_verificado', semArtefato.decision);
+ok('sem artefato diz o que falta', semArtefato.missing.length > 0 && /resultado-ct/.test(semArtefato.missing[0]));
+ok('sem artefato não tem evidência', semArtefato.hasEvidence === false);
+ok(
+  'pendente não é decisão aceita',
+  decisionMatchesArtifacts('pendente', semArtefato) === false,
+  'pendente foi aceito — é o valor que enganou o 59076 e o 61321',
+);
+ok(
+  'sem artefato, só nao_verificado casa',
+  decisionMatchesArtifacts('nao_verificado', semArtefato) === true &&
+    decisionMatchesArtifacts('approved', semArtefato) === false,
+);
+
+const comFalha = deriveStateDecision({ cases: [{ ct: 'CT-001', status: 'fail' }, { ct: 'CT-002', status: 'pass' }], inspectedCaptures: 3 });
+ok('caso com falha exige changes_required', comFalha.decision === 'changes_required', comFalha.decision);
+ok('a decisão nomeia o caso reprovado', /CT-001/.test(comFalha.reason), comFalha.reason);
+
+const comInconclusivo = deriveStateDecision({ cases: [{ ct: 'CT-001', status: 'inconclusivo' }, { ct: 'CT-002', status: 'pass' }] });
+ok('inconclusivo não é aprovado pleno', comInconclusivo.decision !== 'approved', comInconclusivo.decision);
+ok('inconclusivo vira approved_with_restrictions', comInconclusivo.decision === 'approved_with_restrictions', comInconclusivo.decision);
+ok(
+  'alvo pode tratar inconclusivo como bloqueio',
+  deriveStateDecision({ cases: [{ ct: 'CT-001', status: 'inconclusivo' }], unverifiedBlocksApproval: true }).decision === 'changes_required',
+);
+
+const todosPass = deriveStateDecision({ cases: [{ ct: 'CT-001', status: 'pass' }] });
+ok('todos passando aprova', todosPass.decision === 'approved', todosPass.decision);
+ok('capturas vêm do artefato, não de zero fixo', todosPass.inspectedCaptures === 0 && deriveStateDecision({ cases: [{ ct: 'CT-001', status: 'pass' }], inspectedCaptures: 35 }).inspectedCaptures === 35);
+
+ok(
+  'achado P1 bloqueia mesmo com casos verdes',
+  deriveStateDecision({ cases: [{ ct: 'CT-001', status: 'pass' }], findingPriorities: ['P1'] }).decision === 'changes_required',
+);
+ok(
+  'laudo vence o cálculo',
+  deriveStateDecision({ cases: [{ ct: 'CT-001', status: 'pass' }], laudoDecision: 'changes_required' }).decision === 'changes_required',
+);
+
+// O estado real da 61321 é o caso de regressão: nunca mais `pendente`.
+const estadoReal = readFileSync(path.join(RAIZ, '..', 'IN', '.harness', 'state', '61321.md'), 'utf8');
+if (estadoReal) {
+  ok('estado da 61321 não volta a `pendente`', !/auditoria `pendente`/.test(estadoReal), 'linha falsa reintroduzida');
+  ok('estado da 61321 não volta a 0/0 capturas', !/0\/0 captura/.test(estadoReal), 'contagem falsa reintroduzida');
+}
+
 rmSync(dir, { recursive: true, force: true });
+
+// ── T5: o registro do caso bate com a evidencia que existe? ───────────────
+// A reauditoria do 61321 achou o resultado-ct.json contradizendo a pasta:
+// CT inconclusivo com captura no disco, CT citando arquivo inexistente,
+// CT citando caminho fora da auditoria e CT sem evidencia nenhuma.
+const { evaluateEvidenceConsistency, evidenceFiles } = await import(
+  path.join(RAIZ, 'dist', 'audit', 'EvidenceConsistency.js')
+);
+
+ok('evidenceFiles ignora texto sem .png', evidenceFiles('ver o probe').length === 0);
+ok('evidenceFiles separa lista por virgula', evidenceFiles('a/ct-001-x.png, b/ct-002-y.png').length === 2);
+
+const auditDirT = 'qa-harness/auditorias/999';
+const evidT = `${auditDirT}/evidencias`;
+// raiz propria da T5 (o `dir` acima ja foi removido)
+const dirT5 = mkdtempSync(path.join(tmpdir(), 'harness-ev-'));
+writeFileSync(path.join(dirT5, 'real.png'), 'x');
+const baseT5 = {
+  auditDir: auditDirT,
+  root: dirT5,
+  evidenceFolder: 'evidencias',
+};
+
+// (1) inconclusivo COM captura no disco → contradicao
+const c1 = evaluateEvidenceConsistency({
+  ...baseT5,
+  cases: [{ ct: 'CT-013', status: 'inconclusivo', evidence: `real.png` }],
+  captures: ['real.png'],
+});
+ok('T5.1 inconclusivo com captura existente vira pendencia', c1.some((g) => g.kind === 'status-vs-capture'), JSON.stringify(c1));
+
+// (2) pass citando arquivo inexistente
+const c2 = evaluateEvidenceConsistency({
+  ...baseT5,
+  cases: [{ ct: 'CT-002', status: 'pass', evidence: `${evidT}/ct-002-nao-existe.png` }],
+  captures: [],
+});
+ok('T5.2 evidencia citada inexistente vira pendencia', c2.some((g) => g.kind === 'missing-evidence'), JSON.stringify(c2));
+
+// (3) caminho fora da pasta da auditoria
+const c3 = evaluateEvidenceConsistency({
+  ...baseT5,
+  cases: [{ ct: 'CT-001', status: 'pass', evidence: 'qa-harness/evidencias/ct-001-x.png' }],
+  captures: [],
+});
+ok('T5.3 evidencia fora da auditoria vira pendencia', c3.some((g) => g.kind === 'outside-audit'), JSON.stringify(c3));
+
+// (4) caso sem evidencia e sem captura
+const c4 = evaluateEvidenceConsistency({
+  ...baseT5,
+  cases: [{ ct: 'CT-014', status: 'pass' }],
+  captures: [],
+});
+ok('T5.4 caso sem evidencia nenhuma vira pendencia', c4.some((g) => g.kind === 'no-evidence'), JSON.stringify(c4));
+
+// (5) registro correto nao gera pendencia
+mkdirSync(path.join(dirT5, 'qa-harness/auditorias/999/evidencias'), { recursive: true });
+copyFileSync(path.join(dirT5, 'real.png'), path.join(dirT5, 'qa-harness/auditorias/999/evidencias/real.png'));
+const c5 = evaluateEvidenceConsistency({
+  ...baseT5,
+  cases: [{ ct: 'CT-002', status: 'pass', evidence: `${evidT}/real.png` }],
+  captures: ['real.png'],
+});
+ok('T5.5 registro coerente passa limpo', c5.length === 0, JSON.stringify(c5));
+ok(
+  'T5.6 caso sem evidencia e sem captura e pendencia (nao passa em silencio)',
+  evaluateEvidenceConsistency({
+    ...baseT5,
+    cases: [{ ct: 'CT-001', status: 'inconclusivo', evidence: '' }],
+    captures: [],
+  }).some((g) => g.kind === 'no-evidence'),
+);
 
 if (falhas.length > 0) {
   console.error(`\ncheck-audit-state: ${falhas.length} falha(s)`);

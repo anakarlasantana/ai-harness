@@ -63,6 +63,32 @@ export const ImpactRuleSchema = z.object({
   maxAreas: z.number().int().positive().default(40),
   /** Exige `impacto.md` antes de aceitar o plano (o mapa direciona o teste). */
   required: z.boolean().default(false),
+
+  // ── Cobertura do diff × fluxo vizinho (pirâmide de Tan, nível 2) ────────
+  /**
+   * Cobrar que TODO arquivo de `git diff --name-only` apareça no mapa.
+   *
+   * Medido no 61321: o mapa omitiu 2 arquivos que a demanda alterou e listou 2
+   * que ela não toca. Sem esta trava, "o mapa está completo" era prosa.
+   */
+  requireTouchedFilesInMap: z.boolean().default(false),
+
+  /**
+   * Que tipo de símbolo exige caso de teste em fluxo vizinho.
+   *
+   * Vazio (default) = não cobra: nenhuma auditoria passada invalida. O alvo
+   * que quiser a regra liga os tipos que fazem sentido no seu código.
+   *   - `shared-state`: estado compartilhado (store, singleton, cache) gravado
+   *     pelo diff — quem lê em outra tela pode herdar valor velho;
+   *   - `duplicate-name`: componente/símbolo com o mesmo nome em outro módulo —
+   *     um `findComponent({name})` alcança os dois.
+   */
+  adjacentCaseFor: z
+    .array(z.enum(['shared-state', 'duplicate-name']))
+    .default([]),
+
+  /** Globs que não precisam de área própria (teste, snapshot, docs, estilo). */
+  coverageIgnore: z.array(z.string().min(1)).optional(),
 });
 
 /**
@@ -309,6 +335,38 @@ export const AuditContractSchema = z
           baselineTest: z.string().optional(),
           lintJson: z.string().optional(),
           typecheck: z.string().optional(),
+        }),
+      )
+      .optional(),
+    /**
+     * Mapa CT → teste automatizado que o prova (reposo ao `repos.<repo>.test`
+     * como comando base). Formas aceitas:
+     *   - string: caminho/glob do arquivo de teste (ex.: `sin.frontend/e2e/…spec.ts`)
+     *   - objeto: `{ repo, test }` — o comando exato daquele CT
+     * Sem mapa, o harness usa `repos.<repo>.test` com `--grep CT-xx` (convenção).
+     */
+    ctTests: z
+      .record(
+        z.string(),
+        z.union([
+          z.string().min(1),
+          z.object({ repo: z.string().min(1), test: z.string().min(1) }),
+        ]),
+      )
+      .optional(),
+    /**
+     * Comandos de teste por repo (o alvo declara; o harness executa).
+     * Diferente de `repos.<repo>.test` (verificação do repo inteiro), aqui é o
+     * comando que roda UM caso/arquivo filtrado.
+     */
+    testCommands: z
+      .record(
+        z.string(),
+        z.object({
+          /** Comando com `{ct}`/`{file}` substituídos pelo harness. */
+          command: z.string().min(1),
+          /** Timeout em ms (default 30 min). */
+          timeoutMs: z.number().int().positive().optional(),
         }),
       )
       .optional(),

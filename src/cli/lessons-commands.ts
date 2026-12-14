@@ -392,7 +392,12 @@ export function registerLessonsCommands(ops: Command): void {
       const raiz = cfg.workspaceRoot ?? process.cwd();
       const destinoBase = opts.dir ?? path.join(raiz, '.kiro', 'agents');
       const lessons = path.join(process.cwd(), cfg.lessons?.index ?? '.harness/memory/LESSONS.md');
-      const sync = new KiroAgentSync(cfg.agents, { workspaceRoot: raiz, lessonFiles: [lessons] });
+      const knowledge = path.join(raiz, '.harness', 'knowledge', 'index.json');
+      const sync = new KiroAgentSync(cfg.agents, {
+        workspaceRoot: raiz,
+        lessonFiles: [lessons],
+        knowledgeFiles: [knowledge],
+      });
       const arquivos = sync.plan();
 
       const problemas = validateKiroAgents(arquivos, cfg.agents.catalog);
@@ -423,6 +428,72 @@ export function registerLessonsCommands(ops: Command): void {
       if (!opts.emit) {
         log.warn('Nada foi escrito. Use --emit para gravar em .kiro/agents/ do workspace.');
       }
+    });
+
+  kiro
+    .command('check-agents')
+    .description('Valida os agentes do workspace: toda etapa tem agente, nenhum em "auto" (gate)')
+    .option('--dir <path>', 'diretório dos agentes (default: .kiro/agents do workspace)')
+    .option('--json', 'saída em JSON')
+    .action((opts: { dir?: string; json?: boolean }) => {
+      const local = LocalContextLoader.load(process.cwd());
+      const cfg = local.config as { agents?: AgentsConfig; workspaceRoot?: string };
+      const raiz = cfg.workspaceRoot ?? process.cwd();
+      const dir = opts.dir ?? path.join(raiz, '.kiro', 'agents');
+      const etapas = Object.keys(cfg.agents?.byStage ?? {});
+
+      const problemas: string[] = [];
+
+      if (etapas.length === 0) {
+        problemas.push('agents.byStage não declarado no contrato');
+      }
+
+      // Cada etapa precisa de um agente gravado E com modelo próprio (não `auto`).
+      // O chat do Kiro em `auto` é onde 87% do crédito real foi gasto.
+      for (const etapa of etapas) {
+        const arquivo = path.join(dir, `harness-${etapa}.json`);
+        if (!fs.existsSync(arquivo)) {
+          problemas.push(`etapa "${etapa}" sem agente harness-${etapa}.json em ${path.relative(raiz, dir)}`);
+          continue;
+        }
+        try {
+          const agente = JSON.parse(fs.readFileSync(arquivo, 'utf8')) as { model?: string; tools?: string[] };
+          if (!agente.model || agente.model === 'auto') {
+            problemas.push(`agente harness-${etapa} usa model "${agente.model ?? '-'}" (deveria ser o da etapa)`);
+          }
+          if (!Array.isArray(agente.tools) || agente.tools.length === 0) {
+            problemas.push(`agente harness-${etapa} sem tools`);
+          }
+        } catch (err) {
+          problemas.push(arquivo + ': JSON inválido (' + (err as Error).message + ')');
+        }
+      }
+
+      // O orquestrador existe e delega.
+      const orq = path.join(dir, 'harness-orchestrator.json');
+      if (!fs.existsSync(orq)) {
+        problemas.push('harness-orchestrator.json ausente (sem orquestrador, o chat usa "auto")');
+      } else {
+        try {
+          const o = JSON.parse(fs.readFileSync(orq, 'utf8')) as { tools?: string[] };
+          if (!Array.isArray(o.tools) || !o.tools.includes('subagent')) {
+            problemas.push('harness-orchestrator.json sem "subagent" em tools — não delega');
+          }
+        } catch {
+          problemas.push('harness-orchestrator.json inválido');
+        }
+      }
+
+      if (opts.json) {
+        process.stdout.write(`${JSON.stringify({ ok: problemas.length === 0, etapas, problemas }, null, 2)}\n`);
+      } else if (problemas.length === 0) {
+        log.ok(`agentes do Kiro ok (${etapas.length} etapa(s), nenhum em auto)`);
+      } else {
+        for (const p of problemas) log.err(p);
+        log.info('Corrija com `ai ops kiro sync-agents --emit`.');
+      }
+
+      if (problemas.length > 0) process.exitCode = 1;
     });
 
   kiro
@@ -513,8 +584,9 @@ ${baratos}/${linhas.length} etapa(s) em perfil econômico; as de julgamento segu
     .option('--kiro', 'custo REAL do Kiro (metering_usage), por etapa, persona, modelo e subpasta')
     .option('--sub <pasta>', 'com --kiro: limita a uma subpasta do workspace (ex.: meu-repo)')
     .option('--desde <data>', 'com --kiro: turnos com fim a partir desta data (YYYY-MM-DD)')
+    .option('--demanda <id>', 'com --kiro: só sessões cujo título cita a demanda (ex.: 59151, RW-2026-001)')
     .option('--json', 'saída em JSON')
-    .action((opts: { id?: string; json?: boolean; kiro?: boolean; sub?: string; desde?: string }) => {
+    .action((opts: { id?: string; json?: boolean; kiro?: boolean; sub?: string; desde?: string; demanda?: string }) => {
       const local = LocalContextLoader.load(process.cwd());
       const esperado = expectedConfigCost(local.config);
 
@@ -525,7 +597,10 @@ ${baratos}/${linhas.length} etapa(s) em perfil econômico; as de julgamento segu
         const raizWorkspace = local.dir ? path.dirname(local.dir) : process.cwd();
         const prefixo = opts.sub ? path.join(raizWorkspace, opts.sub) : raizWorkspace;
         const lidos = lerTurnos({ workspacePrefixo: prefixo, desde: opts.desde });
-        const turnos = atribuirEtapa(lidos.turnos, []);
+        const atribuidos = atribuirEtapa(lidos.turnos, []);
+        const turnos = opts.demanda
+          ? atribuidos.filter((t) => t.demanda === opts.demanda)
+          : atribuidos;
         const uso = resumirUso(turnos, { ...lidos, workspacePrefixo: prefixo });
 
         if (opts.json) {
@@ -533,7 +608,13 @@ ${baratos}/${linhas.length} etapa(s) em perfil econômico; as de julgamento segu
           return;
         }
 
-        console.log(renderUsoKiro(uso, opts.sub ? `subpasta ${opts.sub}` : `workspace ${path.basename(raizWorkspace)} (raiz + subpastas)`));
+        const escopoDemanda = opts.demanda ? ` · demanda ${opts.demanda}` : '';
+        console.log(
+          renderUsoKiro(
+            uso,
+            (opts.sub ? `subpasta ${opts.sub}` : `workspace ${path.basename(raizWorkspace)} (raiz + subpastas)`) + escopoDemanda,
+          ),
+        );
         return;
       }
 

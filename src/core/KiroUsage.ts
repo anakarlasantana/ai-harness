@@ -60,6 +60,10 @@ export interface TurnoKiro {
   persona?: string;
   /** Como a atribuicao foi feita — para nao confundir medicao com inferencia. */
   atribuicao?: 'execucao' | 'persona' | 'modelo' | 'nao-atribuido';
+  /** Titulo da sessao (costuma carregar o id da demanda: "HU 59151..."). */
+  titulo?: string;
+  /** Id de demanda extraido do titulo (`59151`, `RW-2026-001`), quando houver. */
+  demanda?: string;
 }
 
 export interface UsoResumo {
@@ -72,6 +76,8 @@ export interface UsoResumo {
   porEtapa: { etapa: string; creditos: number; turnos: number }[];
   porPersona: { persona: string; creditos: number; turnos: number }[];
   porSubpasta: { subpasta: string; creditos: number }[];
+  /** Credito por demanda (id extraido do titulo da sessao; "sem-id" quando nao ha). */
+  porDemanda: { demanda: string; creditos: number; turnos: number }[];
   /** Sessoes com turnos mas sem `metering_usage` (nao e zero, e nao medido). */
   semMetering: number;
   /** Arquivos ilegiveis (JSON corrompido). */
@@ -136,6 +142,7 @@ export function turnosDeSessao(
     created_at?: string;
     session_created_reason?: string;
     session_state?: unknown;
+    title?: string;
   },
   arquivo: string,
 ): TurnoKiro[] {
@@ -149,10 +156,14 @@ export function turnosDeSessao(
 
   const sessao = bruto.session_id ?? path.basename(arquivo, '.json');
   const cwd = bruto.cwd ?? '';
+  const titulo = bruto.title ?? '';
+  const demanda = demandaDe(titulo);
 
   return meta.map((t) => ({
     sessao,
     cwd,
+    titulo: titulo || undefined,
+    demanda,
     modelo: t.model ?? '(desconhecido)',
     creditos: creditosDe(t.metering_usage),
     requisicoes: t.total_request_count ?? 1,
@@ -166,6 +177,20 @@ export function turnosDeSessao(
     duracaoMs: t.turn_duration,
     fimMotivo: t.end_reason,
   }));
+}
+
+/**
+ * Extrai o id de demanda do titulo da sessao do Kiro.
+ * Casos reais: "Auditoria HU 46339" → 46339; "HU 59151: Validação..." → 59151;
+ * "RW-2026-001" → RW-2026-001. Sem id: retorna undefined (nunca chuta).
+ */
+export function demandaDe(titulo: string): string | undefined {
+  const rw = /\bRW-\d{4}-\d{3,}\b/i.exec(titulo);
+  if (rw?.[0]) return rw[0].toUpperCase();
+  // id de 4-6 digitos (HU/HC/Improvement/Ticket) — evita ano (2026) e data.
+  const m = /\b(\d{4,6})\b/.exec(titulo);
+  if (m?.[1] && m[1] !== String(new Date().getFullYear())) return m[1];
+  return undefined;
 }
 
 export interface LerTurnosOpts {
@@ -365,6 +390,17 @@ export function resumirUso(
     .map(([subpasta, creditos]) => ({ subpasta, creditos }))
     .sort((a, b) => b.creditos - a.creditos);
 
+  // Demanda: id extraido do titulo da sessao ("HU 59151" → 59151).
+  const porDemandaMap = new Map<string, { creditos: number; turnos: number }>();
+  for (const t of turnos) {
+    const chave = t.demanda ?? 'sem-id';
+    const atual = porDemandaMap.get(chave) ?? { creditos: 0, turnos: 0 };
+    porDemandaMap.set(chave, { creditos: atual.creditos + t.creditos, turnos: atual.turnos + 1 });
+  }
+  const porDemanda = [...porDemandaMap.entries()]
+    .map(([demanda, v]) => ({ demanda, ...v }))
+    .sort((a, b) => b.creditos - a.creditos);
+
   const porDiaMap = new Map<string, number>();
   for (const t of turnos) {
     const dia = (t.fim ?? '').slice(0, 10) || '(sem data)';
@@ -384,6 +420,7 @@ export function resumirUso(
     porEtapa,
     porPersona,
     porSubpasta,
+    porDemanda,
     semMetering: extra.semMetering ?? 0,
     ilegiveis: extra.ilegiveis ?? 0,
   };
@@ -435,6 +472,15 @@ export function renderUsoKiro(uso: UsoResumo, escopo?: string): string {
     l.push('');
     l.push('   por dia:');
     for (const d of uso.porDia.slice(-10)) l.push(`     ${d.dia.padEnd(12)} ${fmt(d.creditos)}`);
+  }
+
+  // Demanda: id extraido do titulo da sessao ("HU 59151" → 59151).
+  if (uso.porDemanda.length > 0) {
+    l.push('');
+    l.push('   por demanda (id do titulo da sessao):');
+    for (const d of uso.porDemanda.slice(0, 15)) {
+      l.push(`     ${d.demanda.padEnd(16)} ${fmt(d.creditos)}  (${d.turnos} turno(s))`);
+    }
   }
 
   const semAtribuir = uso.porEtapa.find((e) => e.etapa === 'nao-atribuido');

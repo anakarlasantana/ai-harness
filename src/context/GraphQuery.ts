@@ -40,7 +40,7 @@ export interface GraphQueryResult {
   durationMs: number;
 }
 
-type GraphVerb = 'query' | 'path' | 'explain';
+type GraphVerb = 'query' | 'path' | 'explain' | 'affected';
 
 const DEFAULT_TIMEOUT_MS = 60_000;
 const DEFAULT_BUDGET_TOKENS = 1200;
@@ -84,6 +84,11 @@ export class GraphQuery {
   /** Explicação de um nó e seus vizinhos. */
   explain(symbol: string, repo?: string): Promise<GraphQueryResult> {
     return this.run('explain', [symbol], repo);
+  }
+
+  /** Quem é afetado por um símbolo (travessia reversa — "quem consome"). */
+  affected(symbol: string, repo?: string): Promise<GraphQueryResult> {
+    return this.run('affected', [symbol, '--depth', '2'], repo);
   }
 
   /** Executa um verbo do graphify com o grafo explícito e budget de tokens. */

@@ -92,6 +92,39 @@ const LocalConfigSchema = z.object({
     })
     .optional(),
 
+  // ── Mapa direcional (conhecimento do alvo injetado antes de ler arquivo) ───
+  // `ai ops knowledge build` gera `.harness/knowledge/` a partir do grafo.
+  // `maxTokens`/`maxPerPrompt` são o teto do bloco injetado no prompt.
+  knowledge: z
+    .object({
+      enabled: z.boolean().optional(),
+      dir: z.string().optional(),
+      maxTokens: z.number().int().positive().optional(),
+      maxEntries: z.number().int().positive().optional(),
+      flowGlobs: z.array(z.string()).optional(),
+      sourceGlobs: z.array(z.string()).optional(),
+      graphFile: z.string().optional(),
+      scope: z.record(z.string(), z.string()).optional(),
+    })
+    .optional(),
+
+  // ── Guarda-chuva cross-tool (qualquer chat roda sob o harness) ─────────────
+  // `ai ops umbrella sync --emit` gera, para cada provedor declarado, o arquivo
+  // de regra que aquela ferramenta lê (steering do Kiro, `.clinerules/` do
+  // Cline, `.cursor/rules`, `CLAUDE.md`, `copilot-instructions.md`...).
+  // O harness é genérico: o alvo escolhe os provedores; nada é fixo no código.
+  umbrella: z
+    .object({
+      enabled: z.boolean().optional(),
+      /** Provedores a cobrir (kiro|cline|cursor|claude|copilot|codex|agents). */
+      providers: z.array(z.string()).optional(),
+      /** Nome do bloco de regra (default: harness-roteamento). */
+      fileName: z.string().optional(),
+      /** Arquivo universal (default: AGENTS.md na raiz). */
+      universalFile: z.string().optional(),
+    })
+    .optional(),
+
   // ── Tipos de demanda (Improvement, User Story, Ticket) ────────────────────
   demands: z
     .object({
@@ -314,4 +347,96 @@ function stripJsonComments(input: string): string {
 /** Provider override parsed from the local context, if any. */
 export function localProvider(ctx: LocalContext): ProviderSelection | undefined {
   return ctx.config.provider;
+}
+
+/**
+ * Filtra um guia de estilo (markdown) pelas seções relevantes ao objetivo.
+ *
+ * MOTIVAÇÃO (medido): o `AGENTS.md` do alvo ia inteiro no prompt (8.687 de
+ * 12.267 chars = 71%) em TODA etapa. O guia tem tabelas de comando, mapas de
+ * pasta e regras que só interessam a uma tarefa específica. Aqui mantemos:
+ *   - o preâmbulo (antes do 1º `##`), que costuma ter as regras gerais;
+ *   - seções cujo título OU corpo cite termo do objetivo (token >= 4);
+ *   - seções sempre-verdade (regra, idioma, nome, princípio, precedência, gate).
+ *
+ * Se NADA for filtrado (objetivo genérico demais), devolve o texto inteiro:
+ * nunca é pior que o comportamento anterior — só é menor quando dá para ser.
+ */
+export function filterRelevantSections(guia: string, objetivo: string): string {
+  if (!guia) return '';
+  const alvo = normalizar(objetivo);
+  if (!alvo) return guia;
+
+  const secoes = dividirSecoes(guia);
+  if (secoes.length <= 1) return guia;
+
+  const termos = new Set(tokenizar(objetivo));
+  const sempre = /regra|idioma|nome|princ|preced|gate|arquitet|contrato|n[aã]o[- ]objetivo/i;
+
+  const mantidas = secoes.filter((s, i) => {
+    if (i === 0) return true; // preâmbulo
+    if (sempre.test(s.titulo)) return true;
+    // Seção dominada por TABELA é navegação (mapa de pasta, tabela de
+    // comando), não regra — carrega no prompt custando ~3k chars sem decidir.
+    // Exceção: título de regra (já coberto pelo `sempre` acima).
+    if (ehNavegacao(s)) return false;
+    const texto = normalizar(`${s.titulo} ${s.corpo}`);
+    for (const t of termos) if (texto.includes(t)) return true;
+    return false;
+  });
+
+  // Nada relevante identificado: devolve o guia inteiro (comportamento antigo).
+  if (mantidas.length === 1) return guia;
+
+  return mantidas.map((s) => s.raw).join('\n').trim();
+}
+
+/** Seção com >= 25% das linhas em tabela markdown = navegação (não regra). */
+function ehNavegacao(s: SecaoMd): boolean {
+  const linhas = s.raw.split('\n').filter((l) => l.trim().length > 0);
+  if (linhas.length < 6) return false;
+  const tabela = linhas.filter((l) => /^\s*\|/.test(l)).length;
+  return tabela / linhas.length >= 0.25;
+}
+
+interface SecaoMd {
+  titulo: string;
+  corpo: string;
+  raw: string;
+}
+
+function dividirSecoes(guia: string): SecaoMd[] {
+  const linhas = guia.split('\n');
+  const out: SecaoMd[] = [];
+  let atual: { titulo: string; corpo: string[]; raw: string[] } = { titulo: '', corpo: [], raw: [] };
+
+  for (const linha of linhas) {
+    const m = /^##\s+(.+)$/.exec(linha);
+    if (m) {
+      out.push({ titulo: atual.titulo, corpo: atual.corpo.join('\n'), raw: atual.raw.join('\n') });
+      atual = { titulo: m[1] ?? '', corpo: [], raw: [linha] };
+    } else {
+      atual.corpo.push(linha);
+      atual.raw.push(linha);
+    }
+  }
+  out.push({ titulo: atual.titulo, corpo: atual.corpo.join('\n'), raw: atual.raw.join('\n') });
+  return out;
+}
+
+function normalizar(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function tokenizar(texto: string): string[] {
+  return [
+    ...new Set(
+      normalizar(texto)
+        .split(/[^a-z0-9]+/)
+        .filter((t) => t.length >= 4),
+    ),
+  ];
 }

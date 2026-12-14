@@ -64,6 +64,20 @@ ok('A: entrada sem ct é ignorada com aviso', lido.warnings.some((w) => w.includ
 ok('A: CT inexistente no arquivo é inconclusivo', resultFor('CT-999', lido).status === 'inconclusivo');
 ok('A: resumo conta os status', /pass 1/.test(summarizeResults(lido)), summarizeResults(lido));
 
+// `pass` com RESSALVA (instrumentação/mock) não é pass (missão §6, HU 70154).
+const dirRessalva = mkdtempSync(path.join(tmpdir(), 'harness-ressalva-'));
+writeFileSync(
+  path.join(dirRessalva, 'resultado-ct.json'),
+  JSON.stringify([
+    { ct: 'CT-001', status: 'pass', evidence: 'ct-001.png', note: '⚠️ comprovado-com-instrumentação (Gemini mockado)' },
+    { ct: 'CT-002', status: 'pass', evidence: 'ct-002.png', note: 'edição real no TipTap' },
+  ]),
+);
+const comRessalva = readCaseResults(dirRessalva);
+ok('A: pass com ressalva é REBAIXADO para inconclusivo', resultFor('CT-001', comRessalva).status === 'inconclusivo', resultFor('CT-001', comRessalva).status);
+ok('A: pass sem ressalva continua pass', resultFor('CT-002', comRessalva).status === 'pass');
+rmSync(dirRessalva, { recursive: true, force: true });
+
 ok(
   'A: resultado órfão (CT fora do plano) é detectado',
   orphanResults(['CT-001'], lido).includes('CT-002'),

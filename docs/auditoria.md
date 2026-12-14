@@ -17,6 +17,7 @@ ai verify audit <ID> --visual-matrix   # 6. matriz de evidência (tema/largura/i
 ai verify audit <ID> --laudo           # 7. laudo no formato do alvo
 ai verify audit <ID> --gate            # 8. portão (exit 1 = não terminou)
 ai verify audit <ID> --state           # 9. grava o estado da demanda
+ai verify audit <ID> --autonomous     # ciclo autônomo: veredito de 3 estados + próxima ação + bugs (0 crédito)
 ```
 
 ## Os seis aprendizados herdados (e por que cada um virou motor)
@@ -41,6 +42,41 @@ ai verify audit <ID> --state           # 9. grava o estado da demanda
 | `--visual-matrix` | matriz de captura e inspeção declarada | **ver** a imagem |
 | `--laudo` | que nenhum PASS sai sem artefato | publicar no card |
 | `--gate` | que as seis famílias de pendência foram checadas | liberar merge |
+
+### Veredito de 3 estados (`--autonomous`)
+
+`--autonomous` também **executa** os CTs sem resultado, usando o que o alvo
+declara em `audit` (o harness não conhece framework):
+
+- `audit.ctTests[CT]` — comando exato (string) ou `{ repo, test }`;
+- `audit.testCommands[repo].command` — com `{ct}` substituído;
+- `audit.repos[repo].test` — comando base + `--grep CT-xx`;
+- sem declaração ⇒ o CT fica `inconclusivo` ("sem teste automatizado") — nunca `pass` inventado.
+
+Cada execução grava `resultado-ct.json` (`status` + `evidence`), e `fail` vira bug
+em `bugs.json` (`BugLedger`).
+
+Quando a próxima ação é `laudo`, o `--autonomous` **gera o laudo** (0 crédito) a
+partir dos artefatos — veredito de 3 estados, matriz de testes, registro de bugs
+e métricas — e reavalia; a ação `publish` continua exigindo autorização
+(`--publicar-card --authorized remote-write` ou — o caminho correto — o arquivo do
+usuário em `.harness/state/autorizacao`, gravado pelo hook a partir da frase da pessoa;
+o agente não se autoriza, e a flag só vale em TTY humano sem marca de agente/CI)
+(`--publicar-card --authorized remote-write`).
+
+`--autonomous` lê os artefatos (plano, `resultado-ct.json`, `bugs.json`, `laudo.md`,
+`impacto.md`) e devolve **APROVADA | REPROVADA | PENDENTE** com **quatro taxas
+separadas** (execução, aprovação, cobertura de cenários, cobertura de requisitos).
+Nunca "100% verde com falha":
+
+- **APROVADA** — todos os CT obrigatórios executados e aprovados, sem bloqueio;
+- **REPROVADA** — falha confirmada, achado P0/P1 ou inconclusivo pela política do alvo;
+- **PENDENTE** — CT obrigatório sem execução, bloqueio externo, ou requisito sem cenário.
+
+Um `pass` com **ressalva** (ex.: "comprovado com instrumentação") é rebaixado para
+`inconclusivo` — ressalva não substitui execução (HU 70154). Os bugs ficam em
+`.harness/audit/<ID>/bugs.json` e só fecham com **evidência de reteste**.
+
 
 ## A decisão
 

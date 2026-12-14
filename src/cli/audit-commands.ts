@@ -48,11 +48,18 @@ import {
   type RoundsState,
 } from '../audit/PackageRounds.js';
 import { readCostEntries, summarizeCost, writeAuditCost } from '../core/CostReport.js';
-import { appendToSection, loadState, saveState } from '../audit/StateStore.js';
+import { appendToSection, loadState, readSection, replaceSection, saveState } from '../audit/StateStore.js';
+import { deriveStateDecision, type StateDecision } from '../audit/StateDecision.js';
+import { compareTouchedWithMap } from '../audit/ImpactCoverage.js';
 import { compileRules, evaluateCommand } from '../audit/GuardExpectations.js';
-import { readCaseResults, resultFor, orphanResults } from '../audit/CaseResults.js';
+import { readCaseResults, writeCaseResults, resultFor, orphanResults } from '../audit/CaseResults.js';
 import { readFindings, findingsFromMeasurements, mergeFindings } from '../audit/FindingsFile.js';
 import { readCard, checkCardCoverage, summarizeCardCoverage } from '../audit/CardCoverage.js';
+import { evaluateAutonomous, renderAutonomous } from '../audit/AuditAutonomous.js';
+import { runCt, type RunnerDeclaration } from '../audit/CtRunner.js';
+import { resolveAuthorization } from '../audit/AuthorizationFile.js';
+import { recordFailure, readBugLedger, writeBugLedger, renderBugLedger, retest, markAwaitingRetest, openBugs } from '../audit/BugLedger.js';
+import { contentHash, publishToCard, type CallTool } from '../audit/AzureCards.js';
 import {
   DEFAULT_PIXEL_RULES,
   evaluatePixels,
@@ -211,6 +218,7 @@ export function registerAuditCommand(verify: Command): void {
     .option('--state', 'grava o estado da demanda em .harness/state/<ID>.md')
     .option('--migrar-auditoria', 'move a auditoria para qa-harness/auditorias/<ID>/ (fonte única)')
     .option('--publicar-card', 'com --auditar: publica os campos no card (exige autorização e MCP ativo)')
+    .option('--autonomous', 'ciclo autônomo: deriva o veredito de 3 estados, a próxima ação e o estado dos bugs (0 crédito)')
     .option('--limpar-legado', 'com --migrar-auditoria: remove as pastas antigas após conferir a cópia')
     .option('--migrate-state <origem>', 'importa estado legado (nunca sobrescreve)')
     .option('--expectations <command...>', 'julga um comando contra as expectativas do alvo (hook)')
@@ -286,7 +294,12 @@ export function registerAuditCommand(verify: Command): void {
       return;
     }
     if (opts.state) {
-      runState(id, root, auditCfg, specInfo.title);
+      runState(id, root, auditCfg, specInfo.title, auditDir);
+      return;
+    }
+
+    if (opts.autonomous) {
+      await runAutonomous(id, root, auditDir, repoPath, opts, auditCfg);
       return;
     }
 
@@ -334,6 +347,7 @@ interface AuditFlags {
   migrateState?: string;
   migrarAuditoria?: boolean;
   publicarCard?: boolean;
+  autonomous?: boolean;
   limparLegado?: boolean;
   expectations?: string[];
   authorized?: string;
@@ -526,6 +540,25 @@ function listSourceFiles(repoPath: string, ignore: string[]): string[] {
  * Por isso a base é escolhida por `BaseBranchCheck` (a candidata mais próxima),
  * não pelo primeiro item de `baseBranches`.
  */
+/** Seção do relatório que mostra a cobertura do diff. */
+function renderCoverageSection(c: ReturnType<typeof compareTouchedWithMap>): string {
+  const l: string[] = ['', '## Cobertura do diff', ''];
+  l.push(`Arquivos alterados considerados: **${c.total}** · cobertos pelo mapa: **${c.covered}**`);
+  l.push('');
+  if (c.ok) {
+    l.push('✅ Todo arquivo alterado aparece no mapa.');
+  } else {
+    l.push('⛔ Divergência entre o diff e o mapa:');
+    l.push('');
+    for (const f of c.missing) l.push(`- **omitido** (alterado, ausente do mapa): \`${f}\``);
+  }
+  if (c.phantom.length > 0) {
+    l.push('');
+    for (const f of c.phantom) l.push(`- **fantasma** (no mapa, não alterado): \`${f}\``);
+  }
+  return l.join('\n') + '\n';
+}
+
 async function runImpact(
   id: string,
   root: string,
@@ -589,10 +622,36 @@ async function runImpact(
     );
   }
 
+  // Confronta o mapa com o diff de verdade (ImpactCoverage). O mapa já errou
+  // nas duas direções no 61321: omitiu arquivo alterado e listou arquivo que
+  // a demanda não toca. Sem esta medida, "o mapa está completo" é prosa.
+  let cobertura: ReturnType<typeof compareTouchedWithMap> | null = null;
+  if (auditCfg.impact.requireTouchedFilesInMap) {
+    cobertura = compareTouchedWithMap({
+      touchedFiles: alterados,
+      mappedFiles: relatorio.areas.map((a) => a.source),
+      ignore: auditCfg.impact.coverageIgnore,
+    });
+    for (const f of cobertura.missing) {
+      relatorio.warnings.push(`arquivo alterado FORA do mapa: ${f}`);
+    }
+    for (const f of cobertura.phantom) {
+      relatorio.warnings.push(`área no mapa que o diff NÃO toca: ${f}`);
+    }
+  }
+
   fs.mkdirSync(auditDir, { recursive: true });
   const destino = path.join(auditDir, 'impacto.md');
-  fs.writeFileSync(destino, renderImpactReport(relatorio), 'utf8');
-  console.log(renderImpactReport(relatorio));
+  const texto =
+    renderImpactReport(relatorio) + (cobertura ? renderCoverageSection(cobertura) : '');
+  fs.writeFileSync(destino, texto, 'utf8');
+  console.log(texto);
+
+  if (cobertura && !cobertura.ok) {
+    log.warn(
+      `cobertura do diff incompleta: ${cobertura.missing.length} arquivo(s) alterado(s) fora do mapa`,
+    );
+  }
   log.ok(`mapa gravado em ${path.relative(root, destino)} (${id})`);
 }
 
@@ -1556,7 +1615,51 @@ function runPacote(
 }
 
 /** `--state`: grava o estado da demanda, usando o template do alvo quando houver. */
-function runState(id: string, root: string, auditCfg: AuditCfg, titulo?: string): void {
+/**
+ * Lê o veredito do laudo da demanda, se existir.
+ *
+ * O laudo é a fonte do veredito (é o que o humano lê). Sem ele, `runState`
+ * calcularia das regras — e nunca deve inventar `pendente`, que não é decisão.
+ */
+function lerDecisaoDoLaudo(auditDir: string): StateDecision | null {
+  const arquivo = path.join(auditDir, 'laudo.md');
+  if (!fs.existsSync(arquivo)) return null;
+  const texto = fs.readFileSync(arquivo, 'utf8');
+  // Procura a decisão na seção `## Decisão` (o laudo do IN tem essa seção).
+  const secao = /##\s*Decis[aã]o\s*\n([\s\S]{0,1200})/i.exec(texto)?.[1] ?? texto.slice(0, 4000);
+  for (const d of ['approved_with_restrictions', 'changes_required', 'approved'] as const) {
+    if (new RegExp(`\b${d}\b`).test(secao)) return d;
+  }
+  return null;
+}
+
+/**
+ * Quantas capturas foram inspecionadas de fato.
+ *
+ * Lê a matriz de evidência (`evidencias/inspecao.md` × arquivos) pela mesma
+ * regra do `--visual-matrix`. Devolve 0 quando não há como medir — e 0 é
+ * honesto, porque significa "nada inspecionado", não "35 por omissão".
+ */
+function contarCapturasInspecionadas(auditDir: string, auditCfg: AuditCfg): number {
+  const dirEvid = path.join(auditDir, auditCfg.visual?.dir ?? 'evidencias');
+  if (!fs.existsSync(dirEvid)) return 0;
+  const inspecao = path.join(dirEvid, auditCfg.visual?.inspection?.file ?? 'inspecao.md');
+  if (!fs.existsSync(inspecao)) return 0;
+  const descritas = new Set(
+    fs
+      .readFileSync(inspecao, 'utf8')
+      .split('\n')
+      .map((l) => /^[-*]\s*([^\s:]+\.(?:png|jpe?g|webp))|^\|\s*`([^`]+\.(?:png|jpe?g|webp))`/i.exec(l))
+      .filter((m): m is RegExpExecArray => Boolean(m))
+      .map((m) => (m[1] ?? m[2] ?? '').toLowerCase())
+      .filter((f) => f.length > 0),
+  );
+  return fs
+    .readdirSync(dirEvid)
+    .filter((f) => /\.(png|jpe?g|webp)$/i.test(f) && descritas.has(f.toLowerCase())).length;
+}
+
+function runState(id: string, root: string, auditCfg: AuditCfg, titulo?: string, auditDir?: string): void {
   const stateDir = path.resolve(root, auditCfg.state.dir);
 
   // Template do alvo deixa o arquivo com as seções do time (Decisões, Pendências,
@@ -1585,18 +1688,46 @@ function runState(id: string, root: string, auditCfg: AuditCfg, titulo?: string)
   const { state, existed } = loadState(stateDir, id, template);
   const comTitulo = !existed && titulo ? { ...state, title: `${id} — ${titulo}` } : state;
 
+  // A decisão vem de ARTEFATO, nunca de constante. O `--state` gravava
+  // `pendente · 0/0 capturas` mesmo num laudo `changes_required` com 35
+  // capturas (auditoria do 61321) — e o `59076.md` ficou contaminado assim.
+  const dirDemanda = auditDir ?? path.resolve(root, 'qa-harness', 'auditorias', id);
+  const resultados = readCaseResults(dirDemanda, auditCfg.run?.resultsFile ?? 'resultado-ct.json');
+  const casos = [...resultados.byCase.values()].map((c) => ({ ct: c.ct, status: c.status }));
+
+  const derivada = deriveStateDecision({
+    cases: casos,
+    laudoDecision: lerDecisaoDoLaudo(dirDemanda),
+    inspectedCaptures: contarCapturasInspecionadas(dirDemanda, auditCfg),
+    blockedPriorities: auditCfg.decide?.blockedPriorities,
+    unverifiedBlocksApproval: auditCfg.decide?.unverifiedBlocksApproval,
+  });
+
+  if (!derivada.hasEvidence) {
+    log.warn(`estado sem veredito: ${derivada.missing.join('; ')}`);
+  }
+
   const linhas = buildStateLines({
     demandId: id,
-    decision: 'pendente',
-    decisionReason: 'estado consultado',
+    decision: derivada.decision,
+    decisionReason: derivada.reason,
     plan: null,
     veredictos: [],
     findings: [],
-    gate: { ok: true, gaps: [], waived: [], summary: '' },
-    matrix: { totalCaptures: 0, inspected: 0, gaps: [], warnings: [], attributions: [] },
+    gate: { ok: derivada.hasEvidence, gaps: [], waived: [], summary: derivada.reason },
+    matrix: {
+      totalCaptures: derivada.inspectedCaptures,
+      inspected: derivada.inspectedCaptures,
+      gaps: [],
+      warnings: [],
+      attributions: [],
+    },
   });
-  let atualizado = comTitulo;
-  for (const linha of linhas) atualizado = appendToSection(atualizado, 'Auditorias', linha);
+
+  // `--state` repetido não pode empilhar linha contraditória: substitui a
+  // seção `Auditorias` em vez de acrescentar histórico enganoso ao lado.
+  const anterior = readSection(comTitulo, 'Auditorias').split('\n').filter((l) => l.trim());
+  const atualizado = replaceSection(comTitulo, 'Auditorias', [...anterior, ...linhas]);
   const destino = saveState(stateDir, id, atualizado);
   log.ok(`estado ${existed ? 'atualizado' : 'criado'}: ${path.relative(root, destino)}`);
 }
@@ -1607,3 +1738,178 @@ function runState(id: string, root: string, auditCfg: AuditCfg, titulo?: string)
 
 
 
+
+
+/**
+ * `ai verify audit <ID> --autonomous` — o ciclo autônomo de auditoria.
+ *
+ * Lê os artefatos (plano, resultado-ct, bugs, laudo, impacto), deriva o
+ * veredito de 3 estados + a próxima ação, e registra o estado da autonomia.
+ * NÃO executa teste (isso é do runner do alvo: `audit.budget.command`) — mas
+ * diz EXATAMENTE o que falta e o que está bloqueado, em vez de devolver
+ * "continue" para o usuário (missão §2, §4.1, §6).
+ *
+ * Exit: 0 quando APROVADA; 1 quando REPROVADA/PENDENTE (o ciclo não terminou).
+ */
+async function runAutonomous(
+  id: string,
+  root: string,
+  auditDir: string,
+  repoPath: string,
+  opts: AuditFlags,
+  auditCfg: AuditCfg,
+): Promise<void> {
+  // 1. Plano → casos obrigatórios (o universo).
+  const localizado = localizarPlano(root, auditDir, id);
+  const plano = localizado
+    ? parseTestPlan(fs.readFileSync(localizado.arquivo, 'utf8'), auditCfg.plan.ctIdPattern)
+    : null;
+
+  // 1.1 Execução autônoma: CT obrigatório sem resultado vira `run` aqui.
+  // Usa o que o ALVO declara (`audit.ctTests` / `audit.testCommands` /
+  // `audit.repos.<repo>.test`). Sem comando declarado => inconclusivo honesto.
+  if (plano && plano.cases.length > 0 && !opts.skipTests) {
+    const declaracao: RunnerDeclaration = {
+      ctTests: (auditCfg as unknown as { ctTests?: RunnerDeclaration['ctTests'] }).ctTests,
+      testCommands: (auditCfg as unknown as { testCommands?: RunnerDeclaration['testCommands'] }).testCommands,
+      repos: auditCfg.repos,
+      defaultRepo: path.basename(repoPath),
+    };
+    const jaExecutados = new Set(readCaseResults(auditDir, auditCfg.run?.resultsFile ?? 'resultado-ct.json').byCase.keys());
+    const pendentes = plano.cases.filter((c) => !jaExecutados.has(c.id));
+    if (pendentes.length > 0) {
+      log.info(`executando ${pendentes.length} CT(s) sem resultado (por CT, comando do alvo)...`);
+      const entradas: { ct: string; status: string; evidence?: string; note?: string }[] = [];
+      for (const c of pendentes) {
+        const r = runCt(
+          { id: c.id, title: (c as { title?: string }).title, module: (c as { module?: string }).module },
+          declaracao,
+          { cwd: root, baseDir: root },
+        );
+        entradas.push({ ct: r.ct, status: r.status, evidence: r.evidence, note: r.note });
+        const icone = r.status === 'pass' ? '✅' : r.status === 'fail' ? '❌' : '⏭️';
+        log.info(`  ${icone} ${c.id}: ${r.status}${r.note ? ` (${r.note.slice(0, 60)})` : ''}`);
+      }
+      // Preserva os já existentes e acrescenta os novos.
+      const existentes = [...jaExecutados].map((ct) => {
+        const e = resultFor(ct, readCaseResults(auditDir, auditCfg.run?.resultsFile ?? 'resultado-ct.json'));
+        return { ct: e.ct, status: e.status, evidence: e.evidence, note: e.note };
+      });
+      writeCaseResults(
+        auditDir,
+        [...existentes, ...entradas] as Parameters<typeof writeCaseResults>[1],
+        auditCfg.run?.resultsFile ?? 'resultado-ct.json',
+      );
+    }
+  }
+
+  // 2. Resultado por CT (nunca presumido: ausência = não executado).
+  const resultados = readCaseResults(auditDir, auditCfg.run?.resultsFile ?? 'resultado-ct.json');
+  const cases = (plano?.cases ?? []).map((c) => {
+    const executado = resultados.byCase.has(c.id);
+    const r = resultFor(c.id, resultados);
+    return {
+      ct: c.id,
+      status: executado ? (r.status as 'pass' | 'fail' | 'inconclusivo' | 'bloqueado-por-dado') : null,
+      requirement: c.requirements?.[0],
+      requirements: c.requirements ?? [],
+    };
+  });
+  const requirements = [...new Set((plano?.cases ?? []).flatMap((c) => c.requirements ?? []))];
+
+  // 3. Achados (prioridade) → bloqueio.
+  const achados = readFindings(auditDir, auditCfg.run?.findingsFile ?? 'achados.json');
+  const findingPriorities = achados.findings.map((f) => f.priority);
+
+  // 4. Falhas viram bug no ledger (deduplicado).
+  let bugs = readBugLedger(auditDir, id);
+  for (const c of cases) {
+    if (c.status === 'fail') {
+      const r = resultFor(c.ct, resultados);
+      bugs = recordFailure(bugs, {
+        ct: c.ct,
+        title: `CT ${c.ct} falhou`,
+        where: r.note || `resultado-ct.json#${c.ct}`,
+        evidence: r.note,
+      }).ledger;
+    }
+  }
+  writeBugLedger(auditDir, bugs);
+
+  // 5. Veredito de 3 estados + próxima ação (derivados de artefato).
+  const avaliar = () =>
+    evaluateAutonomous({
+      id,
+      auditDir,
+      cases,
+      requirements,
+      findingPriorities,
+      blockedPriorities: auditCfg.decide.blockedPriorities,
+      unverifiedBlocksApproval: auditCfg.decide.unverifiedBlocksApproval,
+    });
+  let snap = avaliar();
+
+  // 5.1 Ação `laudo`: gera o laudo (veredito de 3 estados + matriz + bugs) a
+  // partir dos artefatos e reavalia — o `--autonomous` não fica só apontando
+  // "laudo pendente"; ele faz o que a próxima ação manda quando o harness tem
+  // como (0 crédito). A ação `publish` continua exigindo autorização.
+  if (snap.decision.action === 'laudo') {
+    log.info('gerando o laudo a partir do veredito (0 crédito)...');
+    runLaudoGate(id, root, auditDir, { ...opts, laudo: true, gate: false }, auditCfg);
+    snap = avaliar();
+  }
+
+  console.log(renderAutonomous(snap));
+
+  // 6. Persiste o estado da autonomia (rodada/histórico).
+  const autonomyPath = path.join(auditDir, 'autonomy.json');
+  const estado = snap.decision.action === 'done' ? snap : snap;
+  fs.mkdirSync(auditDir, { recursive: true });
+  const historico = fs.existsSync(autonomyPath)
+    ? ((JSON.parse(fs.readFileSync(autonomyPath, 'utf8')) as { history?: unknown[] }).history ?? [])
+    : [];
+  fs.writeFileSync(
+    autonomyPath,
+    JSON.stringify(
+      {
+        id,
+        round: snap.round,
+        history: [...historico, { round: snap.round, action: snap.decision.action, at: new Date().toISOString() }],
+        ...(snap.decision.stop ? { stop: snap.decision.stop } : {}),
+        updatedAt: new Date().toISOString(),
+      },
+      null,
+      2,
+    ),
+    'utf8',
+  );
+
+  // 7. APROVADA + --publicar-card: publica (idempotente, exige autorização).
+  if (snap.verdict.state === 'APROVADA' && opts.publicarCard) {
+    const laudoTxt = fs.existsSync(path.join(auditDir, 'laudo.md'))
+      ? fs.readFileSync(path.join(auditDir, 'laudo.md'), 'utf8')
+      : '';
+    // Autorização VEM DO USUÁRIO: arquivo que o hook gravou da frase dele
+    // (`.harness/state/autorizacao`) — ou a flag `--authorized` só em TTY
+    // humano. O agente não se autoriza (mistério §12 / AGENTS.md).
+    const stateDir = path.resolve(root, auditCfg.state.dir);
+    const auth = resolveAuthorization({ stateDir, scope: 'remote-write', authorizedFlag: opts.authorized });
+    const autorizado = auth.source !== 'ausente';
+    const callTool: CallTool = async () => {
+      throw new Error('MCP não ativo neste processo (rode com o servidor do alvo configurado)');
+    };
+    const pub = await publishToCard(auditDir, callTool, {
+      workItemId: id,
+      comment: `Auditoria ${snap.verdict.state}: ${snap.verdict.reason}`,
+      fields: {},
+      contentHash: contentHash(laudoTxt, snap.round),
+      authorized: autorizado,
+    });
+    if (pub.needsAuthorization) log.warn(`${pub.problems.join('; ')} (autorização: ${auth.source})`);
+    else if (pub.skipped) log.info('card já publicado com este conteúdo (idempotente)');
+    else if (pub.published) log.ok(`card publicado (${pub.calls.join(', ')})`);
+    else for (const pb of pub.problems) log.warn(pb);
+  }
+
+  if (snap.verdict.state !== 'APROVADA') process.exitCode = 1;
+}

@@ -56,6 +56,8 @@ export interface SyncOptions {
   workspaceRoot: string;
   /** Arquivos de contexto do harness a injetar como resource. */
   lessonFiles?: string[];
+  /** Mapa direcional do alvo (`.harness/knowledge/index.json`), se existir. */
+  knowledgeFiles?: string[];
   /** Prefixo dos nomes, para não colidir com agentes existentes. */
   prefix?: string;
 }
@@ -194,6 +196,11 @@ export class KiroAgentSync {
       if (fs.existsSync(extra)) recursos.push(`file://${extra}`);
     }
 
+    // Mapa direcional: o agente lê o índice antes de abrir arquivo em massa.
+    for (const extra of this.options.knowledgeFiles ?? []) {
+      if (fs.existsSync(extra)) recursos.push(`file://${extra}`);
+    }
+
     return recursos;
   }
 
@@ -229,7 +236,7 @@ export class KiroAgentSync {
       '1. Tarefa pequena e delimitada: resolva direto, sem delegar. Delegue só quando especialização, isolamento ou verificação independente melhora o resultado.',
       '2. Etapa de julgamento (spec, plan, review, rework, ship) nunca vai para o agente de execução (code, sync, simplify).',
       '3. Aprovação de spec e de plan é humana. Pare, apresente o artefato e peça a decisão. Nunca aprove por conta própria.',
-      '4. Antes de ler arquivos: `graphify query "<pergunta>"`. Leia as lições (LESSONS.md); lição `incompleta` relacionada à tarefa impede delegar `code` ao modelo barato.',
+      '4. Antes de ler arquivos: `ai ops knowledge show "<termo>"` (mapa direcional, 0 crédito) e depois `graphify query "<pergunta>"`. Leia as lições (LESSONS.md); lição `incompleta` relacionada à tarefa impede delegar `code` ao modelo barato.',
       '5. "Compila" não prova nada. Cada critério precisa de artefato: saída real de comando, `arquivo:linha`, screenshot (Playwright) para UI. Critério sem artefato fica `nao_verificado`.',
       '6. Quando o usuário corrigir um erro, transforme em check executável (teste, lint, guard, tipo) com `ai ops lessons capture`. Não acrescente aviso em AGENTS.md.',
       '7. Nunca edite AGENTS.md, steering ou `.harness/context.json` para fazer verificação passar. Não faça commit nem push sem pedido explícito.',
@@ -255,7 +262,7 @@ export class KiroAgentSync {
       '',
       `Saída: ${papel.saida}.`,
       '',
-      'Regras: grafo (`graphify query`) antes de ler arquivos; siga as lições do contexto; prove com saída real de comando; não edite AGENTS.md, steering nem `.harness/context.json`; não faça commit sem pedido.',
+      'Regras: antes de ler arquivos, `ai ops knowledge show \"<termo>\"` (mapa direcional) e depois `graphify query`; siga as lições do contexto; prove com saída real de comando; não edite AGENTS.md, steering nem `.harness/context.json`; não faça commit sem pedido.',
       '',
     ].join('\n');
   }

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { log } from '../core/logger.js';
 import type { ExecutionRecord } from '../core/ExecutionRecord.js';
-import type { LocalContext } from './LocalContextLoader.js';
+import { filterRelevantSections, type LocalContext } from './LocalContextLoader.js';
 import {
   STAGE_CONFIG,
   SYNC_INSTRUCTIONS,
@@ -38,15 +38,38 @@ export class ContextAssembler {
     log.debug(`ContextAssembler: templates em ${this.templatesRoot}`);
   }
 
-  /** Build the full system prompt for a stage (and optional task). */
+  /**
+   * Build the full system prompt for a stage (and optional task).
+   *
+   * Ordem dos blocos (do mais acionável ao menos):
+   *   persona+skills → knowledge (mapa direcional) → grafo → lições → regras
+   */
   buildSystemPrompt(
     stage: StageName,
     task?: ExecutionRecord,
-    options: { hasTools?: boolean; lessons?: string } = {},
+    options: {
+      hasTools?: boolean;
+      lessons?: string;
+      knowledge?: string;
+      graph?: string;
+      /** Objetivo da task — filtra o guia de estilo por seção relevante. */
+      objective?: string;
+    } = {},
   ): string {
     const base = this.stageBasePrompt(stage);
 
     const parts: string[] = [base];
+
+    // Mapa direcional do alvo (fluxos/arquivos-âncora) — vem primeiro: é o
+    // "onde atuar" barato que evita ler arquivo em massa.
+    if (options.knowledge && options.knowledge.trim().length > 0) {
+      parts.push(options.knowledge.trim());
+    }
+
+    // Subgrafo focado (explain/affected) — reforça o "quem consome".
+    if (options.graph && options.graph.trim().length > 0) {
+      parts.push(options.graph.trim());
+    }
 
     // Lições do repositório: entram ANTES das regras locais, porque são
     // conhecimento acumulado e não convenção — e são o que evita repetir erro.
@@ -71,9 +94,11 @@ export class ContextAssembler {
       parts.push(`# Regras de Arquitetura do App\n` + rules.map((r) => `- ${r}`).join('\n'));
     }
 
-    // Local style guide — appended LAST so it has final authority.
+    // Local style guide — appended LAST so it has final authority. Filtrado
+    // por seção relevante ao objetivo (o guia inteiro é ~8 KB por etapa).
     if (this.local.instructions) {
-      parts.push(`# Guias de Estilo do App (.harness/instructions.md)\n${this.local.instructions}`);
+      const guia = filterRelevantSections(this.local.instructions, options.objective ?? '');
+      parts.push(`# Guias de Estilo do App (.harness/instructions.md)\n${guia}`);
     }
 
     // Sem ferramentas, modelos como o DeepSeek v4 vazam a sintaxe interna de

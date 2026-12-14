@@ -15,6 +15,11 @@ import {
   resolveStageTuning,
 } from '../context/resolution.js';
 import { REPO_MAP_TOOL, RepoIndex, filterMapByArea } from '../context/RepoIndex.js';
+import { KnowledgeRouter, type KnowledgeConfig } from '../context/KnowledgeRouter.js';
+import { GraphQuery, type GraphifyConfig } from '../context/GraphQuery.js';
+import { GraphContext } from '../context/GraphContext.js';
+import { LessonRetriever } from '../memory/LessonRetriever.js';
+import { LessonStore } from '../memory/LessonStore.js';
 import { STAGE_CONFIG, type StageName } from '../context/stages.js';
 import { log } from '../core/logger.js';
 import type { ExecutionRecord } from '../core/ExecutionRecord.js';
@@ -35,6 +40,8 @@ import {
 import type { LLMProvider } from '../providers/LLMProvider.js';
 import { startDashboard } from './dashboard-server.js';
 import { registerLessonsCommands } from './lessons-commands.js';
+import { registerKnowledgeCommands } from './knowledge-commands.js';
+import { registerUmbrellaCommands } from './umbrella-commands.js';
 import { registerFixCommand } from './fix-commands.js';
 import { registerProofsCommand } from './verify-proofs-commands.js';
 import { registerApiCommand, registerE2ECommand, runE2ECommand } from './verify-commands.js';
@@ -168,6 +175,74 @@ interface RunStageArgs {
   ensureTask: () => Promise<ExecutionRecord>;
 }
 
+/**
+ * Monta o "pacote de contexto barato" de uma etapa: mapa direcional
+ * (knowledge), subgrafo focado (graphify explain/affected), lições e o
+ * recorte do repo-map. Cada bloco tem teto; ausência de qualquer um devolve
+ * string vazia e a etapa segue — nunca quebra por causa de contexto.
+ */
+async function cheapContextFor(
+  session: Session,
+  stage: StageName,
+  task: ExecutionRecord,
+  userText: string,
+): Promise<{ knowledge?: string; graph?: string; lessons?: string; map?: string }> {
+  const cwd = session.env.cwd;
+  const cfg = session.local.config as {
+    knowledge?: KnowledgeConfig;
+    graphify?: GraphifyConfig;
+    lessons?: { dir?: string; index?: string; maxPerPrompt?: number; maxTokens?: number };
+  };
+  const arquivos = task.filesChanged ?? [];
+  const objetivo = `${task.description ?? ''} ${userText}`.trim();
+
+  let knowledge: string | undefined;
+  if (cfg.knowledge?.enabled !== false) {
+    const bloco = new KnowledgeRouter(cwd, cfg.knowledge ?? {}).blockFor(objetivo, arquivos);
+    if (bloco) knowledge = bloco;
+  }
+
+  let graph: string | undefined;
+  if (cfg.graphify?.enabled !== false) {
+    const gq = new GraphQuery(cwd, cfg.graphify ?? {});
+    const gc = new GraphContext(gq, {});
+    const bloco = await gc.blockFor(objetivo);
+    if (bloco) graph = bloco;
+  }
+
+  let lessons: string | undefined;
+  try {
+    const store = new LessonStore(cwd, {
+      dir: cfg.lessons?.dir,
+      indexPath: cfg.lessons?.index,
+    });
+    const retriever = new LessonRetriever(store, {
+      maxPerPrompt: cfg.lessons?.maxPerPrompt,
+      maxTokens: cfg.lessons?.maxTokens,
+    });
+    const bloco = retriever.blockFor(objetivo, arquivos);
+    if (bloco) lessons = bloco;
+  } catch {
+    // sem lições legíveis: segue sem o bloco
+  }
+
+  let map: string | undefined;
+  if (stageUsesRepoMap(stage)) {
+    try {
+      map = RepoIndex.readOrRefresh(cwd);
+    } catch {
+      map = undefined;
+    }
+  }
+
+  return { knowledge, graph, lessons, map };
+}
+
+/** Só as etapas que decidem "onde atuar" recebem o mapa estrutural completo. */
+function stageUsesRepoMap(stage: StageName): boolean {
+  return stage === 'plan' || stage === 'spec' || stage === 'design' || stage === 'constraints';
+}
+
 async function runStage(args: RunStageArgs): Promise<void> {
   const { env, flags, stage, taskId, userText } = args;
   const session = buildSession(env, flags, stage);
@@ -181,7 +256,14 @@ async function runStage(args: RunStageArgs): Promise<void> {
   }
 
   const usesTools = stageUsesTools(stage);
-  const systemPrompt = session.assembler.buildSystemPrompt(stage, task, { hasTools: usesTools });
+  const cheap = await cheapContextFor(session, stage, task, userText);
+  const systemPrompt = session.assembler.buildSystemPrompt(stage, task, {
+    hasTools: usesTools,
+    knowledge: cheap.knowledge,
+    graph: cheap.graph,
+    lessons: cheap.lessons,
+    objective: `${task.description ?? ''} ${userText}`.trim(),
+  });
   const model = resolveStageModel(stage, session.local.config, env, flags.model);
   const modelFallbacks = resolveStageModelFallbacks(env);
   const tuning = resolveStageTuning(stage, session.local.config);
@@ -405,7 +487,14 @@ export function registerCommands(program: Command, env: AppEnv): void {
       stack.lintCmd = undefined;
     }
 
-    const systemPrompt = session.assembler.buildSystemPrompt('qa', task, { hasTools: true });
+    const cheap = await cheapContextFor(session, 'qa', task, '');
+    const systemPrompt = session.assembler.buildSystemPrompt('qa', task, {
+      hasTools: true,
+      knowledge: cheap.knowledge,
+      graph: cheap.graph,
+      lessons: cheap.lessons,
+      objective: task.description ?? '',
+    });
     const orchestrator = new Orchestrator();
     const maxIterations = opts.maxIterations
       ? Number(opts.maxIterations)
@@ -647,6 +736,8 @@ export function registerCommands(program: Command, env: AppEnv): void {
   asModels(ops.command('models'));
   asDashboard(ops.command('dashboard'));
   registerLessonsCommands(ops);
+  registerKnowledgeCommands(ops);
+  registerUmbrellaCommands(ops);
 
 
   // ── Nomes antigos (ocultos): funcionam, avisam e saem na próxima versão ────

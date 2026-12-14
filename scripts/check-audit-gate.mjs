@@ -208,6 +208,77 @@ if (!existsSync(LAUDO_REAL) || !existsSync(PLANO_REAL)) {
   ok('renderGate mostra ⛔ quando reprova', renderGate(semEscuro).startsWith('⛔'));
 }
 
+// ── família adjacent: fluxo vizinho sem CT (o caso do 61321) ──────────────
+// A demanda gravou `cardsStore.capacitiesCard.capacityType`, estado lido em
+// outra etapa, e nenhum CT tocou troca de curso/reentrada. O gate precisa
+// reprovar isso — e só quando o alvo pedir (default desligado).
+const { evaluateAdjacentCoverage } = await import(
+  path.join(RAIZ, 'dist', 'audit', 'AdjacentCoverage.js')
+);
+
+const simboloStore = {
+  name: 'stepsCards',
+  file: 'src/views/.../step-five/CapacitiesCard.vue',
+  kind: 'shared-state',
+  consumers: [
+    'src/views/.../courses/CoursesWithProfileCommitteeTable.vue:56',
+    'src/views/.../step-five/CapacitiesTabs.vue:50',
+  ],
+};
+
+const semCaso = evaluateAdjacentCoverage({ symbols: [simboloStore], cases: [], requiredFor: ['shared-state'] });
+ok('store compartilhado sem CT vira pendência', semCaso.length === 1 && semCaso[0].kind === 'adjacent', JSON.stringify(semCaso));
+ok('a pendência nomeia o símbolo', semCaso[0]?.subject === 'stepsCards', semCaso[0]?.subject);
+ok('a pendência cita o consumidor', /CoursesWithProfileCommitteeTable/.test(semCaso[0]?.detail ?? ''));
+
+const comCaso = evaluateAdjacentCoverage({
+  symbols: [simboloStore],
+  cases: [{ id: 'CT-011', text: 'troca de curso reseta o stepsCards e nao vaza capacityType' }],
+  requiredFor: ['shared-state'],
+});
+ok('CT que cita o símbolo satisfaz a exigência', comCaso.length === 0, JSON.stringify(comCaso));
+
+const casoPorConsumidor = evaluateAdjacentCoverage({
+  symbols: [simboloStore],
+  cases: [{ id: 'CT-012', text: 'reentrada na Etapa 5 via CapacitiesTabs mantem a aba' }],
+  requiredFor: ['shared-state'],
+});
+ok('CT que cita o consumidor também satisfaz', casoPorConsumidor.length === 0, JSON.stringify(casoPorConsumidor));
+
+ok(
+  'default desligado não cobra nada',
+  evaluateAdjacentCoverage({ symbols: [simboloStore], cases: [], requiredFor: [] }).length === 0,
+);
+ok(
+  'não cobra tipo que o alvo não pediu',
+  evaluateAdjacentCoverage({ symbols: [{ ...simboloStore, kind: 'duplicate-name' }], cases: [], requiredFor: ['shared-state'] }).length === 0,
+);
+ok(
+  'n/a com motivo dispensa o símbolo',
+  evaluateAdjacentCoverage({
+    symbols: [simboloStore],
+    cases: [],
+    requiredFor: ['shared-state'],
+    waived: [{ item: 'stepsCards', reason: 'store não persiste entre etapas neste fluxo' }],
+  }).length === 0,
+);
+ok(
+  'símbolo sem consumidor externo não vira pendência',
+  evaluateAdjacentCoverage({
+    symbols: [{ ...simboloStore, consumers: ['src/views/.../step-five/CapacitiesCard.vue:10'] }],
+    cases: [],
+    requiredFor: ['shared-state'],
+  }).length === 0,
+);
+ok(
+  'nome duplicado é cobrado quando pedido',
+  evaluateAdjacentCoverage({
+    symbols: [{ name: 'SubfunctionsTabs', file: 'src/.../step-five/SubfunctionsTabs.vue', kind: 'duplicate-name', consumers: ['src/.../step-six/SubFunctionsTabs.vue:5'] }],
+    cases: [],
+    requiredFor: ['duplicate-name'],
+  }).length === 1,
+);
+
 if (falhas.length > 0) {
   console.error(`\ncheck-audit-gate: ${falhas.length} falha(s)`);
   for (const f of falhas) console.error(`  - ${f}`);
