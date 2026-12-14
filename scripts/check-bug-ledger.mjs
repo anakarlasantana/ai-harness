@@ -54,6 +54,30 @@ l2 = L.retest(l2, 'BUG-001', { status: 'fail', evidence: 'ct-005 falhou ainda' }
 ok('retest fail => reteste-falhou (reabre)', l2.bugs[0].status === 'reteste-falhou', l2.bugs[0].status);
 ok('openBugs inclui o reaberto', L.openBugs(l2).length === 1);
 
+// ── syncBugsWithResults: fail → bug (com fila) → reteste → fecha ───────────
+let s = { id: '70154', bugs: [] };
+const sr1 = L.syncBugsWithResults(s, [{ ct: 'CT-004', status: 'fail', evidence: 'AssertionError: x' }], {
+  queueFor: (ct) => (ct === 'CT-004' ? 'Backend' : undefined),
+});
+ok('sync: fail cria bug com queue da filha', sr1.ledger.bugs.length === 1 && sr1.ledger.bugs[0].queue === 'Backend', JSON.stringify(sr1.ledger.bugs));
+ok('sync: transição reportada (aberto)', sr1.changes[0]?.transition === 'aberto', JSON.stringify(sr1.changes));
+
+// bug em aguardando-reteste + CT passou COM evidência => fecha
+let s2 = L.markAwaitingRetest(sr1.ledger, sr1.ledger.bugs[0].id);
+const sr2 = L.syncBugsWithResults(s2, [{ ct: 'CT-004', status: 'pass', evidence: 'ct-004 rodada2 ok' }]);
+ok('sync: reteste com pass+evidência fecha', sr2.ledger.bugs[0].status === 'reteste-passou', sr2.ledger.bugs[0].status);
+ok('sync: transição reteste-passou', sr2.changes[0]?.transition === 'reteste-passou', JSON.stringify(sr2.changes));
+
+// bug em aguardando-reteste + CT AINDA falhou => reabre
+let s3 = L.markAwaitingRetest({ id: '70154', bugs: [sr1.ledger.bugs[0]] }, sr1.ledger.bugs[0].id);
+const sr3 = L.syncBugsWithResults(s3, [{ ct: 'CT-004', status: 'fail', evidence: 'ainda falha' }]);
+ok('sync: reteste com fail reabre', sr3.ledger.bugs[0].status === 'reteste-falhou', sr3.ledger.bugs[0].status);
+
+// bug aberto (não em reteste) cujo CT passou NÃO fecha sozinho
+let s4 = { id: '70154', bugs: [sr1.ledger.bugs[0]] };
+const sr4 = L.syncBugsWithResults(s4, [{ ct: 'CT-004', status: 'pass', evidence: 'passou' }]);
+ok('sync: aberto + pass NÃO fecha sem reteste declarado', sr4.ledger.bugs[0].status === 'aberto', sr4.ledger.bugs[0].status);
+
 // render
 ok('render cita o bug', /BUG-001/.test(L.renderBugLedger(ledger)));
 

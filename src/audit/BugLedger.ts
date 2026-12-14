@@ -211,3 +211,65 @@ export function renderBugLedger(ledger: BugLedgerFile): string {
   }
   return l.join('\n');
 }
+
+/**
+ * Aplica os resultados de CT ao ledger (o elo `fail → bug → reteste`).
+ *
+ * - CT com `fail` sem bug aberto => registra (com a `queue` da task filha);
+ * - bug aberto cujo CT agora tem `pass` COM evidência => reteste-passou;
+ * - bug aberto cujo CT ainda `fail` => reteste-falhou (se já estava em reteste);
+ * - bug `aguardando-reteste` sem resultado novo => continua aguardando.
+ *
+ * Puro (recebe e devolve o ledger): o CLI só persiste.
+ */
+export interface CaseOutcome {
+  ct: string;
+  status: 'pass' | 'fail' | 'inconclusivo' | 'bloqueado-por-dado' | null;
+  evidence?: string;
+  note?: string;
+}
+
+export function syncBugsWithResults(
+  ledger: BugLedgerFile,
+  outcomes: CaseOutcome[],
+  opts: { queueFor?: (ct: string) => string | undefined } = {},
+): { ledger: BugLedgerFile; changes: { bug: string; ct: string; transition: string }[] } {
+  let atual = ledger;
+  const changes: { bug: string; ct: string; transition: string }[] = [];
+
+  for (const o of outcomes) {
+    const abertoDoCt = atual.bugs.find(
+      (b) => b.ct === o.ct && !['reteste-passou', 'descartado'].includes(b.status),
+    );
+
+    if (o.status === 'fail') {
+      if (!abertoDoCt) {
+        const r = recordFailure(atual, {
+          ct: o.ct,
+          title: `CT ${o.ct} falhou`,
+          where: o.note || `resultado-ct.json#${o.ct}`,
+          evidence: o.evidence ?? o.note,
+          queue: opts.queueFor?.(o.ct),
+        });
+        atual = r.ledger;
+        changes.push({ bug: r.bug.id, ct: o.ct, transition: 'aberto' });
+      } else if (abertoDoCt.status === 'aguardando-reteste') {
+        atual = retest(atual, abertoDoCt.id, { status: 'fail', evidence: o.evidence });
+        changes.push({ bug: abertoDoCt.id, ct: o.ct, transition: 'reaberto (reteste falhou)' });
+      }
+      continue;
+    }
+
+    if (o.status === 'pass' && abertoDoCt && abertoDoCt.status === 'aguardando-reteste') {
+      atual = retest(atual, abertoDoCt.id, { status: 'pass', evidence: o.evidence });
+      const depois = atual.bugs.find((b) => b.id === abertoDoCt.id);
+      changes.push({
+        bug: abertoDoCt.id,
+        ct: o.ct,
+        transition: depois?.status === 'reteste-passou' ? 'reteste-passou' : 'aguardando (sem evidência)',
+      });
+    }
+  }
+
+  return { ledger: atual, changes };
+}

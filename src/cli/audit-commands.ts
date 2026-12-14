@@ -58,7 +58,7 @@ import { readCard, checkCardCoverage, summarizeCardCoverage } from '../audit/Car
 import { evaluateAutonomous, renderAutonomous } from '../audit/AuditAutonomous.js';
 import { runCt, type RunnerDeclaration } from '../audit/CtRunner.js';
 import { resolveAuthorization } from '../audit/AuthorizationFile.js';
-import { recordFailure, readBugLedger, writeBugLedger, renderBugLedger, retest, markAwaitingRetest, openBugs } from '../audit/BugLedger.js';
+import { recordFailure, readBugLedger, writeBugLedger, renderBugLedger, retest, markAwaitingRetest, openBugs, syncBugsWithResults } from '../audit/BugLedger.js';
 import { contentHash, publishToCard, type CallTool } from '../audit/AzureCards.js';
 import {
   DEFAULT_PIXEL_RULES,
@@ -219,6 +219,7 @@ export function registerAuditCommand(verify: Command): void {
     .option('--migrar-auditoria', 'move a auditoria para qa-harness/auditorias/<ID>/ (fonte única)')
     .option('--publicar-card', 'com --auditar: publica os campos no card (exige autorização e MCP ativo)')
     .option('--autonomous', 'ciclo autônomo: deriva o veredito de 3 estados, a próxima ação e o estado dos bugs (0 crédito)')
+    .option('--retest <bugIds...>', 'com --autonomous: marca o(s) bug(s) como aguardando reteste (para o CtRunner retestar)')
     .option('--limpar-legado', 'com --migrar-auditoria: remove as pastas antigas após conferir a cópia')
     .option('--migrate-state <origem>', 'importa estado legado (nunca sobrescreve)')
     .option('--expectations <command...>', 'julga um comando contra as expectativas do alvo (hook)')
@@ -348,6 +349,7 @@ interface AuditFlags {
   migrarAuditoria?: boolean;
   publicarCard?: boolean;
   autonomous?: boolean;
+  retest?: string[];
   limparLegado?: boolean;
   expectations?: string[];
   authorized?: string;
@@ -1759,11 +1761,29 @@ async function runAutonomous(
   opts: AuditFlags,
   auditCfg: AuditCfg,
 ): Promise<void> {
+  const cfgCardDummy = {} as { e2e?: { evidenceDir?: string } };
+
   // 1. Plano → casos obrigatórios (o universo).
   const localizado = localizarPlano(root, auditDir, id);
   const plano = localizado
     ? parseTestPlan(fs.readFileSync(localizado.arquivo, 'utf8'), auditCfg.plan.ctIdPattern)
     : null;
+
+  // 1.0 `--retest BUG-xxx`: marca o bug como AGUARDANDO RETESTE ANTES de
+  // executar (senão o CtRunner não sabe que aquele CT precisa re-rodar).
+  if (opts.retest && opts.retest.length > 0) {
+    let l = readBugLedger(auditDir, id);
+    for (const bugId of opts.retest) {
+      const alvo = bugId === 'all' ? l.bugs.map((b) => b.id) : [bugId];
+      for (const bId of alvo) {
+        if (l.bugs.some((b) => b.id === bId && !['reteste-passou', 'descartado'].includes(b.status))) {
+          l = markAwaitingRetest(l, bId);
+          log.info(`bug ${bId}: marcado como aguardando reteste`);
+        }
+      }
+    }
+    writeBugLedger(auditDir, l);
+  }
 
   // 1.1 Execução autônoma: CT obrigatório sem resultado vira `run` aqui.
   // Usa o que o ALVO declara (`audit.ctTests` / `audit.testCommands` /
@@ -1775,10 +1795,18 @@ async function runAutonomous(
       repos: auditCfg.repos,
       defaultRepo: path.basename(repoPath),
     };
-    const jaExecutados = new Set(readCaseResults(auditDir, auditCfg.run?.resultsFile ?? 'resultado-ct.json').byCase.keys());
-    const pendentes = plano.cases.filter((c) => !jaExecutados.has(c.id));
+    const resultadosAtuais = readCaseResults(auditDir, auditCfg.run?.resultsFile ?? 'resultado-ct.json');
+    const jaExecutados = new Set(resultadosAtuais.byCase.keys());
+    // CTs a executar: os sem resultado + os de bugs em RETESTE (re-executa e
+    // substitui o resultado, para o sync fechar/reabrir com evidência).
+    const ctsDeReteste = new Set(
+      readBugLedger(auditDir, id)
+        .bugs.filter((b) => b.status === 'aguardando-reteste' && b.ct)
+        .map((b) => b.ct as string),
+    );
+    const pendentes = plano.cases.filter((c) => !jaExecutados.has(c.id) || ctsDeReteste.has(c.id));
     if (pendentes.length > 0) {
-      log.info(`executando ${pendentes.length} CT(s) sem resultado (por CT, comando do alvo)...`);
+      log.info(`executando ${pendentes.length} CT(s) (sem resultado ou em reteste; por CT, comando do alvo)...`);
       const entradas: { ct: string; status: string; evidence?: string; note?: string }[] = [];
       for (const c of pendentes) {
         const r = runCt(
@@ -1790,11 +1818,14 @@ async function runAutonomous(
         const icone = r.status === 'pass' ? '✅' : r.status === 'fail' ? '❌' : '⏭️';
         log.info(`  ${icone} ${c.id}: ${r.status}${r.note ? ` (${r.note.slice(0, 60)})` : ''}`);
       }
-      // Preserva os já existentes e acrescenta os novos.
-      const existentes = [...jaExecutados].map((ct) => {
-        const e = resultFor(ct, readCaseResults(auditDir, auditCfg.run?.resultsFile ?? 'resultado-ct.json'));
-        return { ct: e.ct, status: e.status, evidence: e.evidence, note: e.note };
-      });
+      // Preserva os já existentes EXCETO os retestados (substitui).
+      const reexecutados = new Set(entradas.map((e) => e.ct));
+      const existentes = [...jaExecutados]
+        .filter((ct) => !reexecutados.has(ct))
+        .map((ct) => {
+          const e = resultFor(ct, resultadosAtuais);
+          return { ct: e.ct, status: e.status, evidence: e.evidence, note: e.note };
+        });
       writeCaseResults(
         auditDir,
         [...existentes, ...entradas] as Parameters<typeof writeCaseResults>[1],
@@ -1821,19 +1852,42 @@ async function runAutonomous(
   const achados = readFindings(auditDir, auditCfg.run?.findingsFile ?? 'achados.json');
   const findingPriorities = achados.findings.map((f) => f.priority);
 
-  // 4. Falhas viram bug no ledger (deduplicado).
-  let bugs = readBugLedger(auditDir, id);
-  for (const c of cases) {
-    if (c.status === 'fail') {
-      const r = resultFor(c.ct, resultados);
-      bugs = recordFailure(bugs, {
-        ct: c.ct,
-        title: `CT ${c.ct} falhou`,
-        where: r.note || `resultado-ct.json#${c.ct}`,
-        evidence: r.note,
-      }).ledger;
+  // 4. Liga resultados ao ledger de bugs: `fail` novo vira bug COM a fila da
+  // task filha do card (rótulo de papel: `[Backend]` → `Backend`); bug em
+  // `aguardando-reteste` cujo CT agora passou (com evidência) fecha via
+  // RETESTE; se ainda falha, reabre. Elo `fail → bug → fila → reteste` (§4.8/4.9).
+  const specPathParaFila = findSpecPath(root, id);
+  const specDirParaFila = specPathParaFila ? path.dirname(path.join(root, specPathParaFila)) : null;
+  // `readKiroSpec` só lê `requirements.md`; a spec do harness é `requisito.md`.
+  // Sem o guard, um alvo com spec do harness derrubava o `--autonomous` (ENOENT).
+  const specParaFila =
+    specDirParaFila && existsSync(path.join(specDirParaFila, 'requirements.md'))
+      ? readKiroSpec(specDirParaFila)
+      : null;
+  const papeis = (specParaFila?.header.childCards ?? []).map((c) => c.role).filter(Boolean);
+  const queueFor = (ct: string): string | undefined => {
+    const caso = plano?.cases.find((c) => c.id === ct) as { module?: string; type?: string } | undefined;
+    const texto = `${caso?.module ?? ''} ${caso?.type ?? ''}`.toLowerCase();
+    for (const papel of papeis) {
+      if (texto.includes(papel.toLowerCase())) return papel;
     }
-  }
+    if (papeis.length === 1) return papeis[0];
+    return undefined;
+  };
+
+  const ledgerAntes = readBugLedger(auditDir, id);
+  const syncBugs = syncBugsWithResults(
+    ledgerAntes,
+    cases.map((c) => ({
+      ct: c.ct,
+      status: c.status,
+      evidence: resultFor(c.ct, resultados).evidence,
+      note: resultFor(c.ct, resultados).note,
+    })),
+    { queueFor },
+  );
+  for (const ch of syncBugs.changes) log.info(`bug ${ch.bug} (${ch.ct}): ${ch.transition}`);
+  const bugs = syncBugs.ledger;
   writeBugLedger(auditDir, bugs);
 
   // 5. Veredito de 3 estados + próxima ação (derivados de artefato).
@@ -1884,6 +1938,53 @@ async function runAutonomous(
     'utf8',
   );
 
+  // 6.1 Campos de QA do card (missão §10.2): gera os 3 HTML + payload +
+  // comentário a partir dos artefatos (plano, resultado-ct, cobertura), mesmo
+  // que o estado não seja APROVADA — o QA precisa das informações reais. 0 crédito.
+  const artCard = coletarArtefatos(root, auditDir, auditCfg, cfgCardDummy, id);
+  const resultadosCard = readCaseResults(auditDir, auditCfg.run?.resultsFile ?? 'resultado-ct.json');
+  const coberturaCard = evaluatePathCoverage(artCard.plano, {
+    requirePathCoverage: auditCfg.plan.requirePathCoverage,
+    requiredSadPaths: auditCfg.plan.requiredSadPaths,
+    criteria: auditCfg.plan.criteriaFrom === 'spec' ? readCriteriaDeSpec(root, id) : [],
+    waived: [],
+  });
+  const entradasCardAuto = {
+    id,
+    title: undefined,
+    plan: artCard.plano,
+    pathCoverage: coberturaCard,
+    results: [...resultadosCard.byCase.entries()].map(([ct, r]) => ({
+      id: ct,
+      result: r.status,
+      evidence: r.evidence,
+    })),
+    files: [],
+    repos: [{ repo: path.basename(repoPath) }],
+    captures: artCard.capturas.map((c) => c.file),
+    profiles: [],
+    gaps: snap.verdict.blockers,
+    dataNeeds: [],
+    dependencies: [],
+  };
+  const dirCardAuto = path.join(auditDir, 'card');
+  fs.mkdirSync(dirCardAuto, { recursive: true });
+  fs.writeFileSync(path.join(dirCardAuto, 'pre-requisitos.html'), renderPrerequisitos(entradasCardAuto), 'utf8');
+  fs.writeFileSync(path.join(dirCardAuto, 'passos-teste.html'), renderSteps(entradasCardAuto), 'utf8');
+  fs.writeFileSync(path.join(dirCardAuto, 'evidencias.html'), renderEvidencias(entradasCardAuto), 'utf8');
+  fs.writeFileSync(
+    path.join(dirCardAuto, 'payload-update.json'),
+    JSON.stringify(renderCardPayload(entradasCardAuto), null, 2),
+    'utf8',
+  );
+  fs.mkdirSync(path.join(auditDir, 'pacote', 'documentos'), { recursive: true });
+  fs.writeFileSync(
+    path.join(auditDir, 'pacote', 'documentos', 'comentario-card.md'),
+    renderCardComment(entradasCardAuto),
+    'utf8',
+  );
+  log.info(`campos de QA do card em ${path.relative(root, dirCardAuto)}/ (payload-update.json pronto)`);
+
   // 7. APROVADA + --publicar-card: publica (idempotente, exige autorização).
   if (snap.verdict.state === 'APROVADA' && opts.publicarCard) {
     const laudoTxt = fs.existsSync(path.join(auditDir, 'laudo.md'))
@@ -1898,10 +1999,18 @@ async function runAutonomous(
     const callTool: CallTool = async () => {
       throw new Error('MCP não ativo neste processo (rode com o servidor do alvo configurado)');
     };
+    // Publica os campos de QA REAIS (os 3 do CardFields), o comentário técnico
+    // e os anexos (laudo + evidencias.html). Anexos idempotentes pelo hash.
+    const payloadCard = renderCardPayload(entradasCardAuto) as { fields?: Record<string, unknown> };
+    const anexos: { path: string; name: string }[] = [];
+    const laudoAnexo = path.join(auditDir, 'laudo.md');
+    if (fs.existsSync(laudoAnexo)) anexos.push({ path: laudoAnexo, name: 'laudo.md' });
+
     const pub = await publishToCard(auditDir, callTool, {
       workItemId: id,
-      comment: `Auditoria ${snap.verdict.state}: ${snap.verdict.reason}`,
-      fields: {},
+      comment: renderCardComment(entradasCardAuto),
+      fields: payloadCard.fields ?? {},
+      attachments: anexos,
       contentHash: contentHash(laudoTxt, snap.round),
       authorized: autorizado,
     });

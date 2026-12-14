@@ -58,7 +58,7 @@ ausente do CLI).
 | `ai verify audit --visual-matrix` | matriz de evidência: claro/escuro por CT de UI, largura menor, inspeção declarada | relatório | implementado |
 | `ai verify audit --laudo` | laudo consolidado no formato do alvo + resumo para o card | `laudo.md` | implementado |
 | `ai verify audit --gate` | portão: impacto, resultado, inspeção, tema/largura, execução, seções (exit 1 = pendente) | veredito | implementado |
-| `ai verify audit <ID> --autonomous` | ciclo autônomo: veredito de 3 estados (APROVADA/REPROVADA/PENDENTE) com 4 taxas, próxima ação, ledger de bugs e estado da autonomia — exit 0 só em APROVADA | leitura | implementado |
+| `ai verify audit <ID> --autonomous` | ciclo autônomo: veredito de 3 estados (APROVADA/REPROVADA/PENDENTE) com 4 taxas, próxima ação, ledger de bugs (com fila e `--retest <bugId>`) e estado da autonomia — exit 0 só em APROVADA | leitura | implementado |
 | `ai verify audit --state` | grava o estado da demanda em `.harness/state/<ID>.md` | estado | implementado |
 | `ai verify audit --migrate-state <origem>` | importa estado legado para o `.harness` (nunca sobrescreve) | estado | implementado |
 | `ai verify audit --expectations <cmd...>` | julga um comando contra as expectativas do alvo (usado pelo hook) | exit 2 = bloqueado | implementado |

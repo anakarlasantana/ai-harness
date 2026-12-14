@@ -56,6 +56,13 @@ declara em `audit` (o harness não conhece framework):
 Cada execução grava `resultado-ct.json` (`status` + `evidence`), e `fail` vira bug
 em `bugs.json` (`BugLedger`).
 
+O elo `bug → fila → reteste`: quando um CT falha, o `--autonomous` cria o bug em
+`bugs.json` com a **fila da task filha do card** (`[Backend]`/`[Frontend]`);
+`--retest BUG-001` (ou `--retest all`) marca o bug como `aguardando-reteste` e o
+próximo `--autonomous` **re-executa o CT** — só fecha com `pass` + evidência
+(`retest`), se falhar reabre. E gera os 3 campos de QA do card
+(`card/*.html`, `payload-update.json`, `comentario-card.md`) a partir dos artefatos.
+
 Quando a próxima ação é `laudo`, o `--autonomous` **gera o laudo** (0 crédito) a
 partir dos artefatos — veredito de 3 estados, matriz de testes, registro de bugs
 e métricas — e reavalia; a ação `publish` continua exigindo autorização
