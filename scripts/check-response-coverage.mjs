@@ -101,6 +101,13 @@ ok('ResponseCoverage: família ativa listada', rc.activeFamilies.includes('m'));
 const rc2 = rcMod.evaluateResponseCoverage(planoParsed, { families: fam, diff: [] });
 ok('ResponseCoverage: sem diff não reprova', rc2.gaps.length === 0);
 
+// detect em lista: qualquer arquivo do fluxo ativa a família (não só o conversor)
+const famLista = { m: { detect: ['helpers/markdown-to-rich-text-html', 'committee-school-field-text.service'], variants: ['base', 'inicial-nome'] } };
+const rcLista = rcMod.evaluateResponseCoverage(planoParsed, { families: famLista, diff: ['src/domain/x/committee-school-field-text.service.ts'] });
+ok('ResponseCoverage: detect em lista ativa pelo serviço do fluxo', rcLista.gaps.length === 1 && rcLista.gaps[0].subject === 'resposta:inicial-nome', JSON.stringify(rcLista.gaps.map((g) => g.subject)));
+const rcLista2 = rcMod.evaluateResponseCoverage(planoParsed, { families: famLista, diff: ['src/helpers/markdown-to-rich-text-html.ts'] });
+ok('ResponseCoverage: detect em lista ativa pelo conversor', rcLista2.gaps.length === 1);
+
 // gate: responseGaps viram pendência [response]
 const gateReport = gateMod.evaluateGate({
   plan: planoParsed,

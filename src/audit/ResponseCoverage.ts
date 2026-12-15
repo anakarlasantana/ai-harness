@@ -19,10 +19,33 @@ import type { ParsedPlan } from './TestPlanParser.js';
  */
 
 export interface ResponseFamily {
-  /** Fragmento do path (ex.: `helpers/markdown-to-rich-text-html`) que ativa a família. */
-  detect: string;
+  /**
+   * Um ou mais fragmentos/glob do path que **fazem parte do fluxo**. A família
+   * ativa se o diff tocar qualquer um deles. Use a lista com os arquivos de
+   * todos os pontos do fluxo (conversor, serviço, use-case, controller,
+   * componente) — não só o arquivo que nasceu com o rework: o fluxo é
+   * consumido por outros arquivos que a demanda pode alterar.
+   */
+  detect: string | string[];
   /** Classes de equivalência / valor limite / combinação exigidas. */
   variants: string[];
+}
+
+/** Casar um arquivo do diff contra um ou mais padrões do fluxo. */
+export function matchesDetect(arquivo: string, detect: string | string[] | undefined): boolean {
+  const padroes = Array.isArray(detect) ? detect : detect ? [detect] : [];
+  const alvo = arquivo.replace(/\\/g, '/');
+  return padroes.some((p) => {
+    const pad = String(p ?? '').replace(/\\/g, '/');
+    if (!pad) return false;
+    if (pad.includes('*')) {
+      const re = new RegExp(
+        '^' + pad.split('*').map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$',
+      );
+      return re.test(alvo);
+    }
+    return alvo.includes(pad) || alvo.endsWith(pad);
+  });
 }
 
 export interface ResponseGap {
@@ -75,9 +98,7 @@ export function evaluateResponseCoverage(
   const activeFamilies: string[] = [];
 
   for (const [name, fam] of Object.entries(opts.families ?? {})) {
-    const detect = String(fam.detect ?? '');
-    const ativa =
-      diff.length > 0 && diff.some((f) => f.includes(detect) || f.endsWith(detect));
+    const ativa = diff.length > 0 && diff.some((f) => matchesDetect(f, fam.detect));
     if (!ativa) continue;
     activeFamilies.push(name);
 

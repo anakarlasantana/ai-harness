@@ -94,9 +94,11 @@ fixas. Ele **não mede as opções que o fluxo pode devolver**. O rework 72439 (
 inicial em lista, ano no início da linha, regex cúbica, `##Título` sem espaço, crase,
 `~~`, `\\`, lista em bloco de código, `3. III.`).
 
-O eixo é declarado em `audit.plan.responseFamilies` (cada família: `detect` = arquivo
-cujo diff ativa a exigência, e `variants` = as classes) e medido por
-`scripts/check-response-coverage.mjs`:
+O eixo é declarado em `audit.plan.responseFamilies` (cada família: `detect` = o **fluxo** —
+lista de arquivos/globs do conversor, serviço, use-case, controller e componente que
+participam do fluxo; o diff de QUALQUER um ativa a exigência — e `variants` = as classes)
+e medido por `scripts/check-response-coverage.mjs` (ex.: a 71356 só mexe nos consumidores
+do fluxo, não no conversor, e ainda assim precisa cobrir as opções de resposta):
 
 - a coluna `Resposta` do plano cita a variante de cada CT;
 - dispensa `n/a resposta:<variante>: <motivo>`;

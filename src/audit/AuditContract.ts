@@ -222,7 +222,7 @@ export const PlanRuleSchema = z.object({
   responseFamilies: z
     .record(
       z.object({
-        detect: z.string(),
+        detect: z.union([z.string(), z.array(z.string())]),
         variants: z.array(z.string()),
       }),
     )
