@@ -1910,8 +1910,15 @@ async function runAutonomous(
   // partir dos artefatos e reavalia — o `--autonomous` não fica só apontando
   // "laudo pendente"; ele faz o que a próxima ação manda quando o harness tem
   // como (0 crédito). A ação `publish` continua exigindo autorização.
-  if (snap.decision.action === 'laudo') {
-    log.info('gerando o laudo a partir do veredito (0 crédito)...');
+  if (snap.decision.action === 'laudo' || snap.decision.action === 'gate') {
+    // `laudo` e `gate` regeneram o laudo: ele carrega a decisão do portão.
+    // Sem isto, uma correção na causa (ex.: waiver no plano) nunca saía de
+    // `gate` na mesma execução — o `--autonomous` ficaria apontando para sempre.
+    log.info(
+      snap.decision.action === 'laudo'
+        ? 'gerando o laudo a partir do veredito (0 crédito)...'
+        : 'reavaliando o portão (gera o laudo com a decisão do portão)...',
+    );
     runLaudoGate(id, root, auditDir, { ...opts, laudo: true, gate: false }, auditCfg);
     snap = avaliar();
   }
@@ -1930,7 +1937,9 @@ async function runAutonomous(
     JSON.stringify(
       {
         id,
-        round: snap.round,
+        // A rodada avanca quando a acao executou algo (nao `done`): e o que
+        // faz o teto `maxRounds` valer (round nunca subia = loop infinito).
+        round: snap.decision.action === 'done' ? snap.round : snap.round + 1,
         history: [...historico, { round: snap.round, action: snap.decision.action, at: new Date().toISOString() }],
         ...(snap.decision.stop ? { stop: snap.decision.stop } : {}),
         updatedAt: new Date().toISOString(),

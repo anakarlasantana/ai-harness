@@ -50,7 +50,10 @@ export interface SnapshotInput {
 
 /** Comprime "pass"/"fail"/"inconclusivo" num balanço de bugs aguardando reteste. */
 function awaitingRetestCount(bugs: BugLedgerFile): number {
-  return openBugs(bugs).filter((b) => ['aguardando-reteste', 'reteste-falhou', 'em-correcao', 'aberto'].includes(b.status)).length;
+  // So `aguardando-reteste` (a correcao foi entregue e o CT precisa re-rodar).
+  // `aberto` e um bug sem correcao: nao e reteste, e incluí-lo fazia o
+  // `nextAction` pedir `retest` para sempre (sem nada para executar).
+  return openBugs(bugs).filter((b) => b.status === 'aguardando-reteste').length;
 }
 
 /** Lê o estado de rodada gravado (para não virar loop). */

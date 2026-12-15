@@ -84,6 +84,22 @@ ok('snapshot: laudo velho → ação laudo', snap.decision.action === 'laudo', s
 writeFileSync(path.join(ws, 'laudo.md'), '# laudo novo\n\n## Portão\nok');
 snap = evaluateAutonomous({ id: '99999', auditDir: ws, cases, requirements: ['R1'] });
 ok('snapshot: laudo novo → não pede laudo de novo', snap.decision.action !== 'laudo', snap.decision.action);
+// ── 10. awaitingRetest so conta `aguardando-reteste` (nao `aberto`) ─────────
+const wsB = mkdtempSync(path.join(tmpdir(), 'harness-auto-bugs-'));
+writeFileSync(path.join(wsB, 'impacto.md'), '# i');
+writeFileSync(path.join(wsB, 'resultado-ct.json'), JSON.stringify([{ ct: 'CT-001', status: 'fail', evidence: 'x' }]));
+writeFileSync(path.join(wsB, 'laudo.md'), '# l');
+writeFileSync(path.join(wsB, 'bugs.json'), JSON.stringify({ id: '99999', bugs: [{ id: 'BUG-001', ct: 'CT-001', status: 'aberto', title: 't', where: 'w', severity: 'P2', origin: 'produto', demand: '99999', retestAttempts: 0, createdAt: 'x', updatedAt: 'x' }] }));
+const snapAberto = evaluateAutonomous({ id: '99999', auditDir: wsB, cases: [{ ct: 'CT-001', status: 'fail' }], requirements: ['R1'] });
+ok('bug aberto NAO faz awaitingRetest', snapAberto.awaitingRetest === 0, String(snapAberto.awaitingRetest));
+ok('bug aberto NAO vira acao retest', snapAberto.decision.action !== 'retest', snapAberto.decision.action);
+
+writeFileSync(path.join(wsB, 'bugs.json'), JSON.stringify({ id: '99999', bugs: [{ id: 'BUG-001', ct: 'CT-001', status: 'aguardando-reteste', title: 't', where: 'w', severity: 'P2', origin: 'produto', demand: '99999', retestAttempts: 0, createdAt: 'x', updatedAt: 'x' }] }));
+const snapAwait = evaluateAutonomous({ id: '99999', auditDir: wsB, cases: [{ ct: 'CT-001', status: 'fail' }], requirements: ['R1'] });
+ok('bug aguardando-reteste => awaitingRetest 1', snapAwait.awaitingRetest === 1, String(snapAwait.awaitingRetest));
+ok('bug aguardando-reteste => acao retest', snapAwait.decision.action === 'retest', snapAwait.decision.action);
+rmSync(wsB, { recursive: true, force: true });
+
 rmSync(ws, { recursive: true, force: true });
 
 if (falhas.length === 0) {
