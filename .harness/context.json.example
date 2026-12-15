@@ -106,6 +106,11 @@
     // Orçamento: sem teto, o agente reexecuta até "passar".
     "budget": { "runsPerRound": 3, "command": "<comando dos specs>", "isolation": "per-ct" },
 
+    // Auto-baseline (0 crédito): quando a execução falha, compara a saída com a
+    // worktree da base (repos.<repo>.baselineTest) e grava o KB do que JÁ falha
+    // na base. Só grava o pré-existente; o que só falha no head NÃO grava.
+    "autoBaseline": { "enabled": true, "expiraDias": 14, "maxPerRun": 10 },
+
     "plan": { "ctIdPattern": "CT-\\d{3}", "types": ["API", "UI", "UI/Negativo", "Regressão", "Estático"] },
 
     "laudo": {

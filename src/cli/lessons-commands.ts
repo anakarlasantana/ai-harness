@@ -393,10 +393,12 @@ export function registerLessonsCommands(ops: Command): void {
       const destinoBase = opts.dir ?? path.join(raiz, '.kiro', 'agents');
       const lessons = path.join(process.cwd(), cfg.lessons?.index ?? '.harness/memory/LESSONS.md');
       const knowledge = path.join(raiz, '.harness', 'knowledge', 'index.json');
+      const baseline = path.join(process.cwd(), '.harness', 'memory', 'KNOWN-BASELINE.md');
       const sync = new KiroAgentSync(cfg.agents, {
         workspaceRoot: raiz,
         lessonFiles: [lessons],
         knowledgeFiles: [knowledge],
+        baselineFiles: [baseline],
       });
       const arquivos = sync.plan();
 

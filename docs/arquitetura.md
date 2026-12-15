@@ -99,6 +99,10 @@ revisão deste código) mostrou o risco de presumir:
 | `memory/LessonStore` + `LessonRetriever` | memória episódica e semântica, com teto por prompt | 1 |
 | `memory/LessonPromoter` | lição → artefato executável (`promote`) | 1 |
 | `memory/LessonImprover` | lição repetida **sem** prevenção → sugestão de check (`improve`) | 1 |
+| `memory/KnownBaseline` | condição conhecida da base: o que já falha e NÃO se revalida (com prova e prazo) | 0 |
+| `memory/AutoBaseline` | assinatura da saída + head×base → grava o KB só do pré-existente (0 crédito) | 0 |
+| `memory/MemoryDebrief` | camada inferencial: modelo barato do projeto propõe candidatos em `pending/` (só aprova humano) | custo |
+| `memory/SessionAuto` | memória automática por sessão (hook `Stop`): achado com causa/bug fechado → lição; idempotente por hash dos artefatos | 0 |
 | `context/ProseAuditor` + `audit/ProseGate` | prosa → lint; dívida medida no laudo | 1 |
 | `context/AgentAllocator` | agente + modelo por etapa, **com trava de qualidade** | custo |
 | `spec/KiroSpec` + `DemandContext` | spec do Kiro e tipo de demanda do ADO | 1 |
@@ -196,6 +200,7 @@ centraliza, conferindo a contagem de arquivos e preservando o legado com
 | `AzureCards` | publica no card via MCP de forma idempotente e só com autorização — campos, comentário e anexos |
 | `AuditAutonomous` | agrega os artefatos → veredito + próxima ação + bugs (o cérebro do `--autonomous`) |
 | `CtRunner` | executa um CT com o comando que o ALVO declara (`audit.ctTests` / `testCommands` / `repos.<repo>.test`); sem declaração → inconclusivo |
+| `AutoBaselineAudit` | passo 2.1 do `ai verify audit`: compara a saída do head com a da base e grava o KB do que **já falha na base** (0 crédito); o que só falha no head NÃO grava |
 | `AuthorizationFile` | a autorização vem do USUÁRIO (arquivo que o hook grava da frase), não do agente; `--authorized` só vale em TTY humano |
 ## 6. Definição de pronto (executável, não em prosa)
 

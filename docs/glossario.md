@@ -76,6 +76,18 @@ ausente do CLI).
 | `ai ops lessons audit` | aponta lições incompletas e candidatas a promoção | relatório | implementado |
 | `ai ops lessons improve` | fila de melhoria: lição repetida sem prevenção vira **sugestão de check** (`--strict` = gate) | relatório | implementado |
 | `ai ops lessons relevant <objetivo>` | mostra o bloco que seria injetado no prompt | leitura | implementado |
+| `ai ops baseline list` | lista as condições conhecidas da base (ativa/expirada) | leitura | implementado |
+| `ai ops baseline add` | registra uma condição pré-existente (exige `prova` e `expira`) | `.harness/memory/baseline/` | implementado |
+| `ai ops baseline check` | gate: reprova condição sem prova, sem prazo ou expirada (`--strict` = exit 1) | relatório | implementado |
+| `ai ops baseline match <repo> <ferramenta>` | casa a saída de um comando (stdin) com o KB: o que é pré-existente | leitura | implementado |
+| `ai ops baseline prompt <repo>` | mostra o bloco "NÃO revalidar" que iria ao prompt | leitura | implementado |
+| `ai ops memory check` | gate: KB expirado/sem prova e lição incompleta repetida (`--strict` = exit 1) | relatório | implementado |
+| `ai ops memory gc` | consolidação (0 crédito): aposenta KB expirado (`--apply` grava), aponta lição repetida | `.harness/memory/` | implementado |
+| `ai ops memory debrief <id>` | modelo barato do projeto (etapa `debrief`) propõe candidatos de memória em `pending/` (nunca ativa) | `.harness/memory/pending/` | implementado |
+| `ai ops memory pending` | lista os candidatos aguardando aprovação | leitura | implementado |
+| `ai ops memory approve <id>` | promove um candidato de `pending/` para a memória ativa (lesson ou baseline) | `.harness/memory/` | implementado |
+| `ai ops memory reject <id>` | descarta um candidato de `pending/` | — | implementado |
+| `ai ops memory auto` | memória automática da sessão (hook `Stop`): grava sem aprovação o que há em artefato; idempotente por hash; `--inicio` = SessionStart | `.harness/memory/`, `.harness/state/memory-auto.json` | implementado |
 | `ai ops knowledge build` | gera `.harness/knowledge/` a partir do grafo (0 crédito) | `.harness/knowledge/` | implementado |
 | `ai ops knowledge show <objetivo>` | mostra o mapa direcional que seria injetado para um objetivo | leitura | implementado |
 | `ai ops knowledge check` | valida o knowledge (ausente/vazio/link quebrado reprova) | relatório | implementado |

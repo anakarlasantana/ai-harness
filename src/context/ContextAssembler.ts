@@ -50,6 +50,7 @@ export class ContextAssembler {
     options: {
       hasTools?: boolean;
       lessons?: string;
+      baseline?: string;
       knowledge?: string;
       graph?: string;
       /** Objetivo da task — filtra o guia de estilo por seção relevante. */
@@ -75,6 +76,13 @@ export class ContextAssembler {
     // conhecimento acumulado e não convenção — e são o que evita repetir erro.
     if (options.lessons && options.lessons.trim().length > 0) {
       parts.push(options.lessons.trim());
+    }
+
+    // Condições conhecidas da base: NÃO revalidar. Entra logo após as lições
+    // porque é a mesma natureza (memória) — evita o loop de "rodar e concluir
+    // que não é do diff" que custou ~98 créditos na 71356.
+    if (options.baseline && options.baseline.trim().length > 0) {
+      parts.push(options.baseline.trim());
     }
 
     // Rework: inject the entire rework/bug timeline for full context recovery.

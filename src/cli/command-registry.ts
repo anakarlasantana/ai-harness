@@ -20,6 +20,7 @@ import { GraphQuery, type GraphifyConfig } from '../context/GraphQuery.js';
 import { GraphContext } from '../context/GraphContext.js';
 import { LessonRetriever } from '../memory/LessonRetriever.js';
 import { LessonStore } from '../memory/LessonStore.js';
+import { KnownBaselineStore } from '../memory/KnownBaseline.js';
 import { STAGE_CONFIG, type StageName } from '../context/stages.js';
 import { log } from '../core/logger.js';
 import type { ExecutionRecord } from '../core/ExecutionRecord.js';
@@ -40,6 +41,8 @@ import {
 import type { LLMProvider } from '../providers/LLMProvider.js';
 import { startDashboard } from './dashboard-server.js';
 import { registerLessonsCommands } from './lessons-commands.js';
+import { registerBaselineCommands } from './baseline-commands.js';
+import { registerMemoryCommands } from './memory-commands.js';
 import { registerKnowledgeCommands } from './knowledge-commands.js';
 import { registerUmbrellaCommands } from './umbrella-commands.js';
 import { registerFixCommand } from './fix-commands.js';
@@ -186,12 +189,13 @@ async function cheapContextFor(
   stage: StageName,
   task: ExecutionRecord,
   userText: string,
-): Promise<{ knowledge?: string; graph?: string; lessons?: string; map?: string }> {
+): Promise<{ knowledge?: string; graph?: string; lessons?: string; baseline?: string; map?: string }> {
   const cwd = session.env.cwd;
   const cfg = session.local.config as {
     knowledge?: KnowledgeConfig;
     graphify?: GraphifyConfig;
     lessons?: { dir?: string; index?: string; maxPerPrompt?: number; maxTokens?: number };
+    baseline?: { dir?: string; index?: string; maxTokens?: number };
   };
   const arquivos = task.filesChanged ?? [];
   const objetivo = `${task.description ?? ''} ${userText}`.trim();
@@ -226,6 +230,22 @@ async function cheapContextFor(
     // sem lições legíveis: segue sem o bloco
   }
 
+  // Condições conhecidas da base (o que já falha e NÃO revalidar). O repo sai
+  // dos arquivos alterados (primeiro segmento) — sem repo, o bloco só entra
+  // com termo em comum e evita vazar para toda task.
+  let baseline: string | undefined;
+  try {
+    const repo = repoFromFiles(arquivos);
+    const store = new KnownBaselineStore(cwd, {
+      dir: cfg.baseline?.dir,
+      indexPath: cfg.baseline?.index,
+    });
+    const bloco = store.blockFor(repo, objetivo, cfg.baseline?.maxTokens);
+    if (bloco) baseline = bloco;
+  } catch {
+    // sem baseline legível: segue sem o bloco
+  }
+
   let map: string | undefined;
   if (stageUsesRepoMap(stage)) {
     try {
@@ -235,7 +255,16 @@ async function cheapContextFor(
     }
   }
 
-  return { knowledge, graph, lessons, map };
+  return { knowledge, graph, lessons, baseline, map };
+}
+
+/** Repo de uma task: primeiro segmento de um caminho `sin.frontend/...`. */
+function repoFromFiles(arquivos: string[]): string | undefined {
+  for (const a of arquivos) {
+    const seg = a.split('/')[0];
+    if (seg && /^(sin\.|kanban|app)/i.test(seg)) return seg;
+  }
+  return undefined;
 }
 
 /** Só as etapas que decidem "onde atuar" recebem o mapa estrutural completo. */
@@ -262,6 +291,7 @@ async function runStage(args: RunStageArgs): Promise<void> {
     knowledge: cheap.knowledge,
     graph: cheap.graph,
     lessons: cheap.lessons,
+    baseline: cheap.baseline,
     objective: `${task.description ?? ''} ${userText}`.trim(),
   });
   const model = resolveStageModel(stage, session.local.config, env, flags.model);
@@ -736,6 +766,8 @@ export function registerCommands(program: Command, env: AppEnv): void {
   asModels(ops.command('models'));
   asDashboard(ops.command('dashboard'));
   registerLessonsCommands(ops);
+  registerBaselineCommands(ops);
+  registerMemoryCommands(ops);
   registerKnowledgeCommands(ops);
   registerUmbrellaCommands(ops);
 

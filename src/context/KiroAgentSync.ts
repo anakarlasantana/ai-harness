@@ -58,6 +58,8 @@ export interface SyncOptions {
   lessonFiles?: string[];
   /** Mapa direcional do alvo (`.harness/knowledge/index.json`), se existir. */
   knowledgeFiles?: string[];
+  /** Condições conhecidas da base (`.harness/memory/KNOWN-BASELINE.md`), se existir. */
+  baselineFiles?: string[];
   /** Prefixo dos nomes, para não colidir com agentes existentes. */
   prefix?: string;
 }
@@ -198,6 +200,12 @@ export class KiroAgentSync {
 
     // Mapa direcional: o agente lê o índice antes de abrir arquivo em massa.
     for (const extra of this.options.knowledgeFiles ?? []) {
+      if (fs.existsSync(extra)) recursos.push(`file://${extra}`);
+    }
+
+    // Condições conhecidas da base: o chat também não deve revalidar o que já
+    // é pré-existente (mesmo arquivo que o `ai` CLI injeta no prompt).
+    for (const extra of this.options.baselineFiles ?? []) {
       if (fs.existsSync(extra)) recursos.push(`file://${extra}`);
     }
 

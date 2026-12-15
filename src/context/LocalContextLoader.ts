@@ -80,6 +80,28 @@ const LocalConfigSchema = z.object({
     })
     .optional(),
 
+  // ── Condições conhecidas da base (o que já falha e NÃO revalidar) ──────────
+  // Análogo a `lessons`, mas para condição do ambiente/base: exige prova e
+  // prazo (`expira_em`). O store vive em `.harness/memory/baseline/`.
+  baseline: z
+    .object({
+      enabled: z.boolean().optional(),
+      dir: z.string().optional(),
+      index: z.string().optional(),
+      maxTokens: z.number().int().positive().optional(),
+      /** Camada inferencial (modelo barato do projeto → candidatos em pending/). */
+      debrief: z
+        .object({
+          enabled: z.boolean().optional(),
+          model: z.string().optional(),
+          maxTokens: z.number().int().positive().optional(),
+          /** `true` = o hook `Stop` chama o debrief automaticamente (1 chamada/auditoria nova). */
+          auto: z.boolean().optional(),
+        })
+        .optional(),
+    })
+    .optional(),
+
   // ── Knowledge graph (consultado antes de ler arquivos) ────────────────────
   graphify: z
     .object({

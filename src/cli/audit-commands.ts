@@ -77,6 +77,8 @@ import { EvidenceCollector, type EvidenceItem } from '../engine/EvidenceCollecto
 import { checkBaseBranches, type BaseBranchReport } from '../engine/BaseBranchCheck.js';
 import { changedLines, filterToChanged, parseEslintJson, parseTscOutput, type Finding } from '../engine/ChangedLines.js';
 import { parseFailedTestFiles, runOnBaseline, type BaselineResult } from '../engine/BaselineCompare.js';
+import { runAutoBaseline, listDiffFiles, expiraEmDias, provaPadrao } from '../audit/AutoBaselineAudit.js';
+import { LessonStore } from '../memory/LessonStore.js';
 import {
   buildLaudo,
   decide,
@@ -894,6 +896,39 @@ async function runBudget(
   console.log(res.output.split('\n').slice(-25).join('\n'));
   console.log(describeBudget(gravado.log, auditCfg.budget.runsPerRound));
   log.info(`demanda ${id} · ${gravado.counted ? 'execução contada' : 'execução NÃO contada (sem teste)'}`);
+
+  // 2.1 auto-baseline: a execução falhou E o comando é de teste → compara a
+  // saída com a worktree da base e grava o KB do que JÁ falha na base.
+  // 0 crédito (é comparação de texto) e só grava o que a base também falha.
+  if (res.code !== 0 && auditCfg.autoBaseline.enabled) {
+    const repo = path.basename(repoPath);
+    const declarado = auditCfg.repos?.[repo];
+    const baselineCommand = declarado?.baselineTest ?? null;
+    if (!baselineCommand) {
+      log.info('  auto-baseline: repo sem `audit.repos.<repo>.baselineTest` — comparação com a base pulada');
+    } else {
+      const patterns = auditCfg.baseBranches ?? ['develop', 'feature/sprint-*'];
+      const branchAtual = await git(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD']).catch(() => 'HEAD');
+      const relBase = await checkBaseBranches(repoPath, branchAtual, patterns, {}).catch(() => ({ closest: undefined }));
+      const baseRef = opts.base ?? relBase.closest ?? patterns[0] ?? 'develop';
+      const r = await runAutoBaseline({
+        root,
+        repoPath,
+        repo,
+        ferramenta: 'test',
+        output: res.output,
+        baselineCommand,
+        baseRef,
+        prova: provaPadrao(path.relative(root, auditDir)),
+        expiraEm: expiraEmDias(auditCfg.autoBaseline.expiraDias),
+        diffFiles: listDiffFiles(repoPath, baseRef),
+        escopo: auditCfg.autoBaseline.escopo ?? baseRef,
+        maxPerRun: auditCfg.autoBaseline.maxPerRun,
+      });
+      if (r.motivo) log.info(`  auto-baseline: ${r.motivo}`);
+    }
+  }
+
   if (res.code !== 0) process.exitCode = res.code;
 }
 
@@ -1928,6 +1963,29 @@ async function runAutonomous(
   for (const ch of syncBugs.changes) log.info(`bug ${ch.bug} (${ch.ct}): ${ch.transition}`);
   const bugs = syncBugs.ledger;
   writeBugLedger(auditDir, bugs);
+
+  // 4.1 Lição-candidata automática: bug que fechou por reteste é um defeito
+  // que já foi corrigido — vira lição `incompleta` (sem prevenção) e entra na
+  // fila do `ai ops lessons improve` para virar check. 0 crédito.
+  // Só cria se não existir lição com a mesma causa (o `capture` deduplica).
+  for (const ch of syncBugs.changes) {
+    if (!/reteste-passou/i.test(ch.transition)) continue;
+    const bug = bugs.bugs.find((b) => b.id === ch.bug);
+    if (!bug || bug.origin === 'ambiente' || bug.origin === 'dado') continue;
+    try {
+      const store = new LessonStore(root);
+      const r = store.capture({
+        sintoma: bug.title,
+        causaRaiz: bug.rootCause ?? bug.title,
+        origem: `${id}/${bug.id}`,
+        arquivos: bug.where ? [bug.where] : [],
+        tags: ['bug', 'reteste-passou'],
+      });
+      log.info(`  lição candidata: ${r.id}${r.repetida ? ' (ocorrência++)' : ''} — corrija a causa e rode \`ai ops lessons improve\``);
+    } catch (err) {
+      log.warn(`  lição candidata falhou (${bug.id}): ${(err as Error).message}`);
+    }
+  }
 
   // 5. Veredito de 3 estados + próxima ação (derivados de artefato).
   const avaliar = () =>

@@ -158,6 +158,24 @@ export const BudgetRuleSchema = z.object({
   log: z.string().default('execucoes.log'),
 });
 
+/**
+ * Auto-baseline: ao executar a auditoria, o harness compara a saída do head com
+ * a da base (worktree da sprint) e grava o KB do que JÁ falha na base (0 crédito).
+ * Só grava o que a base também falha; nunca infere por ausência.
+ */
+export const AutoBaselineRuleSchema = z.object({
+  enabled: z.boolean().default(false),
+  /** Prazo default (dias) das entradas gravadas automaticamente. */
+  expiraDias: z.number().int().positive().default(14),
+  /** Teto de entradas novas por execução (acima disso vira 1 entrada resumo). */
+  maxPerRun: z.number().int().positive().default(10),
+  /**
+   * Repo × ferramenta → comando da base. Usado quando o alvo não declara
+   * `audit.repos[repo].baselineTest`; o default é rodar `baselineTest` do repo.
+   */
+  escopo: z.string().optional(),
+});
+
 /** Formato do plano de testes do alvo. */
 export const PlanRuleSchema = z.object({
   template: z.string().optional(),
@@ -405,6 +423,7 @@ export const AuditContractSchema = z
     impact: ImpactRuleSchema.optional(),
     visual: VisualRuleSchema.optional(),
     budget: BudgetRuleSchema.optional(),
+    autoBaseline: AutoBaselineRuleSchema.optional(),
     plan: PlanRuleSchema.optional(),
     package: PackageRuleSchema.optional(),
     auditDir: AuditDirRuleSchema.optional(),
@@ -425,6 +444,7 @@ export type ResolvedAuditContract = AuditContract & {
   impact: z.infer<typeof ImpactRuleSchema>;
   visual: z.infer<typeof VisualRuleSchema>;
   budget: z.infer<typeof BudgetRuleSchema>;
+  autoBaseline: z.infer<typeof AutoBaselineRuleSchema>;
   plan: z.infer<typeof PlanRuleSchema>;
   package: z.infer<typeof PackageRuleSchema>;
   auditDir: z.infer<typeof AuditDirRuleSchema>;
@@ -454,6 +474,7 @@ export function resolveAuditContract(raw: unknown): ResolvedAuditContract {
     impact: ImpactRuleSchema.parse(base.impact ?? {}),
     visual: VisualRuleSchema.parse(base.visual ?? {}),
     budget: BudgetRuleSchema.parse(base.budget ?? {}),
+    autoBaseline: AutoBaselineRuleSchema.parse(base.autoBaseline ?? {}),
     plan: PlanRuleSchema.parse(base.plan ?? {}),
     package: PackageRuleSchema.parse(base.package ?? {}),
     auditDir: AuditDirRuleSchema.parse(base.auditDir ?? {}),
