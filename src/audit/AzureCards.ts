@@ -25,6 +25,27 @@ import crypto from 'node:crypto';
 
 export type CallTool = (server: string, tool: string, args: Record<string, unknown>) => Promise<unknown>;
 
+
+/**
+ * O MCP do Azure DevOps NAO lanca em erro: devolve `{ isError: true, content:
+ * [{ text: "Not Found: Work item 'N' not found" }] }`. Sem inspecionar isso,
+ * o `publishToCard` marcava `publicado` mesmo com o work item inexistente
+ * (achado ao testar com 88888). Devolve o texto de erro, ou null se ok.
+ */
+export function mcpErrorText(resultado: unknown): string | null {
+  if (!resultado || typeof resultado !== 'object') return null;
+  const r = resultado as { isError?: boolean; content?: { text?: string }[] };
+  const texto = (r.content ?? [])
+    .map((c) => (typeof c?.text === 'string' ? c.text : ''))
+    .join(' ')
+    .trim();
+  if (r.isError === true) return texto.slice(0, 200) || 'erro MCP (isError)';
+  if (/\bnot found\b|\berror\b|\bforbidden\b|\bunauthorized\b/i.test(texto) && texto.length < 500) {
+    return texto.slice(0, 200);
+  }
+  return null;
+}
+
 export interface PublishInput {
   /** Id do work item (card) a atualizar. */
   workItemId: string;
@@ -109,23 +130,27 @@ export async function publishToCard(
 
   // 1. campos do card (um único update, o payload do CardFields)
   try {
-    await callTool(server, 'update_work_item', {
+    const r1 = await callTool(server, 'update_work_item', {
       workItemId: Number(input.workItemId),
       additionalFields: input.fields,
     });
-    calls.push('update_work_item');
+    const err1 = mcpErrorText(r1);
+    if (err1) problems.push(`update_work_item falhou: ${err1}`);
+    else calls.push('update_work_item');
   } catch (err) {
     problems.push(`update_work_item falhou: ${(err as Error).message}`);
   }
 
   // 2. comentário técnico
   try {
-    await callTool(server, 'add_work_item_comment', {
+    const r2 = await callTool(server, 'add_work_item_comment', {
       workItemId: Number(input.workItemId),
       text: input.comment,
       format: 'markdown',
     });
-    calls.push('add_work_item_comment');
+    const err2 = mcpErrorText(r2);
+    if (err2) problems.push(`add_work_item_comment falhou: ${err2}`);
+    else calls.push('add_work_item_comment');
   } catch (err) {
     problems.push(`add_work_item_comment falhou: ${(err as Error).message}`);
   }
@@ -133,12 +158,14 @@ export async function publishToCard(
   // 3. anexos
   for (const a of input.attachments ?? []) {
     try {
-      await callTool(server, 'create_work_item_attachment', {
+      const r3 = await callTool(server, 'create_work_item_attachment', {
         workItemId: Number(input.workItemId),
         filePath: a.path,
         fileName: a.name,
       });
-      calls.push(`attachment:${a.name}`);
+      const err3 = mcpErrorText(r3);
+      if (err3) problems.push(`anexo ${a.name} falhou: ${err3}`);
+      else calls.push(`attachment:${a.name}`);
     } catch (err) {
       problems.push(`anexo ${a.name} falhou: ${(err as Error).message}`);
     }

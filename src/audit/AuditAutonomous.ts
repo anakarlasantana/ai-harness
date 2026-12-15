@@ -85,15 +85,30 @@ export function evaluateAutonomous(input: SnapshotInput): AutonomousSnapshot {
     : 0;
   const laudoFresh = laudoMtime > 0 && laudoMtime >= resultadoMtime;
   const laudoTxt = fs.existsSync(gatePath) ? fs.readFileSync(gatePath, 'utf8') : '';
-  const gateOk = laudoTxt.length > 0 && !/## Portão[\s\S]*?(pendente|✗)/i.test(laudoTxt);
+  // O PORTÃO é quem libera APROVADA (missão §8). Ele é gerado pelo
+  // `runLaudoGate` e pode ser `⛔ ... NÃO passou` ou `✗`/`pendência(s)`.
+  const portaoTxt = /## Portão([\s\S]*?)(?:\n## |$)/i.exec(laudoTxt)?.[1] ?? '';
+  const portaoFalhou = /⛔|NÃO passou|NAO passou|✗|pendência\(s\)/i.test(portaoTxt);
+  const gateOk = laudoTxt.length > 0 && !portaoFalhou;
 
-  const verdict = evaluateAuditVerdict({
+  let verdict = evaluateAuditVerdict({
     planCases: input.cases,
     requirements: input.requirements,
     findingPriorities: input.findingPriorities,
     blockedPriorities: input.blockedPriorities,
     unverifiedBlocksApproval: input.unverifiedBlocksApproval,
   });
+
+  // O Quality Gate libera `APROVADA`: se o portão (gerado no laudo) reprovou,
+  // o veredito NÃO pode ser APROVADA — desce para PENDENTE com o bloqueio.
+  if (verdict.state === 'APROVADA' && !gateOk && laudoTxt.length > 0) {
+    verdict = {
+      ...verdict,
+      state: 'PENDENTE',
+      reason: 'portão com pendência — Quality Gate não libera APROVADA',
+      blockers: [...verdict.blockers, 'portão com pendência (ver ## Portão no laudo)'],
+    };
+  }
 
   const published = fs.existsSync(path.join(auditDir, 'published.json'));
   const state = readAutonomyState(auditDir, id);

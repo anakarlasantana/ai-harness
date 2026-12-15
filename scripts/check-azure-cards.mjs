@@ -74,6 +74,21 @@ const r2 = await A.publishToCard(path.join(ws2, 'a'), stub, {
 });
 ok('falha de tool vai para problems', r2.problems.some((p) => /update_work_item falhou/.test(p)), JSON.stringify(r2.problems));
 
+// 6. MCP que devolve `isError` NAO conta como publicado (achado no fixture 88888)
+const ws3 = mkdtempSync(path.join(tmpdir(), 'harness-azcards3-'));
+const erroStub = async () => ({ isError: true, content: [{ text: "Not Found: Work item '88888' not found" }] });
+const r3 = await A.publishToCard(path.join(ws3, 'a'), erroStub, {
+  ...baseInput,
+  workItemId: '88888',
+  contentHash: 'hash-erro',
+  attachments: [],
+});
+ok('isError do MCP vai para problems', r3.problems.some((p) => /Not Found/.test(p)), JSON.stringify(r3.problems));
+ok('isError do MCP NAO marca published', r3.published === false, JSON.stringify(r3));
+ok('mcpErrorText detecta isError', Boolean(A.mcpErrorText({ isError: true, content: [{ text: 'x' }] })));
+ok('mcpErrorText null quando ok', A.mcpErrorText({ content: [{ text: 'Work item 70154' }] }) === null);
+rmSync(ws3, { recursive: true, force: true });
+
 rmSync(ws, { recursive: true, force: true });
 rmSync(ws2, { recursive: true, force: true });
 
