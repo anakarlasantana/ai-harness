@@ -85,6 +85,29 @@ Um `pass` com **ressalva** (ex.: "comprovado com instrumentação") é rebaixado
 `.harness/audit/<ID>/bugs.json` e só fecham com **evidência de reteste**.
 
 
+## Cobertura de respostas do fluxo (partição de equivalência)
+
+`PathCoverage` mede **existência** de 1 caso feliz + 1 triste + 6 categorias tristes
+fixas. Ele **não mede as opções que o fluxo pode devolver**. O rework 72439 (HU 70154)
+é a prova: o plano de 16 CTs cobriu os CA do card, passou no portão, e o rework achou
+5 classes de entrada que nenhum CT tocou (numeração com texto de apoio, `5 * 4 = 20`,
+inicial em lista, ano no início da linha, regex cúbica, `##Título` sem espaço, crase,
+`~~`, `\\`, lista em bloco de código, `3. III.`).
+
+O eixo é declarado em `audit.plan.responseFamilies` (cada família: `detect` = arquivo
+cujo diff ativa a exigência, e `variants` = as classes) e medido por
+`scripts/check-response-coverage.mjs`:
+
+- a coluna `Resposta` do plano cita a variante de cada CT;
+- dispensa `n/a resposta:<variante>: <motivo>`;
+- sem diff casando o `detect`, a família não é exigida;
+- `--self-test` prova, por mutação negativa, que plano só-base reprova.
+
+**Quem descobre as classes é o julgamento** (agente/QA, via `harness-qa` +
+`audit-rules` regra 17); o portão determinístico só mede que a lista declarada está
+coberta. A lista cresce por `ai ops lessons capture` — cada rework vira uma classe + check.
+
+
 ## A decisão
 
 ```

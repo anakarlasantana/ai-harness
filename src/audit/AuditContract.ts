@@ -193,6 +193,23 @@ export const PlanRuleSchema = z.object({
     .array(z.enum(['permissao', 'dado-invalido', 'duplicidade', 'nao-encontrado', 'erro-api', 'vazio']))
     .default([]),
   /**
+   * Famílias de resposta do fluxo (partição de equivalência). Cada família
+   * declara `detect` (o arquivo cujo diff ativa a exigência) e `variants` (as
+   * classes de equivalência + valor limite + combinações). O check
+   * `scripts/check-response-coverage.mjs` exige CT na coluna `Resposta` para
+   * cada variante ativa — ou `n/a resposta:<v>: <motivo>`.
+   * Rework 72439 / HU 70154: o portão de feliz/triste não cobre as OPÇÕES de
+   * resposta do fluxo. Vazio = não mede (default).
+   */
+  responseFamilies: z
+    .record(
+      z.object({
+        detect: z.string(),
+        variants: z.array(z.string()),
+      }),
+    )
+    .default({}),
+  /**
    * De onde vêm os critérios para conferir "todo CA tem caso feliz":
    * a spec do alvo (`spec/`). `null` desliga a conferência por critério.
    */

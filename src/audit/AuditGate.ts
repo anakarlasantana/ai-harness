@@ -35,7 +35,8 @@ export type GateKind =
   | 'prose'
   | 'pixel'
   | 'card'
-  | 'path';
+  | 'path'
+  | 'response';
 
 
 export interface GateGap {
@@ -60,6 +61,8 @@ export interface GateInput {
   uiCases: string[];
   /** `n/a <item>: <motivo>` aceitos, extraídos da seção Limitações. */
   waived: { item: string; reason: string }[];
+  /** Lacunas de cobertura de resposta do fluxo (regra 17 / `responseFamilies`). */
+  responseGaps?: { subject: string; detail: string }[];
   /** Símbolos do diff com consumidor fora do arquivo (store, nome duplicado). */
   adjacentSymbols?: TouchedSymbol[];
   /** Tipos que o alvo cobra (`impact.adjacentCaseFor`). Vazio = não cobra. */
@@ -312,6 +315,15 @@ export function evaluateGate(input: GateInput): GateReport {
   for (const p of input.pathGaps ?? []) {
     if (waivedItem(p.subject, input.waived)) continue;
     gaps.push({ kind: 'path', subject: p.subject, detail: p.detail });
+  }
+
+  // 12. cobertura de respostas do fluxo (regra 17 / partição de equivalência).
+  //     O gate de feliz/triste mede existência; este mede as OPÇÕES de resposta.
+  //     Variante exigida por `audit.plan.responseFamilies` sem CT na coluna
+  //     `Resposta` é pendência. Dispensa: `n/a resposta:<variante>: <motivo>`.
+  for (const r of input.responseGaps ?? []) {
+    if (waivedItem(r.subject, input.waived)) continue;
+    gaps.push({ kind: 'response', subject: r.subject, detail: r.detail });
   }
 
   return {

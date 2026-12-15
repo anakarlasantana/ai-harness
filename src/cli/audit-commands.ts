@@ -23,6 +23,7 @@ import {
   evaluatePathCoverage,
   renderPathCoverage,
 } from '../audit/PathCoverage.js';
+import { evaluateResponseCoverage } from '../audit/ResponseCoverage.js';
 import { canRun, describeBudget, parseBudgetLog, recordRun, serializeBudgetLog } from '../audit/RunBudget.js';
 import {
   classifyCapture,
@@ -1026,6 +1027,27 @@ function pastaDeEvidencia(root: string, auditDir: string, auditCfg: AuditCfg): s
   return candidatos.find((p) => fs.existsSync(p)) ?? candidatos[candidatos.length - 1] ?? root;
 }
 
+/**
+ * Arquivos do diff para a cobertura de resposta (regra 17).
+ *
+ * Tenta cada base declarada em `audit.baseBranches` e retorna o primeiro diff
+ * não-vazio — o mesmo princípio do `--impact` (base mais próxima). Sem diff
+ * (repo ausente ou não-git), retorna `[]` e nenhuma família fica ativa.
+ */
+function resolverDiffDoGate(root: string, auditCfg: AuditCfg, opts: AuditFlags): string[] {
+  const repoNames = opts.repo?.length ? opts.repo : Object.keys(auditCfg.repos ?? {});
+  const bases = auditCfg.baseBranches ?? ['develop'];
+  for (const repo of repoNames) {
+    const repoPath = path.join(root, repo);
+    if (!fs.existsSync(repoPath)) continue;
+    for (const base of bases) {
+      const files = listDiffFiles(repoPath, base);
+      if (files.length > 0) return files.map((f) => `${repo}/${f.replace(/\\/g, '/')}`);
+    }
+  }
+  return [];
+}
+
 /** `--laudo` e `--gate`: agregam o que foi medido e decidem. */
 function runLaudoGate(
   id: string,
@@ -1085,6 +1107,19 @@ function runLaudoGate(
     waived: [...dispensasDoPlano, ...dispensasLaudo],
   });
 
+  // Cobertura de respostas do fluxo (regra 17 / responseFamilies): as OPÇÕES
+  // de resposta que o portão de feliz/triste não mede. Ativa só quando o diff
+  // toca o arquivo de `detect` de alguma família.
+  const familiasResposta = auditCfg.plan.responseFamilies ?? {};
+  const diffDoGate = resolverDiffDoGate(root, auditCfg, opts);
+  const coberturaResposta = art.plano
+    ? evaluateResponseCoverage(art.plano, {
+        families: familiasResposta,
+        diff: diffDoGate,
+        waived: [...dispensasDoPlano, ...dispensasLaudo],
+      })
+    : { gaps: [] };
+
   const portao = evaluateGate({
     plan: art.plano,
     laudo: art.laudoExistente,
@@ -1099,6 +1134,7 @@ function runLaudoGate(
     impactRequired: auditCfg.impact.required,
     impactGenerated: fs.existsSync(path.join(auditDir, 'impacto.md')),
     pathGaps: coberturaCaminho.gaps,
+    responseGaps: coberturaResposta.gaps,
     measuredWidths: pixel.measured
       .filter((m) => m.status === 'ok' && typeof m.width === 'number')
       .map((m) => m.width as number),

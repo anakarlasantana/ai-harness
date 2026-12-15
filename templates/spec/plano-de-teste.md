@@ -63,10 +63,18 @@ caminho feliz e triste cobertos.
 > tristes são reais (perfil que bloqueia, 404 que ocorre, regra que recusa).
 > Antes disso, preencher aqui é chute com cara de plano.
 
-| ID | Caso | Módulo | Prioridade | Tipo | Caminho | Requisito | Perfil | Tema |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| CT-001 | | | Crítica | | feliz | | | n/a |
-| CT-002 | | | Crítica | | triste | | | n/a |
+| ID | Caso | Módulo | Prioridade | Tipo | Caminho | Resposta | Requisito | Perfil | Tema |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| CT-001 | | | Crítica | | feliz | | | | n/a |
+| CT-002 | | | Crítica | | triste | | | | n/a |
+
+> **Coluna `Resposta` (cobertura de respostas do fluxo — partição de equivalência).**
+> Para cada família declarada em `audit.plan.responseFamilies` cujo `detect` casa
+> com o diff, cada variante precisa de um CT que a cite — ex.: `operador-aritmetico`,
+> `inicial-nome`, `titulo-gigante`. Dispensa: `n/a resposta:<variante>: <motivo>`
+> na seção 7. Medido por `scripts/check-response-coverage.mjs`. Rework 72439
+> (HU 70154): o plano cobriu os CA do card e passou no portão, mas 5 classes de
+> resposta do conversor nunca viraram CT.
 
 ## 6. Cenários BDD (pt-BR)
 

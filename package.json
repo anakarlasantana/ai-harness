@@ -16,7 +16,7 @@
     "start": "node dist/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "check:cli": "node scripts/check-cli.mjs",
-    "check": "npm run build && npm run typecheck && npm run check:cli && npm run check:names && npm run check:spec && npm run check:spec-plan && npm run check:plan-path && npm run check:qa-package && npm run check:repo-inference && npm run check:alloc-applied && npm run check:package-rounds && npm run check:audit-dir && npm run check:card-readme && npm run check:kiro-usage && npm run check:plan && npm run check:base && npm run check:audit && npm run check:contract && npm run check:audit-sprint && npm run check:audit-impact && npm run check:audit-plan && npm run check:audit-budget && npm run check:audit-visual && npm run check:audit-findings && npm run check:audit-state && npm run check:audit-gate && npm run check:audit-guard && npm run check:docs && npm run check:audit-cli && npm run check:lesson-improve && npm run check:knowledge-router && npm run check:kiro-agents && npm run check:umbrella && npm run check:audit-verdict && npm run check:bug-ledger && npm run check:audit-autonomy && npm run check:azure-cards && npm run check:ct-runner && npm run check:authorization && npm run check:audit-prose && npm run check:genericity && npm run check:pixel && npm run check:audit-inputs",
+    "check": "npm run build && npm run typecheck && npm run check:cli && npm run check:names && npm run check:spec && npm run check:spec-plan && npm run check:plan-path && npm run check:qa-package && npm run check:repo-inference && npm run check:alloc-applied && npm run check:package-rounds && npm run check:audit-dir && npm run check:card-readme && npm run check:kiro-usage && npm run check:plan && npm run check:base && npm run check:audit && npm run check:contract && npm run check:audit-sprint && npm run check:audit-impact && npm run check:audit-plan && npm run check:audit-budget && npm run check:audit-visual && npm run check:audit-findings && npm run check:audit-state && npm run check:audit-gate && npm run check:audit-guard && npm run check:docs && npm run check:audit-cli && npm run check:lesson-improve && npm run check:knowledge-router && npm run check:kiro-agents && npm run check:umbrella && npm run check:audit-verdict && npm run check:bug-ledger && npm run check:audit-autonomy && npm run check:azure-cards && npm run check:ct-runner && npm run check:authorization && npm run check:audit-prose && npm run check:genericity && npm run check:pixel && npm run check:response-coverage && npm run check:audit-inputs",
     "clean": "rm -rf dist",
     "check:spec": "node scripts/check-spec.mjs",
     "check:spec-plan": "node scripts/check-spec-plan.mjs",
@@ -59,7 +59,8 @@
     "check:genericity": "node scripts/check-genericity.mjs",
     "check:pixel": "node scripts/check-pixel-inspector.mjs",
     "check:mutation": "node scripts/check-mutation.mjs",
-    "check:audit-inputs": "node scripts/check-audit-inputs.mjs"
+    "check:audit-inputs": "node scripts/check-audit-inputs.mjs",
+    "check:response-coverage": "node scripts/check-response-coverage.mjs"
   },
   "files": [
     "dist",

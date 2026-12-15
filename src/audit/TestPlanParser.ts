@@ -46,6 +46,8 @@ export interface PlanCase {
   priority?: string;
   /** Perfil declarado na coluna Perfil (usado para cobrir permissão negada). */
   profile?: string;
+  /** Variante(s) de resposta do fluxo citadas na coluna Resposta (regra 17). */
+  resposta?: string;
   /** Tema/largura declarados no caso (claro/escuro/1366). */
   themes: string[];
 }
@@ -161,6 +163,7 @@ interface ColumnMap {
   priority?: number;
   path?: number;
   profile?: number;
+  resposta?: number;
 }
 
 /** Descobre o índice de cada coluna pelo cabeçalho — o alvo escolhe a ordem. */
@@ -214,6 +217,7 @@ export function mapColumns(headers: string[]): ColumnMap | null {
     // do time mistura vocabulário (Böckeler: o harness mede, não dita prosa).
     path: acha('caminho', 'cenário', 'cenario', 'path'),
     profile: acha('perfil', 'persona', 'usuário', 'usuario'),
+    resposta: acha('resposta', 'variante'),
   };
 }
 
@@ -307,6 +311,7 @@ export function parseTestPlan(markdown: string, ctIdPattern = 'CT-\\d{3}'): Pars
       module: colunas.module !== undefined && colunas.module >= 0 ? celulas[colunas.module] : undefined,
       priority: colunas.priority !== undefined && colunas.priority >= 0 ? celulas[colunas.priority] : undefined,
       profile: colunas.profile !== undefined && colunas.profile >= 0 ? celulas[colunas.profile] : undefined,
+      resposta: colunas.resposta !== undefined && colunas.resposta >= 0 ? celulas[colunas.resposta] : undefined,
       themes: temas,
     });
   }

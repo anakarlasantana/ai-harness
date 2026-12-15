@@ -96,10 +96,10 @@ function fill(texto: string, mapa: Record<string, string>): string {
  */
 export function buildCaseTable(opts: ScaffoldOptions): string {
   const linhas: string[] = [
-    '| ID | Caso | Módulo | Prioridade | Tipo | Caminho | Requisito | Perfil | Tema |',
-    '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| CT-001 | | | Crítica | | feliz | | | n/a |',
-    '| CT-002 | | | Crítica | | triste | | | n/a |',
+    '| ID | Caso | Módulo | Prioridade | Tipo | Caminho | Resposta | Requisito | Perfil | Tema |',
+    '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
+    '| CT-001 | | | Crítica | | feliz | | | | n/a |',
+    '| CT-002 | | | Crítica | | triste | | | | n/a |',
   ];
 
   const criterios = opts.criteria ?? [];
@@ -118,6 +118,9 @@ export function buildCaseTable(opts: ScaffoldOptions): string {
   lembretes.push('- **Preencha com o código já implementado:** o plano é executado na auditoria, não antes.');
   lembretes.push(
     '- Dispensa de categoria: `n/a caminho:<categoria>: <motivo>` na seção 7 (sem motivo, o portão reprova).',
+  );
+  lembretes.push(
+    '- **Coluna `Resposta` (cobertura de respostas do fluxo):** cada variante de `audit.plan.responseFamilies` cujo `detect` casa com o diff precisa de um CT que a cite (ex.: `operador-aritmetico`, `inicial-nome`, `titulo-gigante`); dispensa `n/a resposta:<variante>: <motivo>` na seção 7. Mede: `scripts/check-response-coverage.mjs`.',
   );
 
   return `${linhas.join('\n')}\n\n${lembretes.join('\n')}`;
