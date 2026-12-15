@@ -58,6 +58,8 @@ import { readCard, checkCardCoverage, summarizeCardCoverage } from '../audit/Car
 import { evaluateAutonomous, renderAutonomous } from '../audit/AuditAutonomous.js';
 import { runCt, type RunnerDeclaration } from '../audit/CtRunner.js';
 import { resolveAuthorization } from '../audit/AuthorizationFile.js';
+import { McpRegistry } from '../mcp/McpRegistry.js';
+import { McpManager } from '../mcp/McpManager.js';
 import { recordFailure, readBugLedger, writeBugLedger, renderBugLedger, retest, markAwaitingRetest, openBugs, syncBugsWithResults } from '../audit/BugLedger.js';
 import { contentHash, publishToCard, type CallTool } from '../audit/AzureCards.js';
 import {
@@ -1762,6 +1764,7 @@ async function runAutonomous(
   auditCfg: AuditCfg,
 ): Promise<void> {
   const cfgCardDummy = {} as { e2e?: { evidenceDir?: string } };
+  const localConfig = LocalContextLoader.load(root).config as { mcpServers?: Record<string, unknown> };
 
   // 1. Plano → casos obrigatórios (o universo).
   const localizado = localizarPlano(root, auditDir, id);
@@ -1996,9 +1999,20 @@ async function runAutonomous(
     const stateDir = path.resolve(root, auditCfg.state.dir);
     const auth = resolveAuthorization({ stateDir, scope: 'remote-write', authorizedFlag: opts.authorized });
     const autorizado = auth.source !== 'ausente';
-    const callTool: CallTool = async () => {
-      throw new Error('MCP não ativo neste processo (rode com o servidor do alvo configurado)');
-    };
+    // MCP REAL: sobe o servidor que o alvo declara (ex.: azure-devops) via
+    // McpRegistry/McpManager e chama as tools de work item de verdade.
+    const registry = McpRegistry.load({
+      cwd: root,
+      fromKiro: true,
+      localServers: (localConfig as { mcpServers?: Record<string, unknown> }).mcpServers,
+    });
+    const mcpPub = new McpManager(registry);
+    try {
+      await mcpPub.start();
+    } catch (err) {
+      log.warn(`MCP não subiu (${(err as Error).message}) — publish vai registrar pendência`);
+    }
+    const callTool: CallTool = (server, tool, args) => mcpPub.callTool(server, tool, args);
     // Publica os campos de QA REAIS (os 3 do CardFields), o comentário técnico
     // e os anexos (laudo + evidencias.html). Anexos idempotentes pelo hash.
     const payloadCard = renderCardPayload(entradasCardAuto) as { fields?: Record<string, unknown> };
@@ -2018,6 +2032,7 @@ async function runAutonomous(
     else if (pub.skipped) log.info('card já publicado com este conteúdo (idempotente)');
     else if (pub.published) log.ok(`card publicado (${pub.calls.join(', ')})`);
     else for (const pb of pub.problems) log.warn(pb);
+    await mcpPub.killAll();
   }
 
   if (snap.verdict.state !== 'APROVADA') process.exitCode = 1;
