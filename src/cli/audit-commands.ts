@@ -809,6 +809,37 @@ function runPlan(
   });
   console.log(renderPathCoverage(caminho));
 
+  // ── Cobertura de respostas do fluxo (regra 17 / responseFamilies) ────────────
+  // O `--plan` também mede as OPÇÕES de resposta: família ativa quando o diff
+  // toca QUALQUER arquivo do fluxo (detect em lista) — não só o conversor.
+  const famResposta = auditCfg.plan.responseFamilies ?? {};
+  const diffPlan: string[] = [];
+  const repoNome = path.basename(repoPath);
+  for (const base of auditCfg.baseBranches ?? ['develop']) {
+    const files = listDiffFiles(repoPath, base);
+    if (files.length > 0) {
+      for (const f of files) diffPlan.push(repoNome + '/' + f.split('\\').join('/'));
+      break;
+    }
+  }
+  const coberturaResposta = evaluateResponseCoverage(plano, {
+    families: famResposta,
+    diff: diffPlan,
+    waived: dispensas,
+  });
+  if (Object.keys(famResposta).length > 0 && diffPlan.length > 0) {
+    if (coberturaResposta.activeFamilies.length > 0) {
+      console.log(
+        `── Cobertura de resposta (fluxo): famílias ativas ${coberturaResposta.activeFamilies.join(', ')} · ` +
+          `${coberturaResposta.covered.length} classe(s) coberta(s)` +
+          (coberturaResposta.gaps.length > 0 ? ` · ⛔ ${coberturaResposta.gaps.length} lacuna(s)` : ' · ok'),
+      );
+      for (const g of coberturaResposta.gaps) console.log(`  ✗ ${g.subject}: ${g.detail}`);
+    } else {
+      console.log('── Cobertura de resposta (fluxo): nenhuma família ativa no diff');
+    }
+  }
+
   // A cópia em `.harness/audit/` é derivada: gravar quando pedido evita que o
   // fluxo antigo (que lia só dali) fique sem plano.
   if (materialize && localizado.origem === 'spec') {
@@ -822,7 +853,7 @@ function runPlan(
     log.ok(`cópia em ${path.relative(root, destino)}`);
   }
 
-  if (plano.errors.length > 0 || caminho.gaps.length > 0) process.exitCode = 1;
+  if (plano.errors.length > 0 || caminho.gaps.length > 0 || coberturaResposta.gaps.length > 0) process.exitCode = 1;
 }
 
 /** Critérios (`CA-n`) do `requisito.md` da spec, com o texto (para negativos). */
