@@ -10,3 +10,5 @@ dist/
 # Artefatos de maquina do proprio harness (efemeros, regenerados por execucao)
 .harness/tests/
 .harness/rework/
+.harness/logs/
+.harness/audit/
