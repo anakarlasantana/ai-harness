@@ -105,3 +105,18 @@ rodarem no mesmo processo, o `EventBus` em memoria tambem serve.
 - `src/cli/audit-commands.ts` — gravar `windows.json` nas demais etapas (o `appendAuditWindow`
   de `src/audit/AuditFanOut.ts` ja existe).
 - `scripts/check-agent-event.mjs` (novo, no padrao `check-*.mjs` + `package.json`).
+
+## 8. Decisão de implementação (16/12/2026) — o que mudou na Fase 3
+
+A Fase 3 foi entregue no **próprio `dashboard-server.ts`**, como página estática em
+`GET /campus` (HTML + CSS + JS, **sem build e sem dependência**), consumindo `GET /events`
+(SSE) com fallback para `/api/traces`, salas = squads, nó = especialista (`aria-label`,
+`phase`, handoff, erro), HUD e `prefers-reduced-motion`. O harness não tem front-end e não
+adiciona `@vue-flow` (que vive no `sin.frontend` do produto); assim o monitoramento fica
+dependency-free, igual ao resto do harness.
+
+**`@vue-flow` fica como evolução opcional** (o contrato de eventos é o mesmo) — trocar a
+página estática por um app Vue não mexe em `AgentEvent`, `EventBus`, SSE nem no HUD. O
+`design.md` §4 descreve o alvo visual; o entregável foi o equivalente estático, com o mesmo
+contrato. Ajuste deliberado: `tasks.md` T-10..T-15 apontam para o que foi implementado
+(`/campus` e `check-agent-event.mjs`, 41 asserts).

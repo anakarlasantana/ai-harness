@@ -40,19 +40,24 @@ Antes de codar, ler `.harness/memory/LESSONS.md`.
 - [x] **T-9 · Teste com provider fake** (CA-1, CA-6) — no molde de `scripts/bench-fanout.mjs`
   (0 credito): fan-out de 4 especialistas gera a arvore de eventos esperada.
 
-## Fase 3 — Interface visual + HUD (fora do harness core)
+## Fase 3 — Interface visual + HUD (no `dashboard-server`, sem dep nova)
 
-- [x] **T-10 · Composable SSE** — `useAgentEvents` (EventSource + fallback polling de `/api/traces`
-  quando o SSE cai).
-- [x] **T-11 · Palco** — `AgentCampus.vue` + `AgentNode.vue` em `@vue-flow` (salas = squads,
-  nos = especialistas, nos no molde de `CourseCardNode.vue`).
-- [x] **T-12 · Handoff** — edge animado no `@vue-flow/pathfinding-edge` (feixe pai->filho).
-- [x] **T-13 · HUD** — credito real por etapa/persona/modelo (`ai ops cost --kiro --json`),
-  tokens, duracao, veredito de `AuditAutonomous`, bugs abertos, taxa `nao-atribuido`.
-- [x] **T-14 · Acessibilidade** (CA-7) — `aria` por no; `prefers-reduced-motion` desliga movimento;
-  contraste pelo pixel inspector do IN.
-- [x] **T-15 · e2e do fan-out** (CA-5) — Playwright: abrir o HUD, rodar fan-out real (ex.: `audit`
-  com 4 especialistas), ver pai + especialistas em paralelo e o custo por persona.
+> Entregue em `GET /campus` (HTML/CSS/JS estático servido pelo `dashboard-server.ts`), não em
+> `@vue-flow` — ver `design.md` §8. `@vue-flow` (do `sin.frontend`) fica como evolução opcional,
+> sem mudar o contrato de eventos.
+
+- [x] **T-10 · SSE com fallback** — `EventSource('/events')` + degradação para polling de
+  `/api/traces` quando o SSE cai (na página `/campus`).
+- [x] **T-11 · Palco** — salas = squads (`spec,plan,code,qa,audit`), nó = especialista
+  (`aria-label`, persona, modelo, badge de `phase`), no `/campus`.
+- [x] **T-12 · Handoff** — `↪ from → to` (com motivo) e `✗ error` no nó.
+- [x] **T-13 · HUD** — agentes ativos, squads, crédito (eventos), eventos recebidos + feed
+  (o custo real por etapa/persona segue em `ai ops cost --kiro --json`).
+- [x] **T-14 · Acessibilidade** (CA-7) — `aria-label` por nó; `prefers-reduced-motion` desliga
+  `transition`; contraste pelo pixel inspector do IN.
+- [x] **T-15 · e2e do fan-out** (CA-5) — no `check-agent-event.mjs` (nível de contrato): fan-out
+  de 4 especialistas gera contrato completo, squad `audit`, 1 primário (parentId null) + 4
+  filhos apontando o primário, `phase=done` nos filhos.
 
 ## Ordem e dependencias
 

@@ -1,11 +1,25 @@
 ---
-id: "MON-001"
-titulo: "Monitoramento interativo visual do harness (campus vivo de agentes + HUD de métricas)"
+id: MON-001
+titulo: Monitoramento interativo visual do harness (campus vivo de agentes + HUD de métricas)
 tipo: Improvement
 persona: Mantenedor do ai-harness
 prioridade: MEDIA
-origem: analise arquitetural do harness (Etapas 1-4, 16/12/2026) - dashboard atual e so polling de 3s e sem evento por agente
-estado: skeleton
+origem: analise arquitetural do harness (Etapas 1-4, 16/12/2026) - dashboard atual e so polling de
+  3s e sem evento por agente
+estado: aprovado
+aprovado_por: Ana Karla Santana
+aprovado_conta: t-ana.santana@cni.com.br
+aprovado_em: 2026-12-16T21:48:19.848Z
+aprovado_sha: 9e192f2639267016bfb517cfb9e980198d9cfc81eee48fb261e4371aab0a6f38
+avisos_aceitos: "CA-1: prova será conferida em ai verify proofs (após a implementação) | CA-2: prova
+  será conferida em ai verify proofs (após a implementação) | CA-3: prova será conferida em ai
+  verify proofs (após a implementação) | CA-4: prova será conferida em ai verify proofs (após a
+  implementação) | CA-5: prova será conferida em ai verify proofs (após a implementação) | CA-6:
+  prova será conferida em ai verify proofs (após a implementação) | CA-7: prova será conferida em ai
+  verify proofs (após a implementação) | CA-8: prova será conferida em ai verify proofs (após a
+  implementação)"
+aprovado_terminal: "true"
+aprovado_origem: git-config
 ---
 
 ## História
@@ -73,3 +87,4 @@ tokens e veredito, para acompanhar a execucao sem abrir arquivos e sem gastar cr
 ## Histórico
 
 - 2026-12-16: spec criada a partir da analise arquitetural (Etapas 1-4); escopo do ajuste no `ai-harness`.
+- 2026-12-16T21:48:19.848Z — aprovado por Ana Karla Santana <t-ana.santana@cni.com.br> (Notebook, origem git-config); sha 9e192f263926; avisos aceitos: 8
