@@ -25,7 +25,8 @@ export type StageName =
   | 'debug'
   | 'design'
   | 'design-review'
-  | 'design-code';
+  | 'design-code'
+  | 'audit';
 
 export interface StageConfig {
   /** Relative path (inside templates/kiro-v5) of the agent JSON to load. */
@@ -52,6 +53,11 @@ export const STAGE_CONFIG: Record<StageName, StageConfig> = {
     agentPath: 'agents/developer/developer.json',
     skills: ['dev-test-driven-development', 'dev-incremental-implementation'],
     persona: 'developer',
+    // AUD-007: implementação com segunda perspectiva (testes e revisão do diff).
+    specialists: [
+      'agents/developer/test-engineer.json',
+      'agents/developer/code-reviewer.json',
+    ],
   },
   qa: {
     agentPath: 'agents/developer/test-engineer.json',
@@ -68,16 +74,25 @@ export const STAGE_CONFIG: Record<StageName, StageConfig> = {
     agentPath: 'agents/developer/test-engineer.json',
     skills: ['dev-test-driven-development', 'dev-debugging-and-error-recovery'],
     persona: 'test-runner',
+    // AUD-007: revisão do que o runner de jornada provou.
+    specialists: ['agents/developer/code-reviewer.json'],
   },
   rework: {
     agentPath: 'agents/techlead/techlead.json',
     skills: ['dev-documentation-and-adrs', 'dev-debugging-and-error-recovery'],
     persona: 'techlead',
+    // AUD-007: causa raiz (context-gatherer) e revisão em paralelo.
+    specialists: [
+      'agents/developer/context-gatherer.json',
+      'agents/developer/code-reviewer.json',
+    ],
   },
   sync: {
     agentPath: '',
     skills: ['shared-git-workflow-and-versioning'],
     persona: 'sync',
+    // AUD-007: resolução de conflito mecânica — uma segunda leitura do diff.
+    specialists: ['agents/developer/code-reviewer.json'],
   },
   spec: {
     agentPath: 'agents/project-manager/project-manager.json',
@@ -114,36 +129,75 @@ export const STAGE_CONFIG: Record<StageName, StageConfig> = {
     agentPath: 'agents/developer/developer.json',
     skills: ['dev-code-simplification'],
     persona: 'developer',
+    // AUD-007: revisão do diff simplificado em paralelo.
+    specialists: ['agents/developer/code-reviewer.json'],
   },
   constraints: {
     agentPath: 'agents/techlead/techlead.json',
     skills: ['dev-constraint-driven-development'],
     persona: 'techlead',
+    // AUD-007: arquitetura e ADR em paralelo.
+    specialists: [
+      'agents/techlead/architecture-reviewer.json',
+      'agents/techlead/adr-reviewer.json',
+    ],
   },
   webperf: {
     agentPath: 'agents/developer/web-performance-auditor.json',
     skills: ['dev-performance-optimization'],
     persona: 'web-performance-auditor',
+    // AUD-006: performance + arquitetura + revisão de código em paralelo.
+    specialists: [
+      'agents/techlead/architecture-reviewer.json',
+      'agents/developer/code-reviewer.json',
+    ],
   },
   debug: {
     agentPath: 'agents/developer/developer.json',
     skills: ['dev-debugging-and-error-recovery', 'dev-test-driven-development'],
     persona: 'developer',
+    // AUD-007: contexto (lê o código) + hipótese de causa raiz em paralelo.
+    specialists: [
+      'agents/developer/context-gatherer.json',
+      'agents/techlead/techlead.json',
+    ],
   },
   design: {
     agentPath: 'agents/design/ui-ux-designer.json',
     skills: ['design-prototype-analysis', 'dev-frontend-ui-engineering'],
     persona: 'ui-ux-designer',
+    // AUD-007: fidelidade e implementação do design em paralelo.
+    specialists: [
+      'agents/design/design-reviewer.json',
+      'agents/design/design-to-code.json',
+    ],
   },
   'design-review': {
     agentPath: 'agents/design/design-reviewer.json',
     skills: ['design-fidelity-review', 'dev-frontend-ui-engineering'],
     persona: 'design-reviewer',
+    // AUD-007: o designer original revisa a fidelidade em paralelo.
+    specialists: ['agents/design/ui-ux-designer.json'],
   },
   'design-code': {
     agentPath: 'agents/design/design-to-code.json',
     skills: ['design-prototype-analysis', 'dev-frontend-ui-engineering'],
     persona: 'design-to-code',
+    // AUD-007: revisão do código de UI por quem revisa o design.
+    specialists: ['agents/design/design-reviewer.json'],
+  },
+  audit: {
+    agentPath: 'agents/developer/test-engineer.json',
+    skills: ['dev-code-review-and-quality', 'dev-test-driven-development'],
+    persona: 'audit',
+    // Julgamento multi-perspectiva da auditoria (US 70691, 16/12/2026): os 4
+    // especialistas rodavam por `kiro-cli chat` em shell, sem modelo próprio.
+    specialists: [
+      'agents/developer/code-reviewer.json',
+      'agents/developer/security-auditor.json',
+      'agents/techlead/architecture-reviewer.json',
+      'agents/developer/test-engineer.json',
+    ],
   },
 };
 

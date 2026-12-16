@@ -83,6 +83,7 @@ export const JUDGEMENT_STAGES: StageName[] = [
   'constraints',
   'design',
   'design-review',
+  'audit',
 ];
 
 export class AgentAllocator {

@@ -42,10 +42,14 @@ for (const st of ['spec', 'qa', 'plan']) {
   ok(`${st}: tem especialistas (fan-out do fluxo)`, p.specialists.length >= 1, String(p.specialists.length));
   ok(`${st}: é paralelo por padrão`, p.parallel === true);
 }
+// AUD-007: TODA etapa tem fan-out (especialistas) — nenhuma fica serial.
+for (const st of Object.keys(STAGE_CONFIG)) {
+  const p = buildFanOutPlan(st, { agent: 'x', model: 'm' });
+  ok(`${st}: tem >=1 especialista (fan-out)`, p.specialists.length >= 1, String(p.specialists.length));
+}
 for (const st of ['code']) {
   const p = buildFanOutPlan(st, { agent: 'x', model: 'm' });
-  ok(`${st}: sem fan-out (etapa serial)`, p.specialists.length === 0, String(p.specialists.length));
-  ok(`${st}: não é paralelo sem especialistas`, p.parallel === false);
+  ok(`${st}: é paralelo com especialistas`, p.parallel === true);
 }
 
 // ── 3. modo sequencial (--sequential) ───────────────────────────────────────
@@ -59,7 +63,7 @@ ok('render: diz (paralelo)', /FAN-OUT \(paralelo\)/.test(linhaPar), linhaPar);
 ok('render: lista primary e especialistas', /primary=code-reviewer/.test(linhaPar) && /security-auditor/.test(linhaPar), linhaPar);
 const linhaSeq = renderFanOutLine(seq);
 ok('render: diz (sequencial)', /FAN-OUT \(sequencial\)/.test(linhaSeq), linhaSeq);
-const linhaSem = renderFanOutLine(buildFanOutPlan('code', { agent: 'developer', model: 'm' }));
+const linhaSem = renderFanOutLine({ stage: 'code', primary: { persona: 'developer', model: 'm' }, specialists: [], parallel: false });
 ok('render: etapa serial diz nenhum', /nenhum/.test(linhaSem), linhaSem);
 
 // ── 5. mutação negativa: estágio de fan-out sem specialists reprova ─────────

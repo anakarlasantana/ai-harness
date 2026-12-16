@@ -344,6 +344,28 @@ function personaDaSessao(sessao: string): { etapa: EtapaFluxo; persona: string }
 }
 
 /** Agrega os turnos nas visoes do relatorio. */
+/**
+ * Le as janelas de execucao registradas pelo harness (`.harness/audit/windows.json`)
+ * e as converte em `JanelaExecucao` — e o que da `atribuicao: 'execucao'` ao
+ * turno da auditoria (antes tudo caia em `nao-atribuido`, US 70691 16/12/2026).
+ *
+ * Tolerante: arquivo ausente ou malformado devolve `[]` (nunca quebra o cost).
+ */
+export function loadWindows(root: string): JanelaExecucao[] {
+  const arquivo = path.join(root, '.harness', 'audit', 'windows.json');
+  try {
+    if (!fs.existsSync(arquivo)) return [];
+    const bruto = JSON.parse(fs.readFileSync(arquivo, 'utf8')) as unknown;
+    if (!Array.isArray(bruto)) return [];
+    return bruto
+      .filter((j): j is { etapa?: string; persona?: string; inicio?: string; fim?: string } => !!j && typeof j === 'object')
+      .filter((j) => typeof j.etapa === 'string' && typeof j.inicio === 'string' && typeof j.fim === 'string')
+      .map((j) => ({ etapa: j.etapa as EtapaFluxo, persona: j.persona, inicio: j.inicio as string, fim: j.fim as string }));
+  } catch {
+    return [];
+  }
+}
+
 export function resumirUso(
   turnos: TurnoKiro[],
   extra: { semMetering?: number; ilegiveis?: number; workspacePrefixo?: string } = {},

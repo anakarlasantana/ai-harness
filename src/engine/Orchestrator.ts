@@ -335,6 +335,32 @@ export class Orchestrator {
       return out;
     };
 
+    // Falha de um especialista NÃO derruba os outros (CA-5 da AUD-001): um erro
+    // (timeout, credencial, modelo) vira um relatório com o motivo.
+    const limitarIsolado = async (): Promise<RunResult[]> => {
+      const out: RunResult[] = new Array(specialists.length);
+      let idx = 0;
+      const worker = async (): Promise<void> => {
+        while (idx < specialists.length) {
+          const i = idx++;
+          const spec = specialists[i] as SpecialistSpec;
+          try {
+            out[i] = await runOne(spec);
+          } catch (err) {
+            out[i] = {
+              finalText: `Erro no especialista: ${(err as Error).message}`,
+              iterations: 0,
+              toolCallsExecuted: 0,
+              hitIterationCap: false,
+              filesTouched: [],
+            };
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(teto, specialists.length) }, () => worker()));
+      return out;
+    };
+
     let specResults: RunResult[] = [];
     let primary: RunResult;
     if (sequential) {
@@ -344,7 +370,7 @@ export class Orchestrator {
       // Primário JUNTO com os especialistas (antes rodava DEPOIS do fan-out).
       [primary, specResults] = await Promise.all([
         this.run(opts),
-        limitar(specialists, runOne),
+        limitarIsolado(),
       ]);
     }
 
@@ -369,6 +395,54 @@ export class Orchestrator {
       toolCallsExecuted:
         primary.toolCallsExecuted + specResults.reduce((a, r) => a + r.toolCallsExecuted, 0),
     };
+  }
+
+  /**
+   * Roda SÓ os especialistas (sem o primário), um resultado por persona, com
+   * falha isolada: o especialista que falha vira `{ erro }` e os outros seguem.
+   * É o caminho do `ai verify audit --agentes` (AUD-001).
+   */
+  async runSpecialists(
+    opts: RunOptions,
+    specialists: SpecialistSpec[] = [],
+    sequential = false,
+  ): Promise<{ persona: string; model?: string; result?: RunResult; error?: string }[]> {
+    const runOne = (spec: SpecialistSpec): Promise<RunResult> =>
+      this.run({
+        ...opts,
+        persona: spec.persona,
+        systemPrompt: spec.systemPrompt,
+        stage: opts.stage,
+        model: spec.model ?? opts.model,
+        enableTools: spec.enableTools === true,
+        ...(spec.enableTools === true ? { mcp: new McpManager(opts.registry) } : {}),
+      });
+
+    const um = async (spec: SpecialistSpec) => {
+      try {
+        return { persona: spec.persona, model: spec.model, result: await runOne(spec) };
+      } catch (err) {
+        return { persona: spec.persona, model: spec.model, error: (err as Error).message };
+      }
+    };
+
+    if (sequential) {
+      const out = [];
+      for (const s of specialists) out.push(await um(s));
+      return out;
+    }
+
+    const teto = fanOutLimit();
+    const out: Awaited<ReturnType<typeof um>>[] = new Array(specialists.length);
+    let idx = 0;
+    const worker = async (): Promise<void> => {
+      while (idx < specialists.length) {
+        const i = idx++;
+        out[i] = await um(specialists[i] as SpecialistSpec);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(teto, specialists.length) }, () => worker()));
+    return out;
   }
 }
 

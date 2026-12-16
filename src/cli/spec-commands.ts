@@ -6,6 +6,7 @@ import { log } from '../core/logger.js';
 import { evaluateSpecReadiness, MAX_CRITERIA } from '../spec/SpecReadiness.js';
 import {
   applyApproval,
+  applyAutoApproval,
   applyRejection,
   environmentGuards,
   identity,
@@ -16,6 +17,7 @@ import { LocalContextLoader } from '../context/LocalContextLoader.js';
 import { KnowledgeRouter, type KnowledgeConfig } from '../context/KnowledgeRouter.js';
 import { renderTestPlan } from '../spec/TestPlanScaffold.js';
 import { SAD_CATEGORIES, type SadCategory } from '../audit/PathCoverage.js';
+import { autoAllowed } from '../spec/Autonomy.js';
 
 
 /**
@@ -28,12 +30,13 @@ interface SpecFlags {
   json?: boolean;
   dir?: string;
   por?: string;
+  auto?: boolean;
   tipo?: string;
   tristes?: string;
   semPlano?: boolean;
 }
 
-export function registerSpecCommand(parent: Command, env: AppEnv): void {
+export function registerSpecCommand(parent: Command, env: AppEnv): Command {
   const spec = parent
     .command('spec')
     .description('Levantamento: requisitos, critérios e aprovação (gate humano)');
@@ -165,12 +168,27 @@ export function registerSpecCommand(parent: Command, env: AppEnv): void {
     .argument('<id>')
     .description('Pausa e registra a aprovação (identity automática + hash dos critérios)')
     .option('--por <nome>', 'aprovar em nome de alguém (registrado como "declarado")')
+    .option('--auto', 'aprovação automática pelo gate de máquina (exige autonomy.enabled no alvo)')
     .option('--json', 'saída em JSON')
     .option('--dir <path>', 'diretório do repositório (default: cwd)')
     .action(async (id: string, opts: SpecFlags) => {
       const cwd = resolveDir(opts, env);
       const registro = findSpec(cwd, id);
       const dor = evaluateSpecReadiness(registro, cwd);
+
+      // AUD-008: com `--auto` o gate de máquina decide; sem ele, exige TTY humano.
+      if (opts.auto) {
+        const permitido = autoAllowed(cwd, opts.auto);
+        if (!permitido.ok) throw new Error(`auto-aprovação bloqueada: ${permitido.motivo}`);
+        if (dor.bloqueios.length > 0) {
+          console.log(report(registro, dor));
+          throw new Error(`${dor.bloqueios.length} bloqueio(s) de DoR — corrija antes. Nada foi aprovado.`);
+        }
+        applyAutoApproval(registro, { motivo: 'DoR de máquina verde' });
+        log.ok(`${registro.front.id}: APROVADO (auto) · sha ${registro.sha.slice(0, 12)}`);
+        return;
+      }
+
       const guardas = environmentGuards();
 
       if (!guardas.ok && !opts.por) {
@@ -233,6 +251,8 @@ export function registerSpecCommand(parent: Command, env: AppEnv): void {
         `${registro.front.id}: APROVADO por ${quem.por} (${quem.origem}) · sha ${registro.sha.slice(0, 12)}`,
       );
     });
+
+  return spec;
 }
 
 function resolveDir(opts: SpecFlags, env: AppEnv): string {

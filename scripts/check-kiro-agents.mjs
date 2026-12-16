@@ -33,6 +33,8 @@ const agents = {
     plan: { agent: 'technical-planner', model: 'gpt-5.6-terra', tier: 'strong', effort: 'high' },
     code: { agent: 'developer', model: 'qwen3-coder-next', tier: 'fast', effort: 'low' },
     qa: { agent: 'test-engineer', model: 'glm-5', tier: 'strong', effort: 'medium' },
+    audit: { agent: 'test-engineer', model: 'glm-5', tier: 'strong', effort: 'medium' },
+    debrief: { agent: 'code-reviewer', model: 'qwen3-coder-next', tier: 'fast', effort: 'low' },
   },
 };
 
@@ -67,6 +69,31 @@ const runCheck = () => {
 };
 
 ok('agentes gerados -> check passa', runCheck() === 0);
+
+// ── 1.1 AUD-002: agente de etapa com especialista tem subagent + availableAgents ─
+const specAgent = JSON.parse(readFileSync(path.join(dir, 'harness-spec.json'), 'utf8'));
+const specTools = specAgent.tools || [];
+ok('AUD-002 spec: tools inclui subagent', specTools.includes('subagent'), JSON.stringify(specTools));
+const specAv = (specAgent.toolsSettings || {}).subagent?.availableAgents || [];
+ok('AUD-002 spec: availableAgents tem context-gatherer', specAv.includes('context-gatherer'), JSON.stringify(specAv));
+ok('AUD-002 spec: availableAgents tem risk-analyst', specAv.includes('risk-analyst'), JSON.stringify(specAv));
+ok('AUD-002 spec: availableAgents tem test-engineer', specAv.includes('test-engineer'), JSON.stringify(specAv));
+for (const g of ['context-gatherer', 'risk-analyst', 'test-engineer']) {
+  ok(`AUD-002 especialista ${g}.json existe na raiz`, readFileSync(path.join(dir, `${g}.json`), 'utf8').length > 0);
+}
+const debAgent = JSON.parse(readFileSync(path.join(dir, 'harness-debrief.json'), 'utf8'));
+ok('AUD-002 debrief (sem specialists): NÃO ganha subagent', !(debAgent.tools || []).includes('subagent'), JSON.stringify(debAgent.tools));
+const codeAgent = JSON.parse(readFileSync(path.join(dir, 'harness-code.json'), 'utf8'));
+ok('AUD-007 code (com specialists): ganha subagent', (codeAgent.tools || []).includes('subagent'), JSON.stringify(codeAgent.tools));
+
+// mutação negativa: tirar subagent do agente de etapa reprova o sync
+const specPath = path.join(dir, 'harness-spec.json');
+const specOrig = readFileSync(specPath, 'utf8');
+writeFileSync(specPath, JSON.stringify({ ...JSON.parse(specOrig), tools: ['read', 'write', 'shell'] }, null, 2), 'utf8');
+ok('AUD-002 mutação: agente de etapa sem subagent reprova o check', runCheck() === 1, String(runCheck()));
+writeFileSync(specPath, specOrig, 'utf8');
+ok('AUD-002 restaurado -> check passa', runCheck() === 0);
+
 
 // 2. mutação negativa: agente de etapa em `auto` reprova
 const codeFile = path.join(dir, 'harness-code.json');

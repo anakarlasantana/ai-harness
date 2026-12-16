@@ -27,7 +27,7 @@ export interface FileAuthorization {
   /** Trecho da mensagem do usuário que autorizou (auditoria). */
   excerpt?: string;
   /** Origem legível (`arquivo`, `flag-tty`, `ausente`). */
-  source: 'arquivo' | 'flag-tty' | 'ausente';
+  source: 'arquivo' | 'flag-tty' | 'spec-aprovada' | 'ausente';
 }
 
 /** Lê o arquivo `key=value` que o hook do alvo grava a partir da frase do usuário. */
@@ -84,11 +84,22 @@ export function resolveAuthorization(input: {
   isTTY?: boolean;
   env?: NodeJS.ProcessEnv;
   nowSec?: number;
+  /**
+   * A spec da demanda já foi aprovada pelo humano (o único gate do fluxo).
+   * Depois disso o downstream — inclusive publicar no card (remote-write) —
+   * roda em auto, sem precisar de TTY outra vez (pedido 16/12/2026).
+   */
+  specApproved?: boolean;
 }): FileAuthorization {
   const nowSec = input.nowSec ?? Math.floor(Date.now() / 1000);
 
   const arquivo = readAuthorizationFile(input.stateDir);
   if (coversScope(arquivo, input.scope, nowSec)) return arquivo!;
+
+  // Spec aprovada = autenticação automática para o escopo pedido.
+  if (input.specApproved === true) {
+    return { scopes: [input.scope as AuthScope], until: nowSec + 3600, source: 'spec-aprovada' };
+  }
 
   const flag = (input.authorizedFlag ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   const env = input.env ?? process.env;

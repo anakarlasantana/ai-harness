@@ -11,6 +11,7 @@ import {
 } from '../spec/HumanApproval.js';
 import { findSpec, writeSpecDocument, listSpecs, type SpecDocument } from '../spec/SpecDocument.js';
 import { evaluatePlanRisk, parseTaskPlan, validateTaskPlan, type TaskPlanModel } from '../spec/TaskPlan.js';
+import { autoAllowed } from '../spec/Autonomy.js';
 
 /**
  * `ai plan` — desenho + tarefas (waves) e o **G2**, que só existe quando o
@@ -20,6 +21,7 @@ interface PlanFlags {
   json?: boolean;
   dir?: string;
   por?: string;
+  auto?: boolean;
 }
 
 export function registerPlanCommand(parent: Command, env: AppEnv): Command {
@@ -75,6 +77,7 @@ export function registerPlanCommand(parent: Command, env: AppEnv): Command {
     .argument('<id>')
     .description('G2: aprova o plano quando há risco (identity + hash do plano)')
     .option('--por <nome>', 'aprovar em nome de alguém (registrado como "declarado")')
+    .option('--auto', 'aprovação automática pelo gate de máquina (exige autonomy.enabled no alvo)')
     .option('--json', 'saída em JSON')
     .option('--dir <path>', 'diretório do repositório (default: cwd)')
     .action(async (id: string, opts: PlanFlags) => {
@@ -83,6 +86,25 @@ export function registerPlanCommand(parent: Command, env: AppEnv): Command {
       const plano = parseTaskPlan(registro.dir);
       const dor = validateTaskPlan(plano, registro.criterios);
       const risco = evaluatePlanRisk(plano);
+
+      // AUD-008: `--auto` só com autonomy.enabled no alvo. Gate de máquina verde = aprovado.
+      if (opts.auto) {
+        const permitido = autoAllowed(cwd, opts.auto, id);
+        if (!permitido.ok) throw new Error(`auto-aprovação bloqueada: ${permitido.motivo}`);
+        if (dor.bloqueios.length > 0) {
+          console.log(report(registro, plano, dor, risco));
+          throw new Error(`${dor.bloqueios.length} bloqueio(s) no plano — corrija antes. Nada foi aprovado.`);
+        }
+        recordApproval(registro, plano, {
+          por: 'harness:auto',
+          conta: '',
+          quando: new Date().toISOString(),
+          risco: risco.motivos.join(' | ') || 'sem-risco',
+          terminal: false,
+        });
+        log.ok(`${registro.front.id}: PLANO APROVADO (auto) · sha ${plano.sha.slice(0, 12)}`);
+        return;
+      }
 
       if (dor.bloqueios.length > 0) {
         console.log(report(registro, plano, dor, risco));

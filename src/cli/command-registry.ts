@@ -53,6 +53,9 @@ import { registerApiCommand, registerE2ECommand, runE2ECommand } from './verify-
 import { registerAuditCommand } from './audit-commands.js';
 import { registerPlanCommand } from './plan-commands.js';
 import { checkCodeGates } from '../spec/CodeGateCheck.js';
+import { applyAutoApproval } from '../spec/HumanApproval.js';
+import { autoAllowed } from '../spec/Autonomy.js';
+import { findSpec, readSpecDocument } from '../spec/SpecDocument.js';
 import { registerSpecCommand } from './spec-commands.js';
 
 export interface CommonFlags {
@@ -64,6 +67,8 @@ export interface CommonFlags {
   mcpFromKiro?: boolean;
   model?: string;
   sequential?: boolean;
+  /** AUD-008: aprovação automática pelo gate de máquina (exige autonomy.enabled no alvo). */
+  auto?: boolean;
 }
 
 interface Session {
@@ -137,6 +142,7 @@ function stagePersona(stage: StageName): string {
     design: 'ui-ux-designer',
     'design-review': 'design-reviewer',
     'design-code': 'design-to-code',
+    audit: 'audit',
   };
   return map[stage];
 }
@@ -475,7 +481,20 @@ export function registerCommands(program: Command, env: AppEnv): void {
     // O código não começa sem spec aprovada (G1) — e sem G2 quando o plano tem
     // risco. `--sem-spec` existe para manutenção declarada, e fica registrado.
     if (opts.spec) {
-      const gates = checkCodeGates(env.cwd, opts.spec);
+      let gates = checkCodeGates(env.cwd, opts.spec);
+
+      // AUD-008: com `--auto` e autonomy.enabled, o gate de máquina aprova a spec
+      // (DoR verde) e o código segue sem pausa humana. O rastro fica no frontmatter.
+      if (!gates.ok && opts.auto) {
+        const permitido = autoAllowed(env.cwd, opts.auto, opts.spec);
+        if (permitido.ok) {
+          const registro = findSpec(env.cwd, opts.spec);
+          const doc = readSpecDocument(registro.dir);
+          applyAutoApproval(doc, { motivo: 'gate G1 por --auto' });
+          log.ok(`G1 auto: spec ${opts.spec} aprovada pelo harness (autonomy.enabled)`);
+          gates = checkCodeGates(env.cwd, opts.spec);
+        }
+      }
 
       if (!gates.ok) {
         for (const motivo of gates.motivos) log.err(motivo);
@@ -555,6 +574,43 @@ export function registerCommands(program: Command, env: AppEnv): void {
       : env.HARNESS_MAX_ITERATIONS;
 
     log.info(`QA · task "${taskId}" · stack "${stack.name}"`);
+
+    // AUD-005: o julgamento de `qa` é multi-perspectiva (`STAGE_CONFIG.qa.specialists`:
+    // code-reviewer, security-auditor, architecture-reviewer). Antes o QALoop só
+    // chamava `orchestrator.run` — a perspectiva única do test-engineer.
+    const qaSpecDefs = (STAGE_CONFIG.qa.specialists ?? []).map((agentPath) => {
+      const persona = agentPath.split('/').pop()?.replace('.json', '') ?? agentPath;
+      const aloc = resolveStageSpecialists('qa', local.config, undefined).find((a) => a.agent === persona);
+      return {
+        persona,
+        systemPrompt: `${session.assembler.getCorePrompt()}
+
+${session.assembler.buildSpecialistPrompt(agentPath)}`,
+        ...(aloc?.model ? { model: aloc.model } : {}),
+        ...(aloc ? { enableTools: aloc.enableTools === true } : {}),
+      };
+    });
+    if (qaSpecDefs.length > 0) {
+      const fanout = await orchestrator.runFanOut(
+        {
+          provider: session.provider,
+          systemPrompt,
+          userTask: `Julgue a cobertura dos critérios do task ${taskId}: ${task.description ?? ''}`,
+          persona: stagePersona('qa'),
+          stage: 'qa',
+          taskMemory: session.memory,
+          task,
+          mcp: createMcpManager(session),
+          registry: session.registry,
+          maxIterations,
+          enableTools: true,
+        },
+        qaSpecDefs,
+        opts.sequential === true,
+      );
+      await session.memory.appendQaFeedback(taskId, `QA fan-out: ${fanout.finalText}`);
+    }
+
     const qa = new QALoop();
     const result = await qa.run({
       cwd: env.cwd,
@@ -671,8 +727,34 @@ export function registerCommands(program: Command, env: AppEnv): void {
 
   // ── Superfície: spec · plan · build · verify · fix · ops ────────────────────
 
-  registerSpecCommand(program, env);
+  const specNs = registerSpecCommand(program, env);
   const planNs = registerPlanCommand(program, env);
+
+  const hSpec = async (specId: string, instrucao: string, opts: CommonFlags): Promise<void> => {
+    const taskId = `spec-${specId}`;
+    const memory = new ExecutionMemory(env.cwd);
+    await runStage({
+      env,
+      flags: opts,
+      stage: 'spec',
+      taskId,
+      userText: instrucao,
+      ensureTask: () =>
+        memory.update(taskId, (t) => {
+          if (!t.description) t.description = instrucao;
+        }),
+    });
+  };
+
+  // AUD-003: a criação da spec pelo modelo usa o fan-out da etapa `spec`
+  // (context-gatherer + risk-analyst + test-engineer) via `runStage`.
+  addCommon(
+    specNs
+      .command('draft')
+      .argument('<id>')
+      .argument('[instrucao]')
+      .description('Rascunho de requisitos pelo modelo com fan-out dos especialistas da etapa spec'),
+  ).action(hSpec);
 
   addCommon(
     planNs
@@ -693,6 +775,7 @@ export function registerCommands(program: Command, env: AppEnv): void {
         .argument('<instrucao>')
         .option('--spec <id>', 'spec aprovada que autoriza este código (G1; G2 quando houver risco)')
         .option('--sem-spec', 'manutenção declarada sem spec (o gate G1 não é verificado)')
+        .option('--auto', 'com --spec: aprova a spec pelo gate de máquina se autonomy.enabled (sem pausa humana)')
         .description('Implementa (developer + TDD) — exige spec aprovada'),
     ).action(hCode);
   const asReview = (cmd: Command): Command =>

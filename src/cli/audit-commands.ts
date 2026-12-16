@@ -60,6 +60,7 @@ import { readCard, checkCardCoverage, summarizeCardCoverage } from '../audit/Car
 import { evaluateAutonomous, renderAutonomous } from '../audit/AuditAutonomous.js';
 import { runCt, type RunnerDeclaration } from '../audit/CtRunner.js';
 import { resolveAuthorization } from '../audit/AuthorizationFile.js';
+import { autoAllowedBySpec } from '../spec/Autonomy.js';
 import { McpRegistry } from '../mcp/McpRegistry.js';
 import { McpManager } from '../mcp/McpManager.js';
 import { recordFailure, readBugLedger, writeBugLedger, renderBugLedger, retest, markAwaitingRetest, openBugs, syncBugsWithResults } from '../audit/BugLedger.js';
@@ -71,6 +72,21 @@ import {
   renderPixels,
   type PixelRules,
 } from '../audit/PixelInspector.js';
+import { loadEnv } from '../config/env.js';
+import { ContextAssembler } from '../context/ContextAssembler.js';
+import { localProvider } from '../context/LocalContextLoader.js';
+import { resolveStageSpecialists } from '../context/resolution.js';
+import { STAGE_CONFIG } from '../context/stages.js';
+import { createProvider } from '../providers/ProviderFactory.js';
+import { Orchestrator } from '../engine/Orchestrator.js';
+import { ExecutionMemory } from '../memory/ExecutionMemory.js';
+import { createExecutionRecord } from '../core/ExecutionRecord.js';
+import {
+  appendAuditWindow,
+  agentReportsDir,
+  buildAuditSpecialists,
+  writeAgentReports,
+} from '../audit/AuditFanOut.js';
 import { buildDemandContext } from '../spec/DemandContext.js';
 import { readKiroSpec } from '../spec/KiroSpec.js';
 import { findSpecPath } from '../spec/DemandBriefing.js';
@@ -225,6 +241,8 @@ export function registerAuditCommand(verify: Command): void {
     .option('--migrar-auditoria', 'move a auditoria para qa-harness/auditorias/<ID>/ (fonte única)')
     .option('--publicar-card', 'com --auditar: publica os campos no card (exige autorização e MCP ativo)')
     .option('--autonomous', 'ciclo autônomo: deriva o veredito de 3 estados, a próxima ação e o estado dos bugs (0 crédito)')
+    .option('--agentes', 'fan-out multi-perspectiva da auditoria: roda os 4 especialistas (code-reviewer, security-auditor, architecture-reviewer, test-engineer) e grava <persona>.md em qa-harness/laudos/<ID>-agentes-<data>/')
+    .option('--timeout-ms <n>', 'com --agentes: tempo máximo por especialista (default: 900000)')
     .option('--retest <bugIds...>', 'com --autonomous: marca o(s) bug(s) como aguardando reteste (para o CtRunner retestar)')
     .option('--limpar-legado', 'com --migrar-auditoria: remove as pastas antigas após conferir a cópia')
     .option('--migrate-state <origem>', 'importa estado legado (nunca sobrescreve)')
@@ -305,6 +323,11 @@ export function registerAuditCommand(verify: Command): void {
       return;
     }
 
+    if (opts.agentes) {
+      await runAgentes(id, root, repoPath, opts, auditCfg);
+      return;
+    }
+
     if (opts.autonomous) {
       await runAutonomous(id, root, auditDir, repoPath, opts, auditCfg);
       return;
@@ -355,6 +378,8 @@ interface AuditFlags {
   migrarAuditoria?: boolean;
   publicarCard?: boolean;
   autonomous?: boolean;
+  agentes?: boolean;
+  timeoutMs?: string;
   retest?: string[];
   limparLegado?: boolean;
   expectations?: string[];
@@ -1837,6 +1862,102 @@ function runState(id: string, root: string, auditCfg: AuditCfg, titulo?: string,
 
 
 /**
+ * `ai verify audit <ID> --agentes` — o fan-out multi-perspectiva da auditoria.
+ *
+ * DEFEITO QUE ORIGINOU (US 70691, 16/12/2026): os 4 especialistas rodavam via
+ * `kiro-cli chat --agent ...` em `shell`, sem modelo próprio e sem metering.
+ * Aqui eles rodam pelo `Orchestrator.runFanOut` do harness: cada persona no seu
+ * modelo (`agents.byStage.audit.specialists[]`), em paralelo, e cada saída vira
+ * `<persona>.md` em `qa-harness/laudos/<ID>-agentes-<data>/`.
+ *
+ * O fan-out NÃO substitui o ciclo determinístico (`--auditar`); é o julgamento
+ * multi-perspectiva anexo. Falha de um especialista não derruba os demais.
+ */
+async function runAgentes(
+  id: string,
+  root: string,
+  repoPath: string,
+  opts: AuditFlags,
+  _auditCfg: AuditCfg,
+): Promise<void> {
+  const local = LocalContextLoader.load(process.cwd());
+  const stageCfg = STAGE_CONFIG.audit;
+  const env = loadEnv(root);
+  const fromContext = localProvider(local);
+  const provider = createProvider(env, {
+    fromLocalContext: fromContext && fromContext !== 'auto' ? fromContext : undefined,
+  });
+  const assembler = new ContextAssembler({ local });
+  const memory = new ExecutionMemory(root);
+  const registry = McpRegistry.load({ cwd: root, localServers: local.config.mcpServers });
+  const mcp = new McpManager(registry);
+
+  const allocSpecialists = resolveStageSpecialists('audit', local.config, undefined);
+  const specialists = buildAuditSpecialists(
+    stageCfg.specialists ?? [],
+    allocSpecialists,
+    (agentPath) => assembler.buildSpecialistPrompt(agentPath),
+    assembler.getCorePrompt(),
+  );
+  const dir = agentReportsDir(root, id);
+  const timeoutMs = opts.timeoutMs ? Number(opts.timeoutMs) : 900000;
+  const inicio = new Date().toISOString();
+
+  log.info(`auditoria ${id}: fan-out de ${specialists.length} especialista(s) — ${path.relative(root, dir)}`);
+  if (specialists.length === 0) {
+    log.err('nenhum especialista declarado em STAGE_CONFIG.audit.specialists');
+    process.exitCode = 1;
+    return;
+  }
+
+  const task = createExecutionRecord(`audit-${id}`, `auditoria ${id}`);
+  const systemPrompt = assembler.buildSystemPrompt('audit', task, {
+    hasTools: true,
+    objective: `auditoria da demanda ${id} ${repoPath}`,
+  });
+  const runOpts = {
+    provider,
+    systemPrompt,
+    userTask: `Auditoria da demanda ${id}. Repo: ${repoPath}. Responda em pt-BR com achados Crítico/Importante/Sugestão e arquivo:linha.`,
+    persona: 'audit',
+    stage: 'audit' as const,
+    taskMemory: memory,
+    task,
+    mcp,
+    registry,
+    enableTools: true,
+  };
+
+  const orch = new Orchestrator();
+  const t0 = Date.now();
+  // `runSpecialists` roda os 4 em paralelo (teto `HARNESS_FANOUT_MAX`), com o
+  // modelo próprio de cada persona e falha isolada (timeout/erro não derruba).
+  const brutos = await Promise.race([
+    orch.runSpecialists(runOpts, specialists, false),
+    new Promise<never>((_, rej) =>
+      setTimeout(() => rej(new Error(`timeout de ${timeoutMs}ms`)), timeoutMs).unref?.(),
+    ),
+  ]);
+  const outcomes = brutos.map((b) => ({
+    persona: b.persona,
+    model: b.model,
+    status: b.error ? ('erro' as const) : ('ok' as const),
+    texto: b.error ? `Erro no especialista: ${b.error}` : (b.result?.finalText ?? ''),
+    duracaoMs: Date.now() - t0,
+  }));
+  const escritos = writeAgentReports(dir, id, outcomes);
+  const fin = new Date().toISOString();
+  appendAuditWindow(root, { etapa: 'audit', persona: 'audit', inicio, fim: fin });
+
+  const oks = outcomes.filter((o) => o.status === 'ok').length;
+  log.ok(`auditoria ${id}: ${oks}/${outcomes.length} especialista(s) ok · ${escritos.length} relatório(s) em ${path.relative(root, dir)}`);
+  for (const o of outcomes.filter((x) => x.status === 'erro')) {
+    log.warn(`${o.persona}: erro — ${o.texto}`);
+  }
+  if (oks === 0) process.exitCode = 1;
+}
+
+/**
  * `ai verify audit <ID> --autonomous` — o ciclo autônomo de auditoria.
  *
  * Lê os artefatos (plano, resultado-ct, bugs, laudo, impacto), deriva o
@@ -2121,7 +2242,12 @@ async function runAutonomous(
     // (`.harness/state/autorizacao`) — ou a flag `--authorized` só em TTY
     // humano. O agente não se autoriza (mistério §12 / AGENTS.md).
     const stateDir = path.resolve(root, auditCfg.state.dir);
-    const auth = resolveAuthorization({ stateDir, scope: 'remote-write', authorizedFlag: opts.authorized });
+    const auth = resolveAuthorization({
+      stateDir,
+      scope: 'remote-write',
+      authorizedFlag: opts.authorized,
+      specApproved: autoAllowedBySpec(root, id),
+    });
     const autorizado = auth.source !== 'ausente';
     // MCP REAL: sobe o servidor que o alvo declara (ex.: azure-devops) via
     // McpRegistry/McpManager e chama as tools de work item de verdade.

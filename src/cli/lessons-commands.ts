@@ -8,9 +8,9 @@ import { planImprovements, renderImprovements } from '../memory/LessonImprover.j
 import { ProseAuditor } from '../context/ProseAuditor.js';
 import { AgentAllocator, type AgentsConfig } from '../context/AgentAllocator.js';
 import { buildFanOutPlan } from '../context/FanOutPlan.js';
-import type { StageName } from '../context/stages.js';
+import { STAGE_CONFIG, type StageName } from '../context/stages.js';
 import { laudoPath } from '../audit/LaudoPath.js';
-import { atribuirEtapa, lerTurnos, renderUsoKiro, resumirUso } from '../core/KiroUsage.js';
+import { atribuirEtapa, lerTurnos, loadWindows, renderUsoKiro, resumirUso } from '../core/KiroUsage.js';
 import {
   expectedConfigCost,
   readCostEntries,
@@ -468,6 +468,24 @@ export function registerLessonsCommands(ops: Command): void {
           if (!Array.isArray(agente.tools) || agente.tools.length === 0) {
             problemas.push(`agente harness-${etapa} sem tools`);
           }
+          // AUD-002: etapa com especialistas (fan-out) precisa poder delegar.
+          const esp = (STAGE_CONFIG as unknown as Record<string, { specialists?: string[] }>)[etapa]?.specialists ?? [];
+          if (esp.length > 0) {
+            const a = agente as { tools?: string[]; toolsSettings?: { subagent?: { availableAgents?: string[] } } };
+            if (!Array.isArray(a.tools) || !a.tools.includes('subagent')) {
+              problemas.push(`agente harness-${etapa} sem "subagent" em tools — a etapa tem ${esp.length} especialista(s) e não delega`);
+            }
+            const av = a.toolsSettings?.subagent?.availableAgents ?? [];
+            for (const p of esp) {
+              const nome = p.split('/').pop()?.replace(/\.json$/, '') ?? p;
+              if (!av.includes(nome)) {
+                problemas.push(`agente harness-${etapa} não lista o especialista "${nome}" em availableAgents`);
+              }
+              if (!fs.existsSync(path.join(dir, `${nome}.json`))) {
+                problemas.push(`especialista ${nome}.json ausente em ${path.relative(raiz, dir)} (fan-out da etapa ${etapa})`);
+              }
+            }
+          }
         } catch (err) {
           problemas.push(arquivo + ': JSON inválido (' + (err as Error).message + ')');
         }
@@ -603,7 +621,8 @@ ${baratos}/${linhas.length} etapa(s) em perfil econômico; as de julgamento segu
         const raizWorkspace = local.dir ? path.dirname(local.dir) : process.cwd();
         const prefixo = opts.sub ? path.join(raizWorkspace, opts.sub) : raizWorkspace;
         const lidos = lerTurnos({ workspacePrefixo: prefixo, desde: opts.desde });
-        const atribuidos = atribuirEtapa(lidos.turnos, []);
+        const janelas = loadWindows(raizWorkspace);
+        const atribuidos = atribuirEtapa(lidos.turnos, janelas);
         const turnos = opts.demanda
           ? atribuidos.filter((t) => t.demanda === opts.demanda)
           : atribuidos;

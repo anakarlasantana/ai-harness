@@ -87,6 +87,12 @@ Um `pass` com **ressalva** (ex.: "comprovado com instrumentação") é rebaixado
 
 ## Fan-out multi-agente (julgamento multi-perspectiva)
 
+A auditoria também (`STAGE_CONFIG.audit.specialists`): `ai verify audit <ID> --agentes` roda
+`code-reviewer`, `security-auditor`, `architecture-reviewer` e `test-engineer` em paralelo, cada
+um no seu modelo (`agents.byStage.audit.specialists[]`), e grava `<persona>.md` em
+`qa-harness/laudos/<ID>-agentes-<data>/`. A janela de execução fica em
+`.harness/audit/windows.json`, para o `ai ops cost --kiro` atribuir os turnos à etapa `audit`.
+
 O julgamento de **qa** ganhou fan-out (`STAGE_CONFIG.qa.specialists`): além do
 `test-engineer` primário, correm em paralelo `code-reviewer`, `security-auditor`
 e `architecture-reviewer` — cada um no seu modelo (`agents.byStage.qa.specialists[]`).

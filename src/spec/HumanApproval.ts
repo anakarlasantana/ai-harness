@@ -16,7 +16,7 @@ export interface Identity {
   conta: string | null;
   usuarioOs: string;
   host: string;
-  origem: 'git-config' | 'declarado';
+  origem: 'git-config' | 'declarado' | 'auto';
 }
 
 export type ApprovalDecision = 'a' | 'e' | 'r' | 's';
@@ -106,6 +106,29 @@ export async function askDecision(): Promise<{ decisao: ApprovalDecision; motivo
   } finally {
     rl.close();
   }
+}
+
+/**
+ * Aprovação automática (AUD-008): o gate de máquina aprovou (DoR/plano verde).
+ * Só é chamada quando o alvo declarou `autonomy.enabled: true` — o frontmatter
+ * deixa rastro de QUEM aprovou (`aprovado_por: 'harness:auto'`, `origem: auto`).
+ */
+export function applyAutoApproval(spec: SpecDocument, opts: { motivo?: string; quando?: string } = {}): void {
+  const quando = opts.quando ?? new Date().toISOString();
+  spec.front.estado = 'aprovado';
+  spec.front.aprovado_por = 'harness:auto';
+  spec.front.aprovado_conta = '';
+  spec.front.aprovado_em = quando;
+  spec.front.aprovado_sha = spec.sha;
+  spec.front.aprovado_terminal = 'false';
+  spec.front.aprovado_origem = 'auto';
+  if (opts.motivo) spec.front.aprovado_motivo = opts.motivo;
+  writeSpecDocument(spec);
+  appendHistory(
+    spec,
+    `- ${quando} — aprovado automaticamente pelo harness (autonomy.enabled); sha ${spec.sha.slice(0, 12)}` +
+      (opts.motivo ? `; ${opts.motivo}` : ''),
+  );
 }
 
 export function applyApproval(

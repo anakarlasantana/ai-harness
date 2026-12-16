@@ -68,7 +68,7 @@ default 3) e funde os relatórios.
 
 | Peça | Papel |
 | :--- | :--- |
-| `STAGE_CONFIG.specialists` | **quais** especialistas cada etapa tem (fan-out). Hoje: `spec`, `plan`, `qa`, `review`, `ship` |
+| `STAGE_CONFIG.specialists` | **quais** especialistas cada etapa tem (fan-out). Hoje: todas as etapas (`spec`, `plan`, `code`, `qa`, `e2e`, `rework`, `sync`, `review`, `ship`, `simplify`, `constraints`, `webperf`, `debug`, `design`, `design-review`, `design-code`, `audit`) |
 | `agents.byStage.<etapa>.specialists[]` | **política** do alvo: o **modelo próprio** de cada especialista (`AgentAllocator.resolveSpecialists`) |
 | `FanOutPlan` | o *guide*: mostra o plano (agentes, paralelo/sequencial, modelo) no `--dry-run` e no `ai ops alloc` |
 | `HARNESS_FANOUT_MAX` | teto de concorrência do fan-out (semáforo) |
@@ -231,6 +231,7 @@ centraliza, conferindo a contagem de arquivos e preservando o legado com
 | `BugLedger` | ciclo do bug: aberto → correção → reteste; só fecha com EVIDÊNCIA de reteste |
 | `AzureCards` | publica no card via MCP de forma idempotente e só com autorização — campos, comentário e anexos |
 | `AuditAutonomous` | agrega os artefatos → veredito + próxima ação + bugs (o cérebro do `--autonomous`) |
+| `AuditFanOut` | fan-out da auditoria (`--agentes`): 4 especialistas no modelo de cada persona, falha isolada por especialista, `<persona>.md` + janela de custo |
 | `CtRunner` | executa um CT com o comando que o ALVO declara (`audit.ctTests` / `testCommands` / `repos.<repo>.test`); sem declaração → inconclusivo |
 | `AutoBaselineAudit` | passo 2.1 do `ai verify audit`: compara a saída do head com a da base e grava o KB do que **já falha na base** (0 crédito); o que só falha no head NÃO grava |
 | `AuthorizationFile` | a autorização vem do USUÁRIO (arquivo que o hook grava da frase), não do agente; `--authorized` só vale em TTY humano |

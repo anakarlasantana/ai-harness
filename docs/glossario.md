@@ -31,12 +31,16 @@ ausente do CLI).
 | `ai spec new` | abre rascunho de spec | `spec/<ID>/requisito.md` | implementado |
 | `ai spec review` | laudo de lacunas do requisito (DoR) | relatório | implementado |
 | `ai spec approve` | **pausa** e registra a aprovação (identidade + `criterios_sha`) | frontmatter | implementado |
+| `ai spec approve --auto` | aprovação automática pelo gate de máquina (exige `autonomy.enabled: true` no alvo) | frontmatter | implementado |
+| `ai spec draft` | rascunho de requisitos pelo modelo com o fan-out da etapa `spec` (context-gatherer + risk-analyst + test-engineer) | `requisito.md` | implementado |
 | `ai plan create` | gera `desenho.md` + `tarefas.md` (waves) | artefatos | implementado |
 | `ai plan approve` | aprova o plano (só quando há risco) | frontmatter | implementado |
+| `ai plan approve --auto` | aprovação automática pelo gate de máquina (exige `autonomy.enabled: true` no alvo) | frontmatter | implementado |
 | `ai plan draft` | rascunho do desenho pelo modelo (opcional) | `desenho.md` | implementado |
 | `ai plan verify` | laudo do plano (órfão, fronteira, wave) | relatório | implementado |
 | `ai plan list` | lista tarefas e waves | leitura | implementado |
 | `ai build code` | implementa (developer + TDD) | código | implementado |
+| `ai build code --auto` | com `--spec`: aprova a spec pelo gate de máquina se `autonomy.enabled` (sem pausa humana) | frontmatter + código | implementado |
 | `ai build review` | revisão em 5 eixos | relatório | implementado |
 | `ai build simplify` | simplifica sem mudar comportamento | código | implementado |
 | `ai build ship` | checklist de pré-lançamento | relatório | implementado |
@@ -60,6 +64,7 @@ ausente do CLI).
 | `ai verify audit --gate` | portão: impacto, resultado, inspeção, tema/largura, execução, seções (exit 1 = pendente) | veredito | implementado |
 | `ai verify audit <ID> --autonomous` | ciclo autônomo: veredito de 3 estados (APROVADA/REPROVADA/PENDENTE) com 4 taxas, próxima ação, ledger de bugs (com fila e `--retest <bugId>`) e estado da autonomia — exit 0 só em APROVADA | leitura | implementado |
 | `ai verify audit --state` | grava o estado da demanda em `.harness/state/<ID>.md` | estado | implementado |
+| `ai verify audit --agentes` | fan-out multi-perspectiva da auditoria: 4 especialistas (code-reviewer, security-auditor, architecture-reviewer, test-engineer) no modelo de cada um, grava `<persona>.md` em `qa-harness/laudos/<ID>-agentes-<data>/` | relatório | implementado |
 | `ai verify audit --migrate-state <origem>` | importa estado legado para o `.harness` (nunca sobrescreve) | estado | implementado |
 | `ai verify audit --expectations <cmd...>` | julga um comando contra as expectativas do alvo (usado pelo hook) | exit 2 = bloqueado | implementado |
 | `ai verify proofs` | confere se cada `CA` tem prova resolvida | `rastreio.json` | implementado |

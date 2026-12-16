@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { AgentsConfig, AgentRoleConfig, CostTier } from './AgentAllocator.js';
-import type { StageName } from './stages.js';
+import { STAGE_CONFIG, type StageName } from './stages.js';
 
 /**
  * KiroAgentSync — materializa a alocação do contrato em agentes do Kiro.
@@ -82,6 +82,7 @@ const TOOLS_BY_STAGE: Partial<Record<StageName, string[]>> = {
   constraints: ['read'],
   ship: ['read', 'shell'],
   webperf: ['read', 'shell'],
+  audit: ['read', 'shell'],
 };
 
 
@@ -99,6 +100,7 @@ const STAGE_BRIEF: Partial<Record<StageName, { papel: string; saida: string }>> 
   constraints: { papel: 'Transforme padrões e erros recorrentes em regras executáveis (lint, tipo, guard, teste).', saida: 'regra proposta, onde roda, mensagem de erro para o agente' },
   ship: { papel: 'Faça o checklist de go/no-go: verificação verde, critérios provados, sem pendência escondida.', saida: 'go ou no-go com os itens que sustentam' },
   webperf: { papel: 'Audite desempenho web com medições reais, não suposições.', saida: 'métricas antes/depois e recomendações' },
+  audit: { papel: 'Julga a cobertura dos critérios contra o código e os testes; não corrige código, aponta o que não tem prova.', saida: 'achados por severidade com arquivo:linha' },
 };
 
 export class KiroAgentSync {
@@ -115,12 +117,22 @@ export class KiroAgentSync {
   plan(): KiroAgentFile[] {
     const byStage = this.config.byStage ?? {};
     const arquivos: KiroAgentFile[] = [];
+    const especialistas = new Map<string, KiroAgentFile>();
 
     for (const [stage, role] of Object.entries(byStage) as [StageName, AgentRoleConfig][]) {
       if (!role?.model) continue;
       arquivos.push(this.buildStageAgent(stage, role));
+      for (const esp of this.specialistFiles(stage, role)) {
+        if (!especialistas.has(esp.name)) especialistas.set(esp.name, esp);
+      }
     }
 
+    // Os especialistas vão na RAIZ de `.kiro/agents/` (nome = persona), porque é
+    // assim que o Kiro resolve `--agent <nome>` e o `subagent`. Antes o agente
+    // de etapa não tinha `subagent` nem `availableAgents` — a etapa com
+    // especialistas declarados (spec/plan/qa/review/ship/audit) não conseguia
+    // fazer fan-out no chat (AUD-002).
+    arquivos.push(...especialistas.values());
     arquivos.push(this.buildOrchestrator(arquivos.map((a) => a.name)));
     return arquivos;
   }
@@ -128,6 +140,7 @@ export class KiroAgentSync {
   /** Um agente por etapa, com o modelo e as ferramentas do papel. */
   private buildStageAgent(stage: StageName, role: AgentRoleConfig): KiroAgentFile {
     const name = `${this.prefix}${stage}`;
+    const specialists = this.specialistNames(stage, role);
 
     return {
       name,
@@ -143,11 +156,76 @@ export class KiroAgentSync {
         // Sem herdar o mcp.json o agente nao le o card no Azure DevOps nem
         // tira screenshot pelo Playwright: metade da validacao fica impossivel.
         includeMcpJson: true,
-        tools: TOOLS_BY_STAGE[stage] ?? ['read'],
+        tools: specialists.length > 0
+          ? [...(TOOLS_BY_STAGE[stage] ?? ['read']), 'subagent']
+          : TOOLS_BY_STAGE[stage] ?? ['read'],
+        ...(specialists.length > 0
+          ? {
+              permissions: {
+                rules: [{ capability: 'subagent', match: ['*'], effect: 'allow' }],
+              },
+              toolsSettings: {
+                subagent: { availableAgents: specialists, trustedAgents: [] },
+              },
+            }
+          : {}),
         resources: this.resourcesFor(),
         welcomeMessage: `Agente ${stage} (${role.model}). ${role.why ?? ''}`.trim(),
       },
     };
+  }
+
+  /** Nomes curtos dos especialistas da etapa (`STAGE_CONFIG[stage].specialists`). */
+  private specialistNames(stage: StageName, role?: AgentRoleConfig): string[] {
+    const dosPaths = (STAGE_CONFIG[stage]?.specialists ?? []).map((p) =>
+      p.split('/').pop()?.replace(/\.json$/, '') ?? p,
+    );
+    const dosRoles = (role?.specialists ?? [])
+      .map((s) => s.agent)
+      .filter((a): a is string => typeof a === 'string' && a.length > 0);
+    return [...new Set([...dosPaths, ...dosRoles])];
+  }
+
+  /** Arquivos de agente para cada especialista da etapa (na raiz, nome = persona). */
+  private specialistFiles(stage: StageName, role: AgentRoleConfig): KiroAgentFile[] {
+    const recorrentes = this.specialistNames(stage, role);
+    if (recorrentes.length === 0) return [];
+
+    return recorrentes.map((persona) => {
+      const cfg = (role.specialists ?? []).find((s) => s.agent === persona);
+      const model = cfg?.model ?? (role.model as string);
+      return {
+        name: persona,
+        stage,
+        path: `${persona}.json`,
+        promptFile: {
+          path: `prompts/${persona}.md`,
+          content: this.specialistPrompt(persona, stage),
+        },
+        content: {
+          name: persona,
+          description: `Especialista ${persona} da etapa ${stage} (fan-out da etapa).`,
+          prompt: `file://./prompts/${persona}.md`,
+          model,
+          effort: cfg?.effort ?? (cfg?.tier === 'fast' ? 'low' : 'high'),
+          includeMcpJson: true,
+          tools: ['read', 'shell'],
+          resources: this.resourcesFor(),
+          welcomeMessage: `Especialista ${persona} (${model}) — etapa ${stage}.`,
+        },
+      };
+    });
+  }
+
+  private specialistPrompt(persona: string, stage: StageName): string {
+    return [
+      `# Especialista ${persona}`,
+      '',
+      `Você é o especialista ${persona} chamado pelo fan-out da etapa ${stage}.`,
+      'Devolva seu relatório (achados por severidade com arquivo:linha, evidência real) e nada mais.',
+      'Não altere arquivos; o merge dos relatórios fica com o agente da etapa.',
+      '',
+    ].join('\n');
   }
 
   /**
@@ -251,6 +329,14 @@ export class KiroAgentSync {
       '8. Cada subagente devolve no máximo: resultado, evidência, arquivos alterados, verificação, bloqueios. Repasse só isso adiante.',
       '9. Falhou duas vezes na mesma etapa: pare e reporte a causa raiz em vez de tentar de novo no mesmo modelo.',
       '',
+      '## Fan-out (paralelo)',
+      '',
+      '- Quando a etapa tem fan-out (`ai ops alloc` mostra `N esp. (paralelo)`), rode os especialistas',
+      '  **no mesmo turno** (paralelo): `prompt = ...`; o merge dos relatórios fica com o orquestrador.',
+      '- A auditoria usa `ai verify audit <ID> --agentes` (fan-out de `code-reviewer`, `security-auditor`',
+      '  `architecture-reviewer` e `test-engineer`, cada um no seu modelo) — não `kiro-cli chat` em shell.',
+      '- O merge é seu: agregue os relatórios e cite `arquivo:linha` no laudo.',
+      '',
       '## Economia de crédito',
       '',
       '- Menos contexto: grafo antes de arquivo, resultados compactos entre etapas.',
@@ -271,6 +357,14 @@ export class KiroAgentSync {
       `Saída: ${papel.saida}.`,
       '',
       'Regras: antes de ler arquivos, `ai ops knowledge show \"<termo>\"` (mapa direcional) e depois `graphify query`; siga as lições do contexto; prove com saída real de comando; não edite AGENTS.md, steering nem `.harness/context.json`; não faça commit sem pedido.',
+      ...(this.specialistNames(stage, role).length > 0
+        ? [
+            '',
+            '## Fan-out (paralelo)',
+            `Esta etapa tem ${this.specialistNames(stage, role).length} especialista(s): ${this.specialistNames(stage, role).map((n) => `\`${n}\``).join(', ')}.`,
+            'Delegue a eles com `subagent` no MESMO turno (paralelo) e faça o merge dos relatórios.',
+          ]
+        : []),
       '',
     ].join('\n');
   }
