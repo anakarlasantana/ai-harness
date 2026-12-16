@@ -65,10 +65,10 @@ bruto para o modelo.
 - `.harness/tasks/<id>.json` → `testRuns[]`: cada execução com passos,
   duração, fatos, `evidenceDir` e `digestPath`.
 - `.harness/tests/<runId>/digest.md`: o resumo da execução.
-- **Dashboard** (`ai dashboard`): painel "Testes das aplicações" com status,
-  chips por passo, 5xx/console e digest. O CLI grava a cada passo, então a
-  execução aparece **em andamento**, não só o resultado.
-- API: `GET /api/tests` (todas as execuções), `GET /api/traces` (tasks).
+- **Dashboard** (`ai ops dashboard`): abre o **campus** em `/` (SSE `GET /events` +
+  fallback `GET /api/traces`). O antigo painel "Testes das aplicações" saiu (MON-002);
+  `testRuns` segue disponível em `.harness/tasks/<id>.json` via `GET /api/traces`.
+- API: `GET /events` (SSE), `GET /api/events` (replay), `GET /api/traces` (tasks).
 
 ## 5. Onboarding de um alvo novo (4 itens, ~30 min)
 

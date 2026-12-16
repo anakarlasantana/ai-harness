@@ -270,6 +270,18 @@ ok('campus: prefers-reduced-motion desliga transição (CA-7)', /prefers-reduced
 ok('campus: HUD de valor (agentes/squads/creditos/eventos)', htmlCampus.includes('hud-agentes') && htmlCampus.includes('hud-creditos') && htmlCampus.includes('hud-eventos'), '');
 ok('campus: handoff e erro no nó', htmlCampus.includes('e.handoff') && htmlCampus.includes('e.error'), '');
 
+// ── MON-002: a home (/) e o campus; HTML antigo e rotas orfas apagadas ──────
+const raiz = await req('/');
+const htmlRaiz = raiz.corpo || '';
+ok('GET / serve o campus (200, text/html)', raiz.status === 200 && String(raiz.headers['content-type'] || '').includes('text/html'), String(raiz.headers['content-type']));
+ok('GET / = campus (mesma pagina: SQUADS + EventSource)', htmlRaiz.includes("SQUADS = ['spec','plan','code','qa','audit']") && htmlRaiz.includes("new EventSource('/events')"), '');
+ok('GET / ja nao devolve o HTML antigo (sem id="tests")', !htmlRaiz.includes('id="tests"'), '');
+ok('GET /campus continua servindo o campus', (await req('/campus')).status === 200);
+ok('GET /api/tests foi apagado (404)', (await req('/api/tests')).status === 404);
+ok('GET /api/traces/:id foi apagado (404)', (await req('/api/traces/qualquer')).status === 404);
+const traces = await req('/api/traces');
+ok('GET /api/traces segue respondendo (fonte/fallback)', traces.status === 200 && traces.corpo.includes('tasks'), traces.corpo.slice(0, 80));
+
 // e2e do fan-out no nível do contrato (T-15, CA-5): o que a página renderiza é o
 // que o bus emite — um primário + 4 especialistas em squads com pai->filho.
 {

@@ -173,9 +173,9 @@ iterações por tarefa (configurável). Subprocessos MCP são encerrados de form
 
 ## Dashboard
 
-`ai ops dashboard` sobe `http://127.0.0.1:3000` com timeline, árvore de transição de
-personas, log de pensamento da IA **e o painel "Testes das aplicações"**:
-cada execução de `ai verify e2e` / `ai verify ready` aparece com status, duração,
-passos (chips), 5xx, erros de console e o caminho do digest — ao vivo, porque o
-CLI grava na memória da task a cada passo (auto-refresh 3s, Tailwind via CDN).
-API: `GET /api/traces`, `GET /api/tests`, `GET /api/traces/:id`.
+`ai ops dashboard` sobe `http://127.0.0.1:3000` e abre **o campus interativo** em `/`
+(monitor vivo: salas = squads, nós = especialistas, handoff, HUD; consome `GET /events`
+por SSE e cai para polling de `/api/traces`). `/campus` serve a mesma página (MON-002).
+API: `GET /events` (SSE), `GET /api/events` (replay), `GET /api/traces` (tasks/fallback).
+O HTML antigo de timeline e as rotas que só ele usava (`/api/tests`, `/api/traces/:id`)
+foram apagados; a fonte de `testRuns` continua em `.harness/tasks/<id>.json`.

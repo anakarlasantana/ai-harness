@@ -120,3 +120,7 @@ página estática por um app Vue não mexe em `AgentEvent`, `EventBus`, SSE nem 
 `design.md` §4 descreve o alvo visual; o entregável foi o equivalente estático, com o mesmo
 contrato. Ajuste deliberado: `tasks.md` T-10..T-15 apontam para o que foi implementado
 (`/campus` e `check-agent-event.mjs`, 41 asserts).
+
+**MON-002 (16/12/2026):** a home do dashboard (`GET /`) passou a servir o campus; o HTML
+antigo saiu e, com ele, `/api/tests` e `/api/traces/:id`. A fonte de dados (`/events`,
+`/api/events`, `/api/traces`) ficou intacta.
