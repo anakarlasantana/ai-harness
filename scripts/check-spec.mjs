@@ -86,8 +86,19 @@ const provaQuebrada = writeFixture(
   ),
 );
 ok(
-  'DoR: prova ausente bloqueia',
-  evaluateSpecReadiness(readSpecDocument(provaQuebrada), alvo).bloqueios.some((b) => b.includes('arquivo ausente')),
+  'DoR: prova ausente é aviso, não bloqueio (a spec nasce antes da implementação)',
+  evaluateSpecReadiness(readSpecDocument(provaQuebrada), alvo).bloqueios.length === 0 &&
+    evaluateSpecReadiness(readSpecDocument(provaQuebrada), alvo).avisos.some((a) =>
+      a.includes('ai verify proofs'),
+    ),
+);
+
+const { evaluateProofExistence } = await dist('SpecReadiness.js');
+ok(
+  'verify proofs: prova ausente aparece na verificação pós-aprovação',
+  evaluateProofExistence(readSpecDocument(provaQuebrada), alvo).bloqueios.some((b) =>
+    b.includes('arquivo ausente'),
+  ),
 );
 
 const onze = writeFixture(

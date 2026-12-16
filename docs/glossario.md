@@ -29,7 +29,7 @@ ausente do CLI).
 | :--- | :--- | :--- | :--- |
 | `ai spec list` | lista as specs do alvo (id, estado, CAs) | leitura | implementado |
 | `ai spec new` | abre rascunho de spec | `spec/<ID>/requisito.md` | implementado |
-| `ai spec review` | laudo de lacunas do requisito (DoR) | relatório | implementado |
+| `ai spec review` | laudo de lacunas do requisito (DoR estrutural; existência da prova fica para `ai verify proofs`) | relatório | implementado |
 | `ai spec approve` | **pausa** e registra a aprovação (identidade + `criterios_sha`) | frontmatter | implementado |
 | `ai spec approve --auto` | aprovação automática pelo gate de máquina (exige `autonomy.enabled: true` no alvo) | frontmatter | implementado |
 | `ai spec draft` | rascunho de requisitos pelo modelo com o fan-out da etapa `spec` (context-gatherer + risk-analyst + test-engineer) | `requisito.md` | implementado |
@@ -67,7 +67,7 @@ ausente do CLI).
 | `ai verify audit --agentes` | fan-out multi-perspectiva da auditoria: 4 especialistas (code-reviewer, security-auditor, architecture-reviewer, test-engineer) no modelo de cada um, grava `<persona>.md` em `qa-harness/laudos/<ID>-agentes-<data>/` | relatório | implementado |
 | `ai verify audit --migrate-state <origem>` | importa estado legado para o `.harness` (nunca sobrescreve) | estado | implementado |
 | `ai verify audit --expectations <cmd...>` | julga um comando contra as expectativas do alvo (usado pelo hook) | exit 2 = bloqueado | implementado |
-| `ai verify proofs` | confere se cada `CA` tem prova resolvida | `rastreio.json` | implementado |
+| `ai verify proofs` | confere se cada `CA` tem prova resolvida (pós-aprovação: arquivo/jornada existe) | `rastreio.json` | implementado |
 | `ai fix <rwId>` | conduz um rework: fronteira, branch, dossiê | registro | implementado |
 | `ai fix <rwId> --verificar` | gates + veredito no registro | registro | implementado |
 | `ai fix --task <id> --feedback` | correção guiada por histórico (ex-`rework`) | código | planejado (fase E) |

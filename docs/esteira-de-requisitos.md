@@ -85,9 +85,13 @@ ai spec list                  # id, estado, pasta
 
 ## 4. DoR (o que a máquina confere)
 
-1. todo `CA-n` tem `prova:`; 2. nível válido; 3. prova existe (arquivo,
-jornada/passo); 4. ids únicos; 5. **≤10 critérios** (acima: divida a feature);
-6. avisos: texto sem EARS, critério longo, seção ausente.
+1. todo `CA-n` tem `prova:`; 2. nível válido; 3. ids únicos; 4. **≤10 critérios**
+(acima: divida a feature); 5. avisos: texto sem EARS, critério longo, seção ausente.
+
+> **A existência da prova** (o arquivo/jornada de `prova:` já existe no disco?)
+> **não** é conferida no DoR de `review`/`approve`: a spec nasce antes da
+> implementação e o arquivo da prova nasce com ela. Essa verificação fica para
+> depois da aprovação, em **`ai verify proofs`** (`evaluateProofExistence`).
 
 ## 5. Guardas (o agente não assina)
 

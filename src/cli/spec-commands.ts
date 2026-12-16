@@ -273,7 +273,10 @@ function report(spec: SpecDocument, dor: { bloqueios: string[]; avisos: string[]
   for (const b of dor.bloqueios) linhas.push(`  ✗ ${b}`);
   for (const a of dor.avisos) linhas.push(`  ! ${a}`);
 
-  if (dor.bloqueios.length === 0) linhas.push('  ok pode aprovar');
+  if (dor.bloqueios.length === 0) {
+    linhas.push('  ok pode aprovar');
+    linhas.push('  a existência da prova (arquivo/jornada) é conferida depois, em `ai verify proofs`');
+  }
 
   linhas.push('');
   return linhas.join('\n');
