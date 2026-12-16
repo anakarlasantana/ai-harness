@@ -1,0 +1,11 @@
+{
+  "workItemId": "HU-TESTE-001",
+  "title": "HU de teste — monitor do harness (campus como home)",
+  "type": "User Story",
+  "criteria": [
+    { "id": "AC-1", "text": "QUANDO abro o dashboard em /, ENTAO vejo o campus interativo (palco + HUD), nao o HTML antigo" },
+    { "id": "AC-2", "text": "QUANDO abro /campus, ENTAO vejo o mesmo campus" },
+    { "id": "AC-3", "text": "QUANDO peco /api/tests ou /api/traces/:id, ENTAO recebo 404 (rotas antigas apagadas)" },
+    { "id": "AC-4", "text": "QUANDO rodo npm run check, ENTAO todos os checks passam" }
+  ]
+}
