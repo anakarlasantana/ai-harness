@@ -173,6 +173,7 @@ centraliza, conferindo a contagem de arquivos e preservando o legado com
 | `TestPlanParser` | CT sem requisito; tabela errada lida; tabela de 2 colunas descartada |
 | `PathCoverage` | plano **só-feliz** aprovado: o defeito do cliente mora no caminho triste (ADR 0001) |
 | `ResponseCoverage` | plano só cobriu a resposta **base**: o rework 72439 (HU 70154) achou 5 classes de resposta que nenhum CT tocou (partição de equivalência / valor limite / combinação) |
+| `CaseVerdicts` | veredito do CT montado em duas passagens descartava a nota do executor (cobertura indireta) e gerava "dívida" falso: agora é passagem única |
 | `QaPackage` | pacote de QA montado **à mão** por HU (`documentos/`, `prints/`, HTML) — agora derivado, 0 crédito |
 | `RepoResolver` | auditoria escolhendo repo **em ordem alfabética** (o repo de infra vinha primeiro) e concluindo "não implementado" com o código no repo da demanda |
 | `PackageRounds` | pacote que contava **só a última rodada**: correção escondia o passado e regressão passava invisível |

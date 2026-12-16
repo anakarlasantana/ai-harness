@@ -33,7 +33,8 @@ import {
   summarizeMatrix,
   type Capture,
 } from '../audit/EvidenceMatrix.js';
-import { classifyFinding, coerceCaseVerdict, decideAudit, type RawFinding } from '../audit/FindingClassifier.js';
+import { classifyFinding, decideAudit, type RawFinding } from '../audit/FindingClassifier.js';
+import { buildCaseVerdicts } from '../audit/CaseVerdicts.js';
 import { evaluateGate, parseWaivers, renderGate } from '../audit/AuditGate.js';
 import { buildAuditLaudo, buildCardSummary, buildStateLines } from '../audit/AuditLaudo.js';
 import { buildQaPackage } from '../audit/QaPackage.js';
@@ -909,7 +910,12 @@ async function runBudget(
     return;
   }
 
-  const comando = opts.grep ? `${auditCfg.budget.command} --grep "${opts.grep}"` : auditCfg.budget.command;
+  // `{id}` / `<ID>` no comando: o alvo declara `HU=<ID> ./scripts/rodar-auditoria.sh <ID>`
+  // e o harness substitui pelo id da demanda (mesmo princípio de `{ct}` em testCommands).
+  const comandoBase = auditCfg.budget.command
+    .replace(/\{id\}/g, id)
+    .replace(/<ID>/g, id);
+  const comando = opts.grep ? `${comandoBase} --grep "${opts.grep}"` : comandoBase;
   log.info(`execução ${permitido.used + 1}/${auditCfg.budget.runsPerRound}: ${comando}`);
 
   const inicio = new Date().toISOString();
@@ -1133,17 +1139,6 @@ function runLaudoGate(
   const orfaos = orphanResults(idsDoPlano, resultados);
   for (const o of orfaos) log.warn(`resultado de "${o}" sem caso no plano (órfão)`);
 
-  const veredictos = (art.plano?.cases ?? []).map((c) => {
-    const r = resultFor(c.id, resultados);
-    return coerceCaseVerdict({
-      id: c.id,
-      result: r.status,
-      findings: [],
-      // nota do executor entra como nota do veredito (transparência)
-      ...(r.note ? { indirectCoverage: r.note } : {}),
-    });
-  });
-
   // ── P1: achados REAIS (arquivo + o que a medição produziu) ────────────────
   const achadosArquivo = readFindings(auditDir, auditCfg.run?.findingsFile ?? 'achados.json');
   for (const w of achadosArquivo.warnings) log.warn(`achados: ${w}`);
@@ -1210,15 +1205,10 @@ function runLaudoGate(
   const medição = findingsFromMeasurements({ pixelGaps: pixel.gaps, matrixGaps: art.matrix.gaps });
   const achados = mergeFindings(achadosArquivo.findings, medição);
 
-  // Veredito de cada CT incorpora os achados ligados a ele (por menção do id).
-  const veredictosComAchado = veredictos.map((v) =>
-    coerceCaseVerdict({
-      id: v.id,
-      result: v.result,
-      findings: achados.filter((f) => f.where.includes(v.id)),
-      ...(v.notes.length > 0 && !v.notes[0]?.includes('dívida') ? { indirectCoverage: v.notes[0] } : {}),
-    }),
-  );
+  // Veredito de cada CT em passagem única: achados ligados ao caso (por menção
+  // do id) + a nota do executor como cobertura indireta. Duas passagens
+  // descartavam a nota do executor (v.notes vazio) e geravam "dívida" falso.
+  const veredictosComAchado = buildCaseVerdicts(art.plano?.cases ?? [], resultados.byCase, achados);
 
   // ORDEM IMPORTA: a decisão incorpora o portão. Laudo que diz "approved" com
   // 28 pendências abertas é o defeito que este projeto existe para impedir —
