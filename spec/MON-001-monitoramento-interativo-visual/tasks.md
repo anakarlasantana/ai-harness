@@ -26,7 +26,7 @@ Antes de codar, ler `.harness/memory/LESSONS.md`.
 - [x] **T-5 · Janela de atribuicao** (CA-4) — `src/cli/audit-commands.ts` (e `AuditFanOut.ts`,
   que ja tem `appendAuditWindow`): gravar `{etapa, persona, inicio, fim}` tambem nas demais etapas.
   Teste: depois de uma etapa, `ai ops cost --kiro --json` deixa de cair tudo em `nao-atribuido`.
-- [ ] **T-6 · Fechamento da Fase 1** — `npm run build && npm run typecheck && npm run check`
+- [x] **T-6 · Fechamento da Fase 1** — `npm run build && npm run typecheck && npm run check`
   verdes; `scripts/check-audit-usage.mjs` verde; nenhum custo de credito.
 
 ## Fase 2 — Contrato validado + cruzamento com o Kiro
@@ -34,10 +34,10 @@ Antes de codar, ler `.harness/memory/LESSONS.md`.
 - [x] **T-7 · `check-agent-event.mjs`** (CA-1..CA-8) — `scripts/check-agent-event.mjs` (novo,
   no padrao `check-*.mjs`, com asserts + mutacao) e `package.json` (`check:agent-event` no `check`).
   Valida schema do `AgentEvent`, a emissao no fan-out, o SSE e a degradacao.
-- [ ] **T-8 · Cruzar com sessoes do Kiro** (CA-1) — `src/core/KiroUsage.ts`/`AgentEvent.ts`:
+- [x] **T-8 · Cruzar com sessoes do Kiro** (CA-1) — `src/core/KiroUsage.ts`/`AgentEvent.ts`:
   correlacionar `kiroSession` + `parent_session_id` (95 sessoes no disco) para desenhar subagentes
   reais como nos filhos.
-- [ ] **T-9 · Teste com provider fake** (CA-1, CA-6) — no molde de `scripts/bench-fanout.mjs`
+- [x] **T-9 · Teste com provider fake** (CA-1, CA-6) — no molde de `scripts/bench-fanout.mjs`
   (0 credito): fan-out de 4 especialistas gera a arvore de eventos esperada.
 
 ## Fase 3 — Interface visual + HUD (fora do harness core)

@@ -64,6 +64,12 @@ export interface TurnoKiro {
   titulo?: string;
   /** Id de demanda extraido do titulo (`59151`, `RW-2026-001`), quando houver. */
   demanda?: string;
+  /** MON-001: sessao pai (Kiro `parent_session_id`; null = sessao raiz). */
+  parentSessionId?: string | null;
+  /** MON-001: a sessao foi criada como subagente (`session_created_reason`). */
+  subagente?: boolean;
+  /** MON-001: agente da sessao (Kiro `session_state.agent_name`), quando houver. */
+  agenteSessao?: string;
 }
 
 export interface UsoResumo {
@@ -141,6 +147,7 @@ export function turnosDeSessao(
     cwd?: string;
     created_at?: string;
     session_created_reason?: string;
+    parent_session_id?: string | null;
     session_state?: unknown;
     title?: string;
   },
@@ -159,6 +166,10 @@ export function turnosDeSessao(
   const titulo = bruto.title ?? '';
   const demanda = demandaDe(titulo);
 
+  const agentName = (
+    (bruto.session_state as { agent_name?: string } | undefined)?.agent_name ?? undefined
+  );
+
   return meta.map((t) => ({
     sessao,
     cwd,
@@ -176,7 +187,73 @@ export function turnosDeSessao(
     fim: t.end_timestamp ?? bruto.created_at,
     duracaoMs: t.turn_duration,
     fimMotivo: t.end_reason,
+    // MON-001: hierarquia pai->filho das sessoes do Kiro (subagentes).
+    parentSessionId: bruto.parent_session_id ?? null,
+    subagente: bruto.session_created_reason === 'subagent',
+    ...(agentName ? { agenteSessao: agentName } : {}),
   }));
+}
+
+/** MON-001: no da arvore de sessoes do Kiro (pai -> subagentes). */
+export interface SessaoKiro {
+  sessao: string;
+  parentSessionId: string | null;
+  subagente: boolean;
+  agenteSessao?: string;
+  titulo?: string;
+  demanda?: string;
+}
+
+/**
+ * MON-001: le a hierarquia de sessoes do Kiro (`parent_session_id`) — 95
+ * sessoes reais no disco tem pai. Devolve `pais` (filho -> pai), `filhos`
+ * (pai -> [filho]) e `sessoes` (lista com o no). Tolerante a sessao ruim.
+ */
+export function relacoesDeSessao(home = process.env.HOME ?? ''): {
+  sessoes: SessaoKiro[];
+  pais: Record<string, string | null>;
+  filhos: Record<string, string[]>;
+} {
+  const sessoes: SessaoKiro[] = [];
+  const pais: Record<string, string | null> = {};
+  const filhos: Record<string, string[]> = {};
+
+  for (const raiz of raizesDeSessao(home)) {
+    let arquivos: string[] = [];
+    try {
+      arquivos = fs.readdirSync(raiz).filter((f) => f.endsWith('.json'));
+    } catch {
+      continue;
+    }
+    for (const arquivo of arquivos) {
+      let bruto: {
+        session_id?: string;
+        parent_session_id?: string | null;
+        session_created_reason?: string;
+        session_state?: { agent_name?: string };
+        title?: string;
+      };
+      try {
+        bruto = JSON.parse(fs.readFileSync(path.join(raiz, arquivo), 'utf8'));
+      } catch {
+        continue;
+      }
+      const id = bruto.session_id ?? path.basename(arquivo, '.json');
+      const pai = bruto.parent_session_id ?? null;
+      sessoes.push({
+        sessao: id,
+        parentSessionId: pai,
+        subagente: bruto.session_created_reason === 'subagent',
+        ...(bruto.session_state?.agent_name ? { agenteSessao: bruto.session_state.agent_name } : {}),
+        ...(bruto.title ? { titulo: bruto.title } : {}),
+        ...(bruto.title ? { demanda: demandaDe(bruto.title) } : {}),
+      });
+      pais[id] = pai;
+      if (pai) (filhos[pai] ??= []).push(id);
+    }
+  }
+
+  return { sessoes, pais, filhos };
 }
 
 /**

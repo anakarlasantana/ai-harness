@@ -9,7 +9,7 @@
  *   3. `agentIdOf` monta `persona@trace.squad`;
  *   4. mutação: sem logPath, o emit não toca disco (só notifica).
  */
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -157,6 +157,65 @@ ok('windows.json existe no caminho esperado', /\.harness[\\/]audit[\\/]windows\.
 const lidas = loadWindows(winDir);
 ok('KiroUsage.loadWindows le a janela gravada (extrapolacao de atribuicao)', lidas.length === 1 && lidas[0].etapa === 'code', JSON.stringify(lidas));
 rmSync(winDir, { recursive: true, force: true });
+
+// ── 5e. hierarquia de sessoes do Kiro (T-8, CA-1) ────────────────────────────
+const { relacoesDeSessao, turnosDeSessao } = await import(path.join(RAIZ, 'dist', 'core', 'KiroUsage.js'));
+const fakeHome = mkdtempSync(path.join(tmpdir(), 'harness-kiro-'));
+const sessDir = path.join(fakeHome, '.kiro', 'sessions', 'cli');
+mkdirSync(sessDir, { recursive: true });
+const sessao = (id, pai) => ({
+  session_id: id,
+  cwd: '/tmp/x',
+  created_at: '2026-12-16T10:00:00Z',
+  parent_session_id: pai,
+  session_created_reason: pai ? 'subagent' : 'user',
+  session_state: { agent_name: pai ? 'code-reviewer' : 'kiro_default' },
+  title: 'HU 71356 revisão',
+  session_state_ok: true,
+});
+fs.writeFileSync(path.join(sessDir, 'pai.json'), JSON.stringify(sessao('pai-1', null)));
+fs.writeFileSync(path.join(sessDir, 'filho.json'), JSON.stringify(sessao('filho-1', 'pai-1')));
+fs.writeFileSync(path.join(sessDir, 'quebrado.json'), '{quebrado');
+
+const rel = relacoesDeSessao(fakeHome);
+ok('relacoesDeSessao tolera sessao quebrada e le 2 sessoes boas', rel.sessoes.length === 2, String(rel.sessoes.length));
+ok('relacoesDeSessao: filho aponta o pai (parent_session_id)', rel.pais['filho-1'] === 'pai-1', String(rel.pais['filho-1']));
+ok('relacoesDeSessao: pai lista o filho (subagente)', (rel.filhos['pai-1'] ?? []).includes('filho-1'), JSON.stringify(rel.filhos));
+ok('relacoesDeSessao: sessao filha e marcada subagente', rel.sessoes.find((s) => s.sessao === 'filho-1')?.subagente === true);
+
+// turnosDeSessao carrega parentSessionId/subagente no turno
+const comTurno = {
+  session_id: 'filho-1',
+  cwd: '/tmp/x',
+  parent_session_id: 'pai-1',
+  session_created_reason: 'subagent',
+  session_state: {
+    agent_name: 'code-reviewer',
+    conversation_metadata: {
+      user_turn_metadatas: [{ model: 'm', metering_usage: [{ value: 1, unit: 'credit' }] }],
+    },
+  },
+};
+const ts = turnosDeSessao(comTurno, 'filho-1.json');
+ok('turno carrega parentSessionId e subagente (T-8)', ts.length === 1 && ts[0].parentSessionId === 'pai-1' && ts[0].subagente === true, JSON.stringify(ts[0]?.parentSessionId));
+rmSync(fakeHome, { recursive: true, force: true });
+
+// ── 5f. fan-out de 4 especialistas gera a arvore esperada (T-9, CA-1) ────────
+const bus4 = new EventBus();
+const ev4 = [];
+bus4.on('agent', (e) => ev4.push(e));
+const specs4 = [
+  { persona: 'code-reviewer', systemPrompt: 'a' },
+  { persona: 'security-auditor', systemPrompt: 'b' },
+  { persona: 'architecture-reviewer', systemPrompt: 'c' },
+  { persona: 'test-engineer', systemPrompt: 'd' },
+];
+await orch.runFanOut(runOpts(bus4, { stage: 'audit', persona: 'auditor' }), specs4, false);
+const personas4 = new Set(ev4.map((e) => e.persona));
+const filhos4 = ev4.filter((e) => e.parentId === 'auditor@71356.audit');
+ok('fan-out de 4 especialistas: todos emitem evento', specs4.every((s) => personas4.has(s.persona)), JSON.stringify([...personas4]));
+ok('fan-out de 4: cada especialista aponta o pai (auditor@71356.audit)', new Set(filhos4.map((e) => e.persona)).size === 4, JSON.stringify([...new Set(filhos4.map((e) => e.persona))]));
+ok('fan-out de 4: arvore tem 1 primario + 4 filhos', ev4.filter((e) => e.parentId === null).length >= 1 && filhos4.length >= 4, `pais=${ev4.filter((e) => e.parentId === null).length} filhos=${filhos4.length}`);
 
 // ── 6. dashboard: SSE /events e replay /api/events (T-4, CA-2, CA-3) ────────
 const { startDashboard } = await import(path.join(RAIZ, 'dist', 'cli', 'dashboard-server.js'));
