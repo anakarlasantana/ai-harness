@@ -28,6 +28,17 @@ export type CostTier = 'strong' | 'balanced' | 'fast';
 
 export type EffortLevel = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
+export interface SpecialistRoleConfig {
+  /** Nome curto do agente (ex.: `security-auditor`) — casa com `STAGE_CONFIG.specialists`. */
+  agent?: string;
+  /** Modelo PRÓPRIO do especialista. Ausente = herda o modelo do primário. */
+  model?: string;
+  tier?: CostTier;
+  effort?: EffortLevel;
+  /** Pode usar MCP/tools (default false: texto e barato). */
+  enableTools?: boolean;
+}
+
 export interface AgentRoleConfig {
   agent?: string;
   model?: string;
@@ -35,6 +46,8 @@ export interface AgentRoleConfig {
   /** Esforco de raciocinio (Kiro). Menos esforco = menos credito. */
   effort?: EffortLevel;
   why?: string;
+  /** Especialistas do fan-out da etapa (modelo próprio de cada um). */
+  specialists?: SpecialistRoleConfig[];
 }
 
 export interface AgentsConfig {
@@ -51,6 +64,8 @@ export interface Allocation {
   model?: string;
   tier: CostTier;
   effort?: EffortLevel;
+  /** Especialista pode usar MCP/tools (default false). */
+  enableTools?: boolean;
   source: string;
   /** Ajuste aplicado pela trava (vai para o relatório). */
   adjusted?: string;
@@ -188,6 +203,37 @@ export class AgentAllocator {
     const catalogo = this.config.catalog ?? [];
     if (catalogo.length === 0) return true;
     return catalogo.includes(model);
+  }
+
+  /**
+   * Especialistas de fan-out da etapa, com modelo PRÓPRIO (ou herda o do primário).
+   *
+   * Sem `specialists` declarado em `agents.byStage.<etapa>` → devolve vazio (a
+   * etapa é serial).
+   */
+  resolveSpecialists(
+    stage: StageName,
+    demand?: KiroDemandType,
+    primaryModel?: string,
+    options: { incompleteLessons?: number } = {},
+  ): Allocation[] {
+    const doTipo = demand ? this.config.byDemand?.[demand]?.[stage] : undefined;
+    const daEtapa = this.config.byStage?.[stage];
+    const lista = doTipo?.specialists ?? daEtapa?.specialists ?? [];
+
+    return lista.map((sp) => {
+      const aplicado = this.applyQualityLock(stage, sp.tier, options.incompleteLessons);
+      return {
+        stage,
+        agent: sp.agent,
+        model: sp.model ?? primaryModel,
+        tier: aplicado.tier,
+        effort: this.effortFor(stage, sp.effort),
+        ...(sp.enableTools === true ? { enableTools: true } : {}),
+        source: 'specialist',
+        adjusted: aplicado.adjusted,
+      };
+    });
   }
 
   /** Tabela de alocação — para o relatório `ai ops alloc`. */

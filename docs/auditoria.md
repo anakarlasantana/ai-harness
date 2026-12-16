@@ -85,6 +85,22 @@ Um `pass` com **ressalva** (ex.: "comprovado com instrumentação") é rebaixado
 `.harness/audit/<ID>/bugs.json` e só fecham com **evidência de reteste**.
 
 
+## Fan-out multi-agente (julgamento multi-perspectiva)
+
+O julgamento de **qa** ganhou fan-out (`STAGE_CONFIG.qa.specialists`): além do
+`test-engineer` primário, correm em paralelo `code-reviewer`, `security-auditor`
+e `architecture-reviewer` — cada um no seu modelo (`agents.byStage.qa.specialists[]`).
+O `spec` também: `context-gatherer` (lê o código), `risk-analyst`, `test-engineer`.
+
+Regras: o primário roda **junto** com os especialistas (um `Promise.all`, teto
+`HARNESS_FANOUT_MAX`); o **merge** é do orquestrador; o crédito é o mesmo do modo
+sequencial (o ganho é **latência**). A visão antes de gastar: `ai build <etapa>
+--dry-run` (linha `FAN-OUT (paralelo): primary=... + [...]`) e `ai ops alloc`
+(coluna `fan-out`).
+
+> Rework 72439: uma classe de resposta que ninguém olhou passou no portão de
+> uma única perspectiva. A multi-perspectiva é a resposta ao "ninguém olhou".
+
 ## Cobertura de respostas do fluxo (partição de equivalência)
 
 `PathCoverage` mede **existência** de 1 caso feliz + 1 triste + 6 categorias tristes

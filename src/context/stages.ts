@@ -53,6 +53,12 @@ export const STAGE_CONFIG: Record<StageName, StageConfig> = {
     agentPath: 'agents/developer/test-engineer.json',
     skills: ['dev-code-review-and-quality', 'dev-test-driven-development'],
     persona: 'test-engineer',
+    // Multi-perspectiva (fecha o buraco que deixou o rework 72439 passar).
+    specialists: [
+      'agents/developer/code-reviewer.json',
+      'agents/developer/security-auditor.json',
+      'agents/techlead/architecture-reviewer.json',
+    ],
   },
   e2e: {
     agentPath: 'agents/developer/test-engineer.json',
@@ -73,6 +79,13 @@ export const STAGE_CONFIG: Record<StageName, StageConfig> = {
     agentPath: 'agents/project-manager/project-manager.json',
     skills: ['shared-spec-driven-development', 'pm-roadmap-management'],
     persona: 'project-manager',
+    // Fan-out do fluxo: contexto (context-gatherer LÊ o código), riscos e
+    // critérios verificáveis em paralelo (Etapa 4 do plano multi-agente).
+    specialists: [
+      'agents/developer/context-gatherer.json',
+      'agents/project-manager/risk-analyst.json',
+      'agents/developer/test-engineer.json',
+    ],
   },
   review: {
     agentPath: 'agents/developer/code-reviewer.json',

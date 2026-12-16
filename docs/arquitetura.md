@@ -60,6 +60,36 @@ outras regras de bloqueio, outra base de branch).
                   hook `Stop` não deixa terminar com portão pendente
 ```
 
+## 3.1 Multi-agente (fan-out) e alocação por especialista
+
+O harness tem **fan-out paralelo** (`Orchestrator.runFanOut`): a etapa roda o
+primário **junto** com especialistas (um `Promise.all`, teto `HARNESS_FANOUT_MAX`,
+default 3) e funde os relatórios.
+
+| Peça | Papel |
+| :--- | :--- |
+| `STAGE_CONFIG.specialists` | **quais** especialistas cada etapa tem (fan-out). Hoje: `spec`, `qa`, `review`, `ship` |
+| `agents.byStage.<etapa>.specialists[]` | **política** do alvo: o **modelo próprio** de cada especialista (`AgentAllocator.resolveSpecialists`) |
+| `FanOutPlan` | o *guide*: mostra o plano (agentes, paralelo/sequencial, modelo) no `--dry-run` e no `ai ops alloc` |
+| `HARNESS_FANOUT_MAX` | teto de concorrência do fan-out (semáforo) |
+| `--sequential` | modo econômico: especialistas em série |
+
+**Regras** (elas existem porque um defeito as originou):
+
+1. O especialista usa o **próprio** modelo; sem declaração herda o do primário (antes herdar o do primário em `spec` = 3× o modelo mais caro — custo descontrolado).
+2. Etapa de julgamento (`spec`, `plan`, `review`, `rework`, `ship`, `constraints`) **não** aceita `tier: fast` no especialista (trava do `AgentAllocator`).
+3. Especialista com `enableTools: true` recebe `McpManager` **isolado** (o `run()` faz `start()/killAll()`; compartilhado, um mataria o server do outro).
+4. Fan-out **não** fica mais barato por ser paralelo: o crédito é o mesmo; o ganho é **latência** (medido em `scripts/bench-fanout.mjs`: ~3,7× mais rápido com 4 agentes).
+
+**Medição:** `ai ops cost` (esperado), `ai ops cost --kiro` (real por etapa/persona),
+`ExecutionRecord.durationMs` (tempo) e `scripts/bench-fanout.mjs` (simulação, 0 crédito).
+
+> Rework 72439 (HU 70154): uma classe de resposta que ninguém olhou. `qa` ganhou fan-out
+> (`code-reviewer`, `security-auditor`, `architecture-reviewer`) para multiplicar a
+> perspectiva. Tan 2:58: cada correção vira check (`check-fanout-plan`,
+> `check-fanout-orchestrator`, `check-alloc-specialists`, `check-fanout-bench`,
+> `check-orchestrator-fanout`).
+
 ## 4. O ciclo de auditoria (o que o alvo conduz)
 
 ```
@@ -173,6 +203,7 @@ centraliza, conferindo a contagem de arquivos e preservando o legado com
 | `TestPlanParser` | CT sem requisito; tabela errada lida; tabela de 2 colunas descartada |
 | `PathCoverage` | plano **só-feliz** aprovado: o defeito do cliente mora no caminho triste (ADR 0001) |
 | `ResponseCoverage` | plano só cobriu a resposta **base**: o rework 72439 (HU 70154) achou 5 classes de resposta que nenhum CT tocou (partição de equivalência / valor limite / combinação) |
+| `FanOutPlan` | o `--dry-run`/`alloc` não mostrava o fan-out (quais agentes, paralelo/sequencial, modelo): `buildFanOutPlan` + `renderFanOutLine` |
 | `CaseVerdicts` | veredito do CT montado em duas passagens descartava a nota do executor (cobertura indireta) e gerava "dívida" falso: agora é passagem única |
 | `QaPackage` | pacote de QA montado **à mão** por HU (`documentos/`, `prints/`, HTML) — agora derivado, 0 crédito |
 | `RepoResolver` | auditoria escolhendo repo **em ordem alfabética** (o repo de infra vinha primeiro) e concluindo "não implementado" com o código no repo da demanda |

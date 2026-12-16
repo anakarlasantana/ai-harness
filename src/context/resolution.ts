@@ -78,6 +78,29 @@ export function allocatedForStage(
 }
 
 /**
+ * Especialistas do fan-out da etapa (com modelo próprio), resolvidos pelo
+ * MESMO allocator que resolve o primário — uma fonte só.
+ */
+export function resolveStageSpecialists(
+  stage: string,
+  local: LocalContextConfig,
+  primaryModel?: string,
+  options: { demand?: Parameters<AgentAllocator['allocate']>[1]; incompleteLessons?: number } = {},
+): Allocation[] {
+  const allocator = new AgentAllocator(
+    (local.agents ?? {}) as AgentsConfig,
+    (local.models ?? {}) as Record<string, string>,
+    local.defaultModel,
+  );
+  return allocator.resolveSpecialists(
+    stage as Parameters<AgentAllocator['allocate']>[0],
+    options.demand,
+    primaryModel,
+    { incompleteLessons: options.incompleteLessons },
+  );
+}
+
+/**
  * Esforço de raciocínio da etapa — o segundo maior vetor de custo depois do
  * modelo. `KiroProvider` repassa como `--effort`; sem isto, o effort declarado
  * em `agents.byStage` nunca chegava à CLI.

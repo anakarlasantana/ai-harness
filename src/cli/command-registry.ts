@@ -13,6 +13,7 @@ import {
   resolveStageMcpTools,
   resolveStageProvider,
   resolveStageTuning,
+  resolveStageSpecialists,
 } from '../context/resolution.js';
 import { REPO_MAP_TOOL, RepoIndex, filterMapByArea } from '../context/RepoIndex.js';
 import { KnowledgeRouter, type KnowledgeConfig } from '../context/KnowledgeRouter.js';
@@ -22,6 +23,7 @@ import { LessonRetriever } from '../memory/LessonRetriever.js';
 import { LessonStore } from '../memory/LessonStore.js';
 import { KnownBaselineStore } from '../memory/KnownBaseline.js';
 import { STAGE_CONFIG, type StageName } from '../context/stages.js';
+import { buildFanOutPlan, renderFanOutLine } from '../context/FanOutPlan.js';
 import { log } from '../core/logger.js';
 import type { ExecutionRecord } from '../core/ExecutionRecord.js';
 import { createExecutionRecord } from '../core/ExecutionRecord.js';
@@ -310,6 +312,18 @@ async function runStage(args: RunStageArgs): Promise<void> {
         `model=${model ?? '(default)'} mcpServers=${mcpCount}` +
         (mcpTools ? ` mcpTools=${mcpTools.length}` : ''),
     );
+    // Guide (Böckeler): mostra o plano de fan-out ANTES de gastar — com o
+    // modelo PRÓPRIO de cada especialista (mesma fonte do run real).
+    const alocDry = resolveStageSpecialists(stage, session.local.config, model);
+    const specModelsDry: Record<string, string | undefined> = {};
+    for (const a of alocDry) if (a.agent) specModelsDry[a.agent] = a.model;
+    const fanOutPlan = buildFanOutPlan(
+      stage as StageName,
+      { agent: undefined, model },
+      specModelsDry,
+      flags.sequential === true,
+    );
+    log.info(`[DRY-RUN] ${renderFanOutLine(fanOutPlan)}`);
     console.log('\n===== SYSTEM PROMPT (' + systemPrompt.length + ' chars) =====\n');
     console.log(systemPrompt);
     console.log('\n===== USER TASK =====\n');
@@ -328,11 +342,21 @@ async function runStage(args: RunStageArgs): Promise<void> {
   );
 
   // Build specialist prompts for fan-out stages (review/ship).
+  // Build specialist prompts for fan-out stages (review/ship).
+  // Modelo PRÓPRIO por especialista via `agents.byStage.<etapa>.specialists[]`
+  // (AgentAllocator.resolveSpecialists); sem declaração, herda o do primário.
   const stageCfg = STAGE_CONFIG[stage];
-  const specialistDefs = (stageCfg.specialists ?? []).map((agentPath) => ({
-    persona: agentPath.split('/').pop()?.replace('.json', '') ?? agentPath,
-    systemPrompt: `${session.assembler.getCorePrompt()}\n\n${session.assembler.buildSpecialistPrompt(agentPath)}`,
-  }));
+  const allocEspecialistas = resolveStageSpecialists(stage, session.local.config, model);
+  const specialistDefs = (stageCfg.specialists ?? []).map((agentPath) => {
+    const persona = agentPath.split('/').pop()?.replace('.json', '') ?? agentPath;
+    const aloc = allocEspecialistas.find((a) => a.agent === persona);
+    return {
+      persona,
+      systemPrompt: `${session.assembler.getCorePrompt()}\n\n${session.assembler.buildSpecialistPrompt(agentPath)}`,
+      ...(aloc?.model ? { model: aloc.model } : {}),
+      ...(aloc ? { enableTools: aloc.enableTools === true } : {}),
+    };
+  });
 
   const runOpts = {
     provider: session.provider,

@@ -7,6 +7,8 @@ import { LessonPromoter, buildLessonsDocPatch } from '../memory/LessonPromoter.j
 import { planImprovements, renderImprovements } from '../memory/LessonImprover.js';
 import { ProseAuditor } from '../context/ProseAuditor.js';
 import { AgentAllocator, type AgentsConfig } from '../context/AgentAllocator.js';
+import { buildFanOutPlan } from '../context/FanOutPlan.js';
+import type { StageName } from '../context/stages.js';
 import { laudoPath } from '../audit/LaudoPath.js';
 import { atribuirEtapa, lerTurnos, renderUsoKiro, resumirUso } from '../core/KiroUsage.js';
 import {
@@ -560,12 +562,14 @@ export function registerLessonsCommands(ops: Command): void {
       const linhas = allocator.table(demand, incompletas);
 
       log.info(`alocação${demand ? ` · demanda=${demand}` : ''}${incompletas > 0 ? ` · ${incompletas} lição(ões) incompleta(s)` : ''}`);
-      log.info('  etapa        agente                      modelo               tier       effort   origem');
+      log.info('  etapa        agente                      modelo               tier       effort   origem     fan-out');
 
       for (const l of linhas) {
+        const fan = buildFanOutPlan(l.stage as StageName, { agent: l.agent, model: l.model }, {});
+        const fanCol = fan.specialists.length === 0 ? '-' : `${fan.specialists.length} esp. (${fan.parallel ? 'paralelo' : 'sequencial'})`;
         const linha =
           `  ${l.stage.padEnd(12)} ${(l.agent ?? '-').padEnd(27)} ${(l.model ?? '-').padEnd(20)} ` +
-          `${l.tier.padEnd(10)} ${(l.effort ?? '-').padEnd(8)} ${l.source}`;
+          `${l.tier.padEnd(10)} ${(l.effort ?? '-').padEnd(8)} ${l.source.padEnd(10)} ${fanCol}`;
         log.info(linha);
         if (l.adjusted) log.warn(`      trava: ${l.adjusted}`);
         for (const aviso of allocator.vocationWarnings(l)) log.warn(`      vocação: ${aviso}`);

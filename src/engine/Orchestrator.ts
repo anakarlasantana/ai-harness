@@ -63,6 +63,21 @@ export interface RunResult {
   filesTouched: string[];
 }
 
+export interface SpecialistSpec {
+  persona: string;
+  systemPrompt: string;
+  /** Modelo próprio do especialista (ausente = herda o do primário). */
+  model?: string;
+  /** Especialista pode usar MCP/tools (default false: texto e barato). */
+  enableTools?: boolean;
+}
+
+/** Teto de concorrência do fan-out (env `HARNESS_FANOUT_MAX`, default 3). */
+export function fanOutLimit(env: Record<string, string | undefined> = process.env): number {
+  const n = Number(env.HARNESS_FANOUT_MAX ?? '');
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 3;
+}
+
 export class Orchestrator {
   async run(opts: RunOptions): Promise<RunResult> {
     const maxIterations = opts.maxIterations ?? 8;
@@ -281,29 +296,57 @@ export class Orchestrator {
    */
   async runFanOut(
     opts: RunOptions,
-    specialists: Array<{ persona: string; systemPrompt: string }> = [],
+    specialists: SpecialistSpec[] = [],
     sequential = false,
   ): Promise<RunResult> {
     if (specialists.length === 0) return this.run(opts);
 
-    const runOne = (spec: { persona: string; systemPrompt: string }): Promise<RunResult> =>
-      this.run({
+    // Cada especialista usa o PRÓPRIO modelo (agents.byStage.<etapa>.specialists[]),
+    // não herda cegamente o do primário (antes: `{...opts}` → 3x o mais caro).
+    const runOne = (spec: SpecialistSpec): Promise<RunResult> => {
+      const especialista = {
         ...opts,
         persona: spec.persona,
         systemPrompt: spec.systemPrompt,
         stage: opts.stage,
-        // Specialists generally don't need MCP tools; keep it text-only + cheap.
-        enableTools: false,
-      });
+        model: spec.model ?? opts.model,
+        enableTools: spec.enableTools === true,
+      };
+      // MCP isolado: o `run()` faz `start()` e `finally killAll()` no manager; com
+      // tools em paralelo no mesmo manager, um espec. mataria o server do outro.
+      return this.run(
+        especialista.enableTools
+          ? { ...especialista, mcp: new McpManager(opts.registry) }
+          : especialista,
+      );
+    };
+
+    const teto = fanOutLimit();
+    const limitar = async <T>(items: T[], fn: (t: T) => Promise<RunResult>): Promise<RunResult[]> => {
+      const out: RunResult[] = new Array(items.length);
+      let idx = 0;
+      const worker = async (): Promise<void> => {
+        while (idx < items.length) {
+          const i = idx++;
+          out[i] = await fn(items[i] as T);
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(teto, items.length) }, () => worker()));
+      return out;
+    };
 
     let specResults: RunResult[] = [];
+    let primary: RunResult;
     if (sequential) {
       for (const s of specialists) specResults.push(await runOne(s));
+      primary = await this.run(opts);
     } else {
-      specResults = await Promise.all(specialists.map(runOne));
+      // Primário JUNTO com os especialistas (antes rodava DEPOIS do fan-out).
+      [primary, specResults] = await Promise.all([
+        this.run(opts),
+        limitar(specialists, runOne),
+      ]);
     }
-
-    const primary = await this.run(opts);
 
     // Fuse: primary answer + specialist reports appended for a coherent verdict.
     const fused =
