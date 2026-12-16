@@ -6,24 +6,24 @@ Antes de codar, ler `.harness/memory/LESSONS.md`.
 
 ## Fase 1 — Harness nao-bloqueante (evento + SSE)
 
-- [ ] **T-1 · Contrato `AgentEvent` + `EventBus`** (CA-1) — `src/core/AgentEvent.ts` (novo):
+- [x] **T-1 · Contrato `AgentEvent` + `EventBus`** (CA-1) — `src/core/AgentEvent.ts` (novo):
   tipo `AgentEvent`, `AgentPhase`, `EventBus` (`EventEmitter` do Node) e `writeEventLine` (append
   em `.harness/logs/events.jsonl`). Teste (`node:test`/vitest): `emit` grava a linha e chama listener.
-- [ ] **T-2 · Emitir no `Orchestrator`** (CA-1, CA-6) — `src/engine/Orchestrator.ts`:
+- [x] **T-2 · Emitir no `Orchestrator`** (CA-1, CA-6) — `src/engine/Orchestrator.ts`:
   no `run()` emitir `agent.started`/`agent.iteration`/`agent.finished` (ou `error`); nos
   `runOne()` de `runFanOut`/`runSpecialists` emitir com `agentId` (`persona@trace.squad`) e
   `parentId`. Aditivo: `RunResult` nao muda.
   Testes (vermelho primeiro): fan-out de 2 especialistas gera eventos com `parentId` correto;
   falha de um especialista gera `phase=error` com motivo; caminho sem fan-out gera
   `parentId=null`. `scripts/check-fanout-orchestrator.mjs` e `check-orchestrator-fanout.mjs` verdes.
-- [ ] **T-3 · Campos opcionais no trace** (CA-1) — `src/core/ExecutionRecord.ts`: adicionar
+- [x] **T-3 · Campos opcionais no trace** (CA-1) — `src/core/ExecutionRecord.ts`: adicionar
   `agentId`, `parentId`, `phase` (`optional`) em `ExecutionTraceEntrySchema`. Compat: `tasks/*.json`
   antigos continuam validando.
-- [ ] **T-4 · SSE no dashboard** (CA-2, CA-3, CA-8) — `src/cli/dashboard-server.ts`:
+- [x] **T-4 · SSE no dashboard** (CA-2, CA-3, CA-8) — `src/cli/dashboard-server.ts`:
   `GET /events` (`text/event-stream`, assina o `EventBus`/tail do `events.jsonl`) e
   `GET /api/events?since=<n>` (replay). Manter `/api/traces` e `/api/tests` intactos.
   Teste: conexao recebe `data:` ao emitir; cliente re-tenta quando a conexao cai.
-- [ ] **T-5 · Janela de atribuicao** (CA-4) — `src/cli/audit-commands.ts` (e `AuditFanOut.ts`,
+- [x] **T-5 · Janela de atribuicao** (CA-4) — `src/cli/audit-commands.ts` (e `AuditFanOut.ts`,
   que ja tem `appendAuditWindow`): gravar `{etapa, persona, inicio, fim}` tambem nas demais etapas.
   Teste: depois de uma etapa, `ai ops cost --kiro --json` deixa de cair tudo em `nao-atribuido`.
 - [ ] **T-6 · Fechamento da Fase 1** — `npm run build && npm run typecheck && npm run check`
@@ -31,7 +31,7 @@ Antes de codar, ler `.harness/memory/LESSONS.md`.
 
 ## Fase 2 — Contrato validado + cruzamento com o Kiro
 
-- [ ] **T-7 · `check-agent-event.mjs`** (CA-1..CA-8) — `scripts/check-agent-event.mjs` (novo,
+- [x] **T-7 · `check-agent-event.mjs`** (CA-1..CA-8) — `scripts/check-agent-event.mjs` (novo,
   no padrao `check-*.mjs`, com asserts + mutacao) e `package.json` (`check:agent-event` no `check`).
   Valida schema do `AgentEvent`, a emissao no fan-out, o SSE e a degradacao.
 - [ ] **T-8 · Cruzar com sessoes do Kiro** (CA-1) — `src/core/KiroUsage.ts`/`AgentEvent.ts`:

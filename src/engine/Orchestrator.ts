@@ -1,4 +1,5 @@
 import { log } from '../core/logger.js';
+import { agentIdOf, type AgentEvent, type EventBus } from '../core/AgentEvent.js';
 import type { ExecutionTraceEntry, ExecutionRecord } from '../core/ExecutionRecord.js';
 import { ExecutionMemory } from '../memory/ExecutionMemory.js';
 import { McpManager } from '../mcp/McpManager.js';
@@ -53,6 +54,12 @@ export interface RunOptions {
   tuning?: { maxTokens?: number; temperature?: number; effort?: string };
   /** Whitelist of MCP tool names for this stage (undefined = all). */
   mcpTools?: string[];
+  /** MON-001: bus de eventos do monitor interativo (opcional — 0 crédito). */
+  events?: EventBus;
+  /** MON-001: taskId/demanda para o `traceId` do evento (default: task.id). */
+  traceId?: string;
+  /** MON-001: agente pai (null = orquestrador; especialista = id do primário). */
+  parentId?: string | null;
 }
 
 export interface RunResult {
@@ -82,6 +89,8 @@ export class Orchestrator {
   async run(opts: RunOptions): Promise<RunResult> {
     const maxIterations = opts.maxIterations ?? 8;
     const enableTools = opts.enableTools ?? true;
+    const startedAt = Date.now();
+    this.emitAgent(opts, { phase: 'thinking' });
 
     let tools: ToolDefinition[] = [];
     if (enableTools) {
@@ -163,6 +172,7 @@ export class Orchestrator {
             status: 'error',
             thought: `Falha do provedor: ${msg}`,
           });
+          this.emitAgent(opts, { phase: 'error', ok: false, error: msg, durationMs: Date.now() - startedAt });
           return {
             finalText: `Falha do provedor na iteração ${i}: ${msg}`,
             iterations: i,
@@ -180,6 +190,7 @@ export class Orchestrator {
             status: 'success',
             thought: 'Resposta final produzida.',
           });
+          this.emitAgent(opts, { phase: 'done', ok: true, durationMs: Date.now() - startedAt });
           return {
             finalText: text,
             iterations: i,
@@ -215,6 +226,7 @@ export class Orchestrator {
         status: 'error',
         thought: `Teto de ${maxIterations} iterações atingido sem resposta final.`,
       });
+      this.emitAgent(opts, { phase: 'error', ok: false, error: 'iteration cap', durationMs: Date.now() - startedAt });
       return {
         finalText: `⚠ Teto de ${maxIterations} iterações atingido sem resposta final.`,
         iterations: maxIterations,
@@ -290,6 +302,40 @@ export class Orchestrator {
   }
 
   /**
+   * MON-001: emite um `AgentEvent` no bus (quando há `opts.events`).
+   *
+   * Aditivo e tolerante: sem `events`, é no-op; erro de observer nunca derruba
+   * a execução. `agentId` = `persona@trace.squad`; `parentId` vem do chamador
+   * (fan-out) ou é `null` (orquestrador).
+   */
+  private emitAgent(
+    opts: RunOptions,
+    partial: Pick<AgentEvent, 'phase'> & { parentId?: string | null; durationMs?: number; ok?: boolean; error?: string },
+  ): void {
+    if (!opts.events) return;
+    const traceId = opts.traceId ?? opts.task.id;
+    const event: AgentEvent = {
+      v: 1,
+      traceId,
+      agentId: agentIdOf(opts.persona, traceId, opts.stage),
+      parentId: partial.parentId ?? opts.parentId ?? null,
+      squad: opts.stage,
+      persona: opts.persona,
+      phase: partial.phase,
+      at: new Date().toISOString(),
+      ...(opts.model ? { model: opts.model } : {}),
+      ...(partial.durationMs !== undefined ? { durationMs: partial.durationMs } : {}),
+      ...(partial.ok !== undefined ? { ok: partial.ok } : {}),
+      ...(partial.error ? { error: partial.error } : {}),
+    };
+    try {
+      opts.events.emitAgent(event);
+    } catch {
+      // observabilidade nunca derruba a execução
+    }
+  }
+
+  /**
    * Fan-out: run the primary agent plus optional specialists and fuse the
    * results. `specialists` run in parallel by default (fast) or sequentially
    * when `sequential` is true (cheaper on tokens/credits).
@@ -311,6 +357,8 @@ export class Orchestrator {
         stage: opts.stage,
         model: spec.model ?? opts.model,
         enableTools: spec.enableTools === true,
+        // MON-001: o especialista aponta para o primário (pai) no palco.
+        parentId: agentIdOf(opts.persona, opts.traceId ?? opts.task.id, opts.stage),
       };
       // MCP isolado: o `run()` faz `start()` e `finally killAll()` no manager; com
       // tools em paralelo no mesmo manager, um espec. mataria o server do outro.
@@ -415,6 +463,8 @@ export class Orchestrator {
         stage: opts.stage,
         model: spec.model ?? opts.model,
         enableTools: spec.enableTools === true,
+        // MON-001: o especialista aponta para o primário (pai) no palco.
+        parentId: agentIdOf(opts.persona, opts.traceId ?? opts.task.id, opts.stage),
         ...(spec.enableTools === true ? { mcp: new McpManager(opts.registry) } : {}),
       });
 

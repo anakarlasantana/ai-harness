@@ -26,6 +26,8 @@ import { STAGE_CONFIG, type StageName } from '../context/stages.js';
 import { routePersona, renderRouting, type RoutingRule } from '../context/AgentRouter.js';
 import { buildFanOutPlan, renderFanOutLine } from '../context/FanOutPlan.js';
 import { log } from '../core/logger.js';
+import { EventBus, defaultEventLogPath } from '../core/AgentEvent.js';
+import { appendStageWindow } from '../audit/AuditFanOut.js';
 import type { ExecutionRecord } from '../core/ExecutionRecord.js';
 import { createExecutionRecord } from '../core/ExecutionRecord.js';
 import { detectStack } from '../engine/StackDetector.js';
@@ -390,12 +392,26 @@ async function runStage(args: RunStageArgs): Promise<void> {
     modelFallbacks,
     tuning: { ...tuning, ...(effort ? { effort } : {}) },
     mcpTools,
+    // MON-001: telemetria do monitor interativo (0 crédito; o JSONL é o SSOT).
+    events: new EventBus(defaultEventLogPath(env.cwd)),
+    traceId: flags.demand ?? taskId,
   };
 
+  const inicioEtapa = new Date().toISOString();
   const result =
     specialistDefs.length > 0
       ? await orchestrator.runFanOut(runOpts, specialistDefs, flags.sequential === true)
       : await orchestrator.run(runOpts);
+  const fimEtapa = new Date().toISOString();
+
+  // MON-001: janela da etapa em `windows.json` → `ai ops cost --kiro` atribui o
+  // crédito à etapa/persona (em vez de cair em `nao-atribuido`).
+  appendStageWindow(env.cwd, {
+    etapa: stage,
+    persona: runOpts.persona,
+    inicio: inicioEtapa,
+    fim: fimEtapa,
+  });
 
   await session.memory.setStatus(taskId, statusForStage(stage, result.hitIterationCap));
   if (stage === 'plan') {

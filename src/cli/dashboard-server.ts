@@ -1,6 +1,8 @@
 import http from 'node:http';
+import fs from 'node:fs';
 import { ExecutionMemory } from '../memory/ExecutionMemory.js';
 import { log } from '../core/logger.js';
+import { defaultEventLogPath, readEventLines } from '../core/AgentEvent.js';
 
 /**
  * Local, dependency-free monitoring dashboard.
@@ -9,6 +11,8 @@ import { log } from '../core/logger.js';
  *   GET /                -> HTML (Tailwind via CDN) with 3s auto-refresh
  *   GET /api/traces      -> all task JSONs under <cwd>/.harness/tasks
  *   GET /api/traces/:id  -> a single task
+ *   GET /api/events      -> replay dos eventos (MON-001): ?since=<n> (index do JSONL)
+ *   GET /events          -> SSE (`text/event-stream`) dos eventos em tempo real
  *
  * Bound to 127.0.0.1 by default; read-only over local task memory.
  */
@@ -22,6 +26,7 @@ export function startDashboard(opts: DashboardOptions): Promise<http.Server> {
   const port = opts.port ?? Number(process.env.DASHBOARD_PORT ?? 3000);
   const host = opts.host ?? '127.0.0.1';
   const memory = new ExecutionMemory(opts.cwd);
+  const eventsLog = defaultEventLogPath(opts.cwd);
 
   const server = http.createServer(async (req, res) => {
     const url = req.url ?? '/';
@@ -29,6 +34,50 @@ export function startDashboard(opts: DashboardOptions): Promise<http.Server> {
     if (url === '/' || url.startsWith('/?')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(HTML);
+      return;
+    }
+
+    // MON-001: SSE — read-only, unidirecional. O `EventSource` reconecta sozinho.
+    if (url === '/events' || url.startsWith('/events?')) {
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+      });
+      res.write(': conectado\n\n');
+      let ultimoTamanho = 0;
+
+      const enviarNovos = (): void => {
+        try {
+          if (!fs.existsSync(eventsLog)) return;
+          const total = fs.statSync(eventsLog).size;
+          if (total <= ultimoTamanho) return;
+          const fd = fs.openSync(eventsLog, 'r');
+          const buf = Buffer.alloc(total - ultimoTamanho);
+          fs.readSync(fd, buf, 0, buf.length, ultimoTamanho);
+          fs.closeSync(fd);
+          ultimoTamanho = total;
+          for (const linha of buf.toString('utf8').split('\n')) {
+            if (linha.trim()) res.write(`data: ${linha}\n\n`);
+          }
+        } catch {
+          // tolerante: não derruba o SSE
+        }
+      };
+
+      enviarNovos();
+      const timer = setInterval(enviarNovos, 500);
+      req.on('close', () => clearInterval(timer));
+      return;
+    }
+
+    // MON-001: replay dos eventos (a partir de um índice `since`).
+    if (url === '/api/events' || url.startsWith('/api/events?')) {
+      const since = Number(new URL(url, 'http://x').searchParams.get('since') ?? '0') || 0;
+      const todos = readEventLines(eventsLog);
+      const eventos = todos.slice(Math.max(0, since));
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ total: todos.length, since, events: eventos }));
       return;
     }
 

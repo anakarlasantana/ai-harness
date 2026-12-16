@@ -28,6 +28,12 @@ export const ExecutionTraceEntrySchema = z.object({
   thought: z.string().optional(),
   /** Model used for this iteration (cost visibility). */
   model: z.string().optional(),
+  /** MON-001: identidade de agente (persona@trace.squad) — opcional, compatível. */
+  agentId: z.string().optional(),
+  /** MON-001: agente pai (null = orquestrador) — opcional, compatível. */
+  parentId: z.string().nullable().optional(),
+  /** MON-001: fase do agente no palco — opcional, compatível. */
+  phase: z.string().optional(),
 });
 
 export type ExecutionTraceEntry = z.infer<typeof ExecutionTraceEntrySchema>;

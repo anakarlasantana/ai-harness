@@ -125,7 +125,8 @@ export function writeAgentReports(dir: string, id: string, outcomes: AuditAgentO
 
 /** Janela de execução — o que o `KiroUsage.atribuirEtapa` lê para atribuir o custo. */
 export interface AuditWindow {
-  etapa: 'audit';
+  /** MON-001: qualquer etapa ('spec','plan','code','qa','audit'...) — antes só 'audit'. */
+  etapa: string;
   persona: string;
   inicio: string;
   fim: string;
@@ -153,4 +154,19 @@ export function appendAuditWindow(root: string, janela: AuditWindow): void {
   const atuais = readAuditWindows(root);
   atuais.push(janela);
   fs.writeFileSync(arquivo, JSON.stringify(atuais, null, 2), 'utf8');
+}
+
+/**
+ * MON-001: grava a janela de QUALQUER etapa (não só a auditoria) em
+ * `.harness/audit/windows.json`. É o que faz `ai ops cost --kiro` atribuir o
+ * crédito à etapa/persona em vez de cair em `nao-atribuido`.
+ *
+ * Tolerante: erro de I/O não derruba a etapa.
+ */
+export function appendStageWindow(root: string, janela: AuditWindow): void {
+  try {
+    appendAuditWindow(root, janela);
+  } catch {
+    // observabilidade nunca derruba a execução
+  }
 }
