@@ -39,7 +39,7 @@ ausente do CLI).
 | `ai plan draft` | rascunho do desenho pelo modelo (opcional) | `desenho.md` | implementado |
 | `ai plan verify` | laudo do plano (órfão, fronteira, wave) | relatório | implementado |
 | `ai plan list` | lista tarefas e waves | leitura | implementado |
-| `ai build code` | implementa (developer + TDD) | código | implementado |
+| `ai build code` | implementa (developer + TDD); `--demand <tipo>` usa `agents.byDemand` | código | implementado |
 | `ai build code --auto` | com `--spec`: aprova a spec pelo gate de máquina se `autonomy.enabled` (sem pausa humana) | frontmatter + código | implementado |
 | `ai build review` | revisão em 5 eixos | relatório | implementado |
 | `ai build simplify` | simplifica sem mudar comportamento | código | implementado |

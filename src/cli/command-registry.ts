@@ -69,6 +69,8 @@ export interface CommonFlags {
   sequential?: boolean;
   /** AUD-008: aprovação automática pelo gate de máquina (exige autonomy.enabled no alvo). */
   auto?: boolean;
+  /** AUD-009: tipo de demanda (Ticket/Incident/User Story/Improvement) para `agents.byDemand`. */
+  demand?: string;
 }
 
 interface Session {
@@ -302,14 +304,14 @@ async function runStage(args: RunStageArgs): Promise<void> {
     baseline: cheap.baseline,
     objective: `${task.description ?? ''} ${userText}`.trim(),
   });
-  const model = resolveStageModel(stage, session.local.config, env, flags.model);
+  const model = resolveStageModel(stage, session.local.config, env, flags.model, flags.demand);
   const modelFallbacks = resolveStageModelFallbacks(env);
   const tuning = resolveStageTuning(stage, session.local.config);
   const mcpTools = resolveStageMcpTools(stage, session.local.config);
 
   // Effort vem da mesma alocação que escolheu o modelo (byDemand > byStage):
   // sem isto, o `effort` declarado no contrato nunca chegava à CLI do Kiro.
-  const effort = resolveStageEffort(stage, session.local.config);
+  const effort = resolveStageEffort(stage, session.local.config, flags.demand);
 
   if (flags.dryRun) {
     const mcpCount = session.registry.list().length;
@@ -398,7 +400,7 @@ async function runStage(args: RunStageArgs): Promise<void> {
   // Registra o que ESTA etapa gastou: modelo, effort e multiplicador declarado
   // (`agents.credits`). `ai ops cost` soma por demanda e por fase. Sem isso a
   // tabela de custo era aplicada mas invisível — economia virava opinião.
-  const alocado = allocatedForStage(stage, session.local.config);
+  const alocado = allocatedForStage(stage, session.local.config, flags.demand);
   await session.memory.appendCost(taskId, {
     stage,
     model: model ?? alocado.model ?? '(default)',
@@ -440,7 +442,8 @@ export function registerCommands(program: Command, env: AppEnv): void {
       .option('--max-iterations <n>', 'teto de iterações do loop ReAct')
       .option('--mcp-from-kiro', 'herdar MCPs de ~/.kiro/settings/mcp.json')
       .option('--model <name>', 'override do modelo para esta execução')
-      .option('--sequential', 'especialistas em sequência (modo econômico)');
+      .option('--sequential', 'especialistas em sequência (modo econômico)')
+      .option('--demand <tipo>', 'tipo de demanda (Ticket, Incident, User Story, Improvement) — usa agents.byDemand');
 
   /**
    * Nome antigo: continua funcionando, avisa no stderr e não aparece no `--help`.

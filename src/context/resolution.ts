@@ -30,12 +30,14 @@ export function resolveStageModel(
   local: LocalContextConfig,
   env: AppEnv,
   cliModel?: string,
+  /** AUD-009: tipo de demanda (Ticket/Incident/...) para `agents.byDemand`. */
+  demand?: string,
 ): string | undefined {
   const resolved = resolveEndpoint(env);
   const slug = resolved.slug;
 
   // 2/3. Alocação declarada (byDemand > byStage), com as travas de qualidade.
-  const alocado = allocatedForStage(stage, local);
+  const alocado = allocatedForStage(stage, local, demand);
   const daTabela = cliModel ? undefined : alocado.model;
 
   const raw =
@@ -65,15 +67,17 @@ export function resolveStageModel(
 export function allocatedForStage(
   stage: string,
   local: LocalContextConfig,
-  options: { demand?: Parameters<AgentAllocator['allocate']>[1]; incompleteLessons?: number } = {},
+  options: { demand?: Parameters<AgentAllocator['allocate']>[1]; incompleteLessons?: number } | string = {},
 ): Allocation {
+  // AUD-009: aceita o tipo de demanda como string (atalho) ou o objeto de opções.
+  const opts = typeof options === 'string' ? { demand: options as never } : options;
   const allocator = new AgentAllocator(
     (local.agents ?? {}) as AgentsConfig,
     (local.models ?? {}) as Record<string, string>,
     local.defaultModel,
   );
-  return allocator.allocate(stage as Parameters<AgentAllocator['allocate']>[0], options.demand, {
-    incompleteLessons: options.incompleteLessons,
+  return allocator.allocate(stage as Parameters<AgentAllocator['allocate']>[0], opts.demand, {
+    incompleteLessons: opts.incompleteLessons,
   });
 }
 
@@ -108,7 +112,7 @@ export function resolveStageSpecialists(
 export function resolveStageEffort(
   stage: string,
   local: LocalContextConfig,
-  options: { demand?: Parameters<AgentAllocator['allocate']>[1]; incompleteLessons?: number } = {},
+  options: { demand?: Parameters<AgentAllocator['allocate']>[1]; incompleteLessons?: number } | string = {},
 ): string | undefined {
   return allocatedForStage(stage, local, options).effort;
 }
