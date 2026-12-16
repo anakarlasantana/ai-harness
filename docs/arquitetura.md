@@ -68,7 +68,7 @@ default 3) e funde os relatórios.
 
 | Peça | Papel |
 | :--- | :--- |
-| `STAGE_CONFIG.specialists` | **quais** especialistas cada etapa tem (fan-out). Hoje: `spec`, `qa`, `review`, `ship` |
+| `STAGE_CONFIG.specialists` | **quais** especialistas cada etapa tem (fan-out). Hoje: `spec`, `plan`, `qa`, `review`, `ship` |
 | `agents.byStage.<etapa>.specialists[]` | **política** do alvo: o **modelo próprio** de cada especialista (`AgentAllocator.resolveSpecialists`) |
 | `FanOutPlan` | o *guide*: mostra o plano (agentes, paralelo/sequencial, modelo) no `--dry-run` e no `ai ops alloc` |
 | `HARNESS_FANOUT_MAX` | teto de concorrência do fan-out (semáforo) |

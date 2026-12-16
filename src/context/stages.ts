@@ -43,6 +43,10 @@ export const STAGE_CONFIG: Record<StageName, StageConfig> = {
     agentPath: 'agents/project-manager/project-manager.json',
     skills: ['pm-roadmap-management', 'pm-delivery-planning'],
     persona: 'project-manager',
+    // Fan-out opcional: o estimador olha o esforço em paralelo (2a perspectiva).
+    specialists: [
+      'agents/project-manager/estimation-analyst.json',
+    ],
   },
   code: {
     agentPath: 'agents/developer/developer.json',

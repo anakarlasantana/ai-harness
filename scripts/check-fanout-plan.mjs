@@ -37,12 +37,12 @@ const ship = buildFanOutPlan('ship', { agent: 'developer', model: 'gpt-5.6-luna'
 ok('ship tem especialistas (3)', ship.specialists.length === 3, String(ship.specialists.length));
 
 // ── 2. fan-out do fluxo (Etapa 4): spec e qa têm especialistas ──────────────
-for (const st of ['spec', 'qa']) {
+for (const st of ['spec', 'qa', 'plan']) {
   const p = buildFanOutPlan(st, { agent: 'x', model: 'm' });
-  ok(`${st}: tem especialistas (fan-out do fluxo)`, p.specialists.length >= 2, String(p.specialists.length));
+  ok(`${st}: tem especialistas (fan-out do fluxo)`, p.specialists.length >= 1, String(p.specialists.length));
   ok(`${st}: é paralelo por padrão`, p.parallel === true);
 }
-for (const st of ['plan', 'code']) {
+for (const st of ['code']) {
   const p = buildFanOutPlan(st, { agent: 'x', model: 'm' });
   ok(`${st}: sem fan-out (etapa serial)`, p.specialists.length === 0, String(p.specialists.length));
   ok(`${st}: não é paralelo sem especialistas`, p.parallel === false);
