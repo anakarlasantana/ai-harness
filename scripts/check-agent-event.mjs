@@ -260,6 +260,36 @@ const sse = await new Promise((resolve) => {
 });
 ok('GET /events responde text/event-stream', sse.status === 200 && String(sse.headers['content-type'] || '').includes('text/event-stream'), String(sse.headers['content-type']));
 
+// campus: pagina estatica servida pelo dashboard com SSE + fallback + reduced-motion (T-11..T-14)
+const campus = await req('/campus');
+const htmlCampus = campus.corpo || '';
+ok('GET /campus serve a página do campus (200, text/html)', campus.status === 200 && String(campus.headers['content-type'] || '').includes('text/html'), String(campus.headers['content-type']));
+ok('campus: consome /events (SSE) e cai para /api/traces (fallback)', htmlCampus.includes("new EventSource('/events')") && htmlCampus.includes("fetch('/api/traces')"), '');
+ok('campus: salas = squads e nó com aria-label', htmlCampus.includes("SQUADS = ['spec','plan','code','qa','audit']") && htmlCampus.includes('aria-label'), '');
+ok('campus: prefers-reduced-motion desliga transição (CA-7)', /prefers-reduced-motion/.test(htmlCampus) && /transition:\s*none/.test(htmlCampus), '');
+ok('campus: HUD de valor (agentes/squads/creditos/eventos)', htmlCampus.includes('hud-agentes') && htmlCampus.includes('hud-creditos') && htmlCampus.includes('hud-eventos'), '');
+ok('campus: handoff e erro no nó', htmlCampus.includes('e.handoff') && htmlCampus.includes('e.error'), '');
+
+// e2e do fan-out no nível do contrato (T-15, CA-5): o que a página renderiza é o
+// que o bus emite — um primário + 4 especialistas em squads com pai->filho.
+{
+  const b = new EventBus();
+  const evs = [];
+  b.on('agent', (e) => evs.push(e));
+  const sp = ['code-reviewer', 'security-auditor', 'architecture-reviewer', 'test-engineer']
+    .map((persona) => ({ persona, systemPrompt: 'x' }));
+  await orch.runFanOut(runOpts(b, { stage: 'audit', persona: 'auditor' }), sp, false);
+  const squads = new Set(evs.map((e) => e.squad));
+  const porSquad = evs.filter((e) => e.squad === 'audit');
+  const pais = porSquad.filter((e) => e.parentId === null).map((e) => e.agentId);
+  const filhos = porSquad.filter((e) => e.parentId === 'auditor@71356.audit');
+  const propaga = evs.every((e) => ['traceId','agentId','parentId','squad','persona','phase','at'].every((k) => k in e));
+  ok('e2e fan-out: todos os eventos têm o contrato completo (traceId/agentId/parentId/squad/persona/phase/at)', propaga, '');
+  ok('e2e fan-out: squads inclui audit (sala do palco)', squads.has('audit'), JSON.stringify([...squads]));
+  ok('e2e fan-out: 1 primário (parentId null) e 4 filhos apontando o primário', pais.length >= 1 && new Set(filhos.map((f) => f.persona)).size === 4, `pais=${pais.length} filhos=${filhos.length}`);
+  ok('e2e fan-out: filhos têm phase final done (a página vira badge)', filhos.some((f) => f.phase === 'done'), JSON.stringify([...new Set(filhos.map((f) => f.phase))]));
+}
+
 let recebeuSse = '';
 if (sse.resp) {
   sse.resp.setEncoding('utf8');

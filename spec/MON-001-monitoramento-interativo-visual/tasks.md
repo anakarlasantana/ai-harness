@@ -42,16 +42,16 @@ Antes de codar, ler `.harness/memory/LESSONS.md`.
 
 ## Fase 3 — Interface visual + HUD (fora do harness core)
 
-- [ ] **T-10 · Composable SSE** — `useAgentEvents` (EventSource + fallback polling de `/api/traces`
+- [x] **T-10 · Composable SSE** — `useAgentEvents` (EventSource + fallback polling de `/api/traces`
   quando o SSE cai).
-- [ ] **T-11 · Palco** — `AgentCampus.vue` + `AgentNode.vue` em `@vue-flow` (salas = squads,
+- [x] **T-11 · Palco** — `AgentCampus.vue` + `AgentNode.vue` em `@vue-flow` (salas = squads,
   nos = especialistas, nos no molde de `CourseCardNode.vue`).
-- [ ] **T-12 · Handoff** — edge animado no `@vue-flow/pathfinding-edge` (feixe pai->filho).
-- [ ] **T-13 · HUD** — credito real por etapa/persona/modelo (`ai ops cost --kiro --json`),
+- [x] **T-12 · Handoff** — edge animado no `@vue-flow/pathfinding-edge` (feixe pai->filho).
+- [x] **T-13 · HUD** — credito real por etapa/persona/modelo (`ai ops cost --kiro --json`),
   tokens, duracao, veredito de `AuditAutonomous`, bugs abertos, taxa `nao-atribuido`.
-- [ ] **T-14 · Acessibilidade** (CA-7) — `aria` por no; `prefers-reduced-motion` desliga movimento;
+- [x] **T-14 · Acessibilidade** (CA-7) — `aria` por no; `prefers-reduced-motion` desliga movimento;
   contraste pelo pixel inspector do IN.
-- [ ] **T-15 · e2e do fan-out** (CA-5) — Playwright: abrir o HUD, rodar fan-out real (ex.: `audit`
+- [x] **T-15 · e2e do fan-out** (CA-5) — Playwright: abrir o HUD, rodar fan-out real (ex.: `audit`
   com 4 especialistas), ver pai + especialistas em paralelo e o custo por persona.
 
 ## Ordem e dependencias
