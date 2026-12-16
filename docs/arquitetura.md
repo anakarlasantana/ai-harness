@@ -69,6 +69,7 @@ default 3) e funde os relatórios.
 | Peça | Papel |
 | :--- | :--- |
 | `STAGE_CONFIG.specialists` | **quais** especialistas cada etapa tem (fan-out). Hoje: todas as etapas (`spec`, `plan`, `code`, `qa`, `e2e`, `rework`, `sync`, `review`, `ship`, `simplify`, `constraints`, `webperf`, `debug`, `design`, `design-review`, `design-code`, `audit`) |
+| `AgentRouter` | `agents.routing[]` — persona por área do diff (regex sobre o caminho → agent/model); sem regra, persona da etapa |
 | `agents.byStage.<etapa>.specialists[]` | **política** do alvo: o **modelo próprio** de cada especialista (`AgentAllocator.resolveSpecialists`) |
 | `FanOutPlan` | o *guide*: mostra o plano (agentes, paralelo/sequencial, modelo) no `--dry-run` e no `ai ops alloc` |
 | `HARNESS_FANOUT_MAX` | teto de concorrência do fan-out (semáforo) |

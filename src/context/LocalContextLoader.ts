@@ -65,6 +65,8 @@ const LocalConfigSchema = z.object({
        * opinião. Lido de `kiro-cli chat --list-models`.
        */
       credits: z.record(z.string(), z.number()).optional(),
+      /** AUD-010: `agents.routing[]` — persona por área do diff (match regex → agent/model). */
+      routing: z.array(z.record(z.string(), z.any())).optional(),
     })
     .optional(),
 

@@ -23,6 +23,7 @@ import { LessonRetriever } from '../memory/LessonRetriever.js';
 import { LessonStore } from '../memory/LessonStore.js';
 import { KnownBaselineStore } from '../memory/KnownBaseline.js';
 import { STAGE_CONFIG, type StageName } from '../context/stages.js';
+import { routePersona, renderRouting, type RoutingRule } from '../context/AgentRouter.js';
 import { buildFanOutPlan, renderFanOutLine } from '../context/FanOutPlan.js';
 import { log } from '../core/logger.js';
 import type { ExecutionRecord } from '../core/ExecutionRecord.js';
@@ -295,6 +296,11 @@ async function runStage(args: RunStageArgs): Promise<void> {
   }
 
   const usesTools = stageUsesTools(stage);
+
+  // AUD-010: a área do diff pode escolher a persona mais capacitada (agents.routing).
+  const routingRules = ((session.local.config.agents as { routing?: RoutingRule[] } | undefined)?.routing ?? []);
+  const routed = routePersona(stage, task.filesChanged ?? [], routingRules);
+  if (routed.matched) log.info(renderRouting(routed));
   const cheap = await cheapContextFor(session, stage, task, userText);
   const systemPrompt = session.assembler.buildSystemPrompt(stage, task, {
     hasTools: usesTools,
@@ -304,7 +310,9 @@ async function runStage(args: RunStageArgs): Promise<void> {
     baseline: cheap.baseline,
     objective: `${task.description ?? ''} ${userText}`.trim(),
   });
-  const model = resolveStageModel(stage, session.local.config, env, flags.model, flags.demand);
+  const modelBase = resolveStageModel(stage, session.local.config, env, flags.model, flags.demand);
+  // AUD-010: a regra de área (`agents.routing`) vence o modelo da etapa quando casa.
+  const model = routed.model ?? modelBase;
   const modelFallbacks = resolveStageModelFallbacks(env);
   const tuning = resolveStageTuning(stage, session.local.config);
   const mcpTools = resolveStageMcpTools(stage, session.local.config);
@@ -370,7 +378,7 @@ async function runStage(args: RunStageArgs): Promise<void> {
     provider: session.provider,
     systemPrompt,
     userTask: withStackHint(env, userText),
-    persona: stagePersona(stage),
+    persona: routed.agent ?? stagePersona(stage),
     stage,
     taskMemory: session.memory,
     task,
