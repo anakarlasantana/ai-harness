@@ -74,7 +74,7 @@ ausente do CLI).
 | `ai ops doctor` | configuração efetiva (endpoint/modelo) | relatório | implementado |
 | `ai ops models` | modelos que o endpoint expõe | relatório | implementado |
 | `ai ops index` | mapa do repositório | `.harness/context/repo-map.md` | implementado |
-| `ai ops dashboard` | monitor local (campus interativo em `/`) | servidor HTTP | implementado |
+| `ai ops dashboard` | monitor local (Harness HQ em `/`: escritório 3D temático + visão técnica, SSE, demo) | servidor HTTP | implementado |
 | `ai ops lessons list` | lista a memória de erros (estado, ocorrências, prevenção) | leitura | implementado |
 | `ai ops lessons capture` | registra uma lição a partir de um achado | `.harness/memory/` | implementado |
 | `ai ops lessons promote <id>` | sugere o diff que vira a lição em regra | relatório | implementado |

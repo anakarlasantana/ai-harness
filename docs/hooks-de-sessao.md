@@ -30,15 +30,23 @@ guarda-chuva.
 
 | Provedor | Mecanismo | Arquivo gerado | Eventos |
 | :--- | :--- | :--- | :--- |
-| **Cline CLI** | arquivo-script; **o nome do arquivo é o evento** | `.clinerules/hooks/TaskStart`, `UserPromptSubmit`, `TaskComplete` | `agent_start`(início), `prompt_submit`(mensagem), `agent_end`(fim) |
+| **Cline CLI** | arquivo-script; **o nome do arquivo é o evento** | `.clinerules/hooks/TaskStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `TaskComplete`, `TaskError`, `TaskCancel`, `TaskResume` | `agent_start`(início), `prompt_submit`(mensagem), `tool_call`/`tool_result`(ferramenta), `agent_end`(fim), `agent_error`/`agent_abort` |
 | **Kiro** | JSON `version: v1` (`hooks[].trigger` + `action.type=command`) + script | `.kiro/hooks/harness-sessao.json` + `.kiro/hooks/harness-sessao.sh` | `SessionStart`, `UserPromptSubmit`, `Stop` |
 | **Claude Code** | `settings.json` → objeto `hooks` (evento → `[{matcher, hooks:[{type:"command",command,timeout}]}]`) — **merge** | `.claude/settings.json` | `SessionStart`, `UserPromptSubmit`, `Stop` |
 | **Cursor / Copilot / Codex** | **não têm hook de sessão** → só a regra (prosa) | — (o `check` avisa) | — |
 
 Eventos normalizados do harness: `session_start`, `user_prompt_submit`,
-`agent_end`, `outro`. O `ai ops hook` aceita tanto o nome normalizado quanto o
-nome nativo do provedor (`TaskStart`, `prompt_submit`, `UserPromptSubmit`,
+`tool_call`, `tool_result`, `agent_end`, `agent_error`, `agent_abort`, `outro`.
+O `ai ops hook` aceita tanto o nome normalizado quanto o nome nativo do
+provedor (`TaskStart`, `prompt_submit`, `UserPromptSubmit`, `PreToolUse`,
 `SessionStart`, `Stop`…).
+
+**Fase no palco por evento** (o chat também é um agente no escritório 3D):
+`session_start`→`waiting`, `user_prompt_submit`→`thinking`,
+`tool_call`/`tool_result`→`reading`/`writing`/`testing` (pela tool),
+`agent_end`→`done`, `agent_error`/`agent_abort`→`error`. O `taskId` do payload
+(opcional) vira `traceId`/`agentId` estável (`chat@<provedor>.<taskId>`) — uma
+conversa = um avatar, sem duplicata.
 
 ## Comandos
 

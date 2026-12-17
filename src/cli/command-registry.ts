@@ -26,7 +26,7 @@ import { STAGE_CONFIG, type StageName } from '../context/stages.js';
 import { routePersona, renderRouting, type RoutingRule } from '../context/AgentRouter.js';
 import { buildFanOutPlan, renderFanOutLine } from '../context/FanOutPlan.js';
 import { log } from '../core/logger.js';
-import { EventBus, defaultEventLogPath } from '../core/AgentEvent.js';
+import { EventBus, defaultEventLogPath, nextStageTransition, rememberStage, stageTransitionEvent } from '../core/AgentEvent.js';
 import { appendStageWindow } from '../audit/AuditFanOut.js';
 import type { ExecutionRecord } from '../core/ExecutionRecord.js';
 import { createExecutionRecord } from '../core/ExecutionRecord.js';
@@ -393,16 +393,49 @@ async function runStage(args: RunStageArgs): Promise<void> {
     modelFallbacks,
     tuning: { ...tuning, ...(effort ? { effort } : {}) },
     mcpTools,
-    // MON-001: telemetria do monitor interativo (0 crédito; o JSONL é o SSOT).
-    events: new EventBus(defaultEventLogPath(env.cwd)),
+    // MON-001/MON-006: telemetria do monitor interativo (0 crédito; JSONL SSOT).
+    // CENTRALIZADO: grava no monitor do harness (qualquer projeto) + espelho.
+    events: new EventBus(defaultEventLogPath(env.cwd), { centralCwd: env.cwd }),
     traceId: flags.demand ?? taskId,
   };
 
   const inicioEtapa = new Date().toISOString();
-  const result =
-    specialistDefs.length > 0
-      ? await orchestrator.runFanOut(runOpts, specialistDefs, flags.sequential === true)
-      : await orchestrator.run(runOpts);
+
+  // MON-004: transição de etapa — a persona "sai" da sala anterior e "entra"
+  // na sala desta etapa. Emitido no EventBus (mesmo JSONL do monitor) para o
+  // escritório 3D animar a travessia e a timeline da demanda.
+  const flowTraceId = flags.demand ?? taskId;
+  const transition = nextStageTransition(env.cwd, flowTraceId, stage);
+  const emitStage = (state: 'start' | 'done' | 'blocked'): void => {
+    try {
+      runOpts.events.emitAgent(
+        stageTransitionEvent({
+          traceId: flowTraceId,
+          from: transition.from,
+          to: transition.to,
+          state,
+          actor: 'agent',
+          ...(model ? { model } : {}),
+        }),
+      );
+    } catch {
+      // observabilidade nunca derruba a execução
+    }
+  };
+  emitStage('start');
+  rememberStage(env.cwd, flowTraceId, stage);
+
+  let result: Awaited<ReturnType<Orchestrator['run']>>;
+  try {
+    result =
+      specialistDefs.length > 0
+        ? await orchestrator.runFanOut(runOpts, specialistDefs, flags.sequential === true)
+        : await orchestrator.run(runOpts);
+  } catch (err) {
+    emitStage('blocked');
+    throw err;
+  }
+  emitStage(result.hitIterationCap ? 'blocked' : 'done');
   const fimEtapa = new Date().toISOString();
 
   // MON-001: janela da etapa em `windows.json` → `ai ops cost --kiro` atribui o

@@ -51,19 +51,41 @@ export const HARNESS_HOOK = '.harness/hook.mjs';
 export const EVENTOS = {
   inicio: 'session_start',
   prompt: 'user_prompt_submit',
+  chamada: 'tool_call',
+  resultado: 'tool_result',
   fim: 'agent_end',
+  erro: 'agent_error',
 } as const;
 
 /**
  * Nomes de arquivo do mecanismo de hook do Cline CLI, por evento normalizado.
  * Contrato do Cline (`HOOK_CONFIG_FILE_EVENT_MAP`): cada arquivo do diretório
  * `.clinerules/hooks/` é um script e o NOME é o evento.
+ *
+ * POR QUE os 6 e não só 3: com TaskStart/UserPromptSubmit/TaskComplete o chat
+ * só aparecia `waiting`/`thinking` no escritório 3D (parecia travado). Os
+ * arquivos PreToolUse/PostToolUse/TaskError/TaskCancel/TaskResume dão
+ * `writing/reading/testing/error` e o `done` (TaskComplete) de verdade.
  */
 const CLINE_HOOK_FILES: Record<string, string> = {
   inicio: 'TaskStart',
   prompt: 'UserPromptSubmit',
+  chamada: 'PreToolUse',
+  resultado: 'PostToolUse',
   fim: 'TaskComplete',
+  erro: 'TaskError',
+  cancelado: 'TaskCancel',
+  retomado: 'TaskResume',
 };
+
+/**
+ * Mapa arquivo do Cline → evento normalizado. O script gerado passa o nome
+ * normalizado (`session_start`, `tool_call`...) para o adaptador canônico; a
+ * normalização aceita tanto o nome do arquivo quanto o normalizado.
+ */
+const CLINE_FILE_EVENTO: Record<string, string> = Object.fromEntries(
+  Object.entries(CLINE_HOOK_FILES).map(([chave, arquivo]) => [arquivo, EVENTOS[chave as keyof typeof EVENTOS] ?? chave]),
+);
 
 /**
  * Triggers do Kiro para o mesmo evento (JSON `version: v1`, `hooks[].trigger`).
@@ -89,8 +111,8 @@ const CLAUDE_EVENTS: Record<string, string> = {
 export const PROVIDERS_WITH_HOOK = ['kiro', 'cline', 'claude'] as const;
 
 /** Comando do adaptador: chama o script canônico com o evento normalizado. */
-export function comandoDoHook(evento: string): string {
-  return `node ${HARNESS_HOOK} ${evento}`;
+export function comandoDoHook(evento: string, provedor = 'claude'): string {
+  return `node ${HARNESS_HOOK} ${evento} ${provedor}`;
 }
 
 /**
@@ -118,11 +140,14 @@ export function renderHookScript(): string {
     'const aqui = path.dirname(fileURLToPath(import.meta.url));',
     'const raiz = path.resolve(aqui, "..");',
     'const evento = process.argv[2] || "";',
+    'const provedor = process.argv[3] || "";',
     'let payload = "";',
     'try { payload = readFileSync(0, "utf8"); } catch { /* stdin vazio */ }',
     '',
     'const cli = process.env.AI_BIN || "ai";',
-    'const r = spawnSync(cli, ["ops", "hook", evento, "--cwd", raiz], {',
+    'const args = ["ops", "hook", evento, "--cwd", raiz];',
+    'if (provedor) args.push("--provider", provedor);',
+    'const r = spawnSync(cli, args, {',
     '  input: payload,',
     '  encoding: "utf8",',
     '  cwd: raiz,',
@@ -143,7 +168,7 @@ function renderKiroScript(evento: string): string {
     'set -uo pipefail',
     'RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"',
     'cd "$RAIZ" || exit 0',
-    `exec node "${HARNESS_HOOK}" ${evento} < /dev/null 2>/dev/null || true`,
+    `exec node "${HARNESS_HOOK}" ${evento} kiro < /dev/null 2>/dev/null || true`,
     '',
   ].join('\n');
 }
@@ -167,7 +192,8 @@ function renderKiroHookJson(): string {
 
 /** Arquivo-script do Cline CLI (nome = evento; conteúdo = comando). */
 function renderClineHookFile(evento: string): string {
-  const nome = CLINE_HOOK_FILES[evento];
+  const nome = CLINE_HOOK_FILES[evento] ?? evento;
+  const normalizado = CLINE_FILE_EVENTO[nome] ?? evento;
   return [
     '#!/usr/bin/env bash',
     `# .clinerules/hooks/${nome} — hook de sessão do Cline CLI (gerado por \`ai ops umbrella sync\`).`,
@@ -175,7 +201,7 @@ function renderClineHookFile(evento: string): string {
     'set -uo pipefail',
     'RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"',
     'cd "$RAIZ" || exit 0',
-    `exec node "${HARNESS_HOOK}" ${evento} 2>/dev/null || true`,
+    `exec node "${HARNESS_HOOK}" ${normalizado} cline 2>/dev/null || true`,
     '',
   ].join('\n');
 }

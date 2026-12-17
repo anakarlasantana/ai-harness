@@ -18,6 +18,7 @@ import { KnowledgeRouter, type KnowledgeConfig } from '../context/KnowledgeRoute
 import { renderTestPlan } from '../spec/TestPlanScaffold.js';
 import { SAD_CATEGORIES, type SadCategory } from '../audit/PathCoverage.js';
 import { autoAllowed } from '../spec/Autonomy.js';
+import { emitStageEvent } from '../core/AgentEvent.js';
 
 
 /**
@@ -186,6 +187,14 @@ export function registerSpecCommand(parent: Command, env: AppEnv): Command {
         }
         applyAutoApproval(registro, { motivo: 'DoR de máquina verde' });
         log.ok(`${registro.front.id}: APROVADO (auto) · sha ${registro.sha.slice(0, 12)}`);
+        // MON-004: gate G1 "autenticado" pelo gate de máquina (sem LLM).
+        emitStageEvent(cwd, {
+          traceId: registro.front.id ?? id,
+          from: 'spec',
+          to: 'spec',
+          state: 'approved',
+          actor: 'harness',
+        });
         return;
       }
 
@@ -234,6 +243,14 @@ export function registerSpecCommand(parent: Command, env: AppEnv): Command {
         identity: quem,
         avisos: dor.avisos,
         terminal: !opts.por && guardas.ok,
+      });
+      // MON-004: gate G1 "autenticado" — aprovação da spec pelo humano.
+      emitStageEvent(cwd, {
+        traceId: registro.front.id ?? id,
+        from: 'spec',
+        to: 'spec',
+        state: 'approved',
+        actor: 'human',
       });
 
       if (opts.json) {

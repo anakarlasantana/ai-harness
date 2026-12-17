@@ -176,6 +176,11 @@ iterações por tarefa (configurável). Subprocessos MCP são encerrados de form
 `ai ops dashboard` sobe `http://127.0.0.1:3000` e abre **o campus interativo** em `/`
 (monitor vivo: salas = squads, nós = especialistas, handoff, HUD; consome `GET /events`
 por SSE e cai para polling de `/api/traces`). `/campus` serve a mesma página (MON-002).
+A visão padrão é o **Harness HQ** (escritório 3D, MON-003 v2: Three.js via `importmap` CDN,
+zero dependência; salas temáticas por squad, avatares com acessório por persona, fase como
+postura/efeito, feixe de handoff, câmera com foco/tour/reset, botão `Demo`/`?demo=1`,
+`prefers-reduced-motion` desliga o loop, sem CDN/WebGL cai para a visão técnica). Alterna-se com
+`Escritório 3D ⇄ Visão técnica` (`?view=office|technical`, `localStorage`).
 API: `GET /events` (SSE), `GET /api/events` (replay), `GET /api/traces` (tasks/fallback).
 O HTML antigo de timeline e as rotas que só ele usava (`/api/tests`, `/api/traces/:id`)
 foram apagados; a fonte de `testRuns` continua em `.harness/tasks/<id>.json`.

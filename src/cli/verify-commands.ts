@@ -10,6 +10,7 @@ import { E2ERunner, writeRunArtifacts } from '../engine/e2e/E2ERunner.js';
 import { buildDigest, causaDoFalha } from '../engine/e2e/EvidenceDigest.js';
 import { E2EDeclarationSchema, type E2EDeclaration, type E2EStep } from '../engine/e2e/types.js';
 import { ExecutionMemory } from '../memory/ExecutionMemory.js';
+import { emitStageEvent, nextStageTransition, rememberStage } from '../core/AgentEvent.js';
 
 /**
  * `ai e2e` — verificação de uma aplicação.
@@ -206,6 +207,20 @@ async function runReadiness(args: RunReadinessArgs): Promise<void> {
     }`,
   });
 
+  // MON-004: `ai verify ready` verde = feature VALIDADA; vermelho = bloqueada.
+  // Atores: 'harness' (não houve LLM nem aprovação humana aqui).
+  {
+    const tr = nextStageTransition(cwd, taskId, 'validated');
+    emitStageEvent(cwd, {
+      traceId: taskId,
+      from: tr.from,
+      to: res.ok ? 'validated' : tr.from,
+      state: res.ok ? 'validated' : 'blocked',
+      actor: 'harness',
+    });
+    if (res.ok) rememberStage(cwd, taskId, 'validated');
+  }
+
   verdict({
     ok: res.ok,
     titulo: `readiness · ${path.basename(cwd)}`,
@@ -292,6 +307,19 @@ async function runE2E(args: RunE2EArgs): Promise<void> {
   if (!result.ok) {
     await memory.appendQaFeedback(taskId, digest.slice(0, 2000));
     process.exitCode = 1;
+  }
+
+  // MON-004: e2e verde = feature VALIDADA; vermelho = bloqueada (harness).
+  {
+    const tr = nextStageTransition(cwd, taskId, 'validated');
+    emitStageEvent(cwd, {
+      traceId: taskId,
+      from: tr.from,
+      to: result.ok ? 'validated' : tr.from,
+      state: result.ok ? 'validated' : 'blocked',
+      actor: 'harness',
+    });
+    if (result.ok) rememberStage(cwd, taskId, 'validated');
   }
 
   verdict({

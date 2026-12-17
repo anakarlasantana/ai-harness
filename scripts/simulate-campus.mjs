@@ -28,7 +28,8 @@ const TRACE = idIdx >= 0 ? args[idIdx + 1] : 'HU-TESTE-001';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pausa = ONCE ? 0 : 600;
 
-const bus = new EventBus(defaultEventLogPath(RAIZ));
+// MON-006: CENTRALIZADO (monitor do harness, qualquer projeto) + espelho no repo.
+const bus = new EventBus(defaultEventLogPath(RAIZ), { centralCwd: RAIZ });
 let seq = 0;
 const emit = (e) => {
   bus.emitAgent({ v: 1, at: new Date().toISOString(), traceId: TRACE, ...e });
@@ -41,14 +42,18 @@ const modelo = 'demo-model';
 
 console.log(`simulate-campus: traceId=${TRACE} · log=${path.relative(RAIZ, defaultEventLogPath(RAIZ))}`);
 
-// 1) primário: started -> thinking -> done
-emit({ agentId: idPrimario, parentId: null, squad: SQUAD, persona: PRIMARIO, phase: 'thinking', model: modelo });
+// 1) primário: waiting (delegou) -> thinking -> done
+emit({ agentId: idPrimario, parentId: null, squad: SQUAD, persona: PRIMARIO, phase: 'waiting', model: modelo,
+       location: { room: SQUAD, desk: PRIMARIO } });
+await sleep(pausa);
+emit({ agentId: idPrimario, parentId: null, squad: SQUAD, persona: PRIMARIO, phase: 'thinking', model: modelo,
+       location: { room: SQUAD, desk: PRIMARIO } });
 await sleep(pausa);
 
 const especiais = [
-  { persona: 'code-reviewer', phase: 'reviewing', modelo: 'demo-model-a', ok: true },
+  { persona: 'code-reviewer', phase: 'reading', modelo: 'demo-model-a', ok: true },
   { persona: 'security-auditor', phase: 'reviewing', modelo: 'demo-model-b', ok: true },
-  { persona: 'architecture-reviewer', phase: 'reviewing', modelo: 'demo-model-c', ok: true },
+  { persona: 'architecture-reviewer', phase: 'writing', modelo: 'demo-model-c', ok: true },
   { persona: 'test-engineer', phase: 'testing', modelo: 'demo-model-d', ok: false }, // erro demonstrativo
 ];
 
@@ -62,6 +67,7 @@ for (const esp of especiais) {
     persona: esp.persona,
     phase: esp.phase,
     model: esp.modelo,
+    location: { room: SQUAD, desk: esp.persona },
     handoff: { from: idPrimario, to: agentId, reason: 'fan-out da auditoria' },
     metrics: { credits: 0, tokensIn: 120, tokensOut: 80, requests: 1 },
   });

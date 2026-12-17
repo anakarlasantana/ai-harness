@@ -23,8 +23,9 @@ export function registerHookCommands(ops: Command): void {
       'Hook de sessão (chamado pelo adaptador .harness/hook.mjs): normaliza o evento, registra no monitor e garante o dashboard (0 crédito)',
     )
     .option('--cwd <path>', 'diretório do repositório (default: cwd)')
+    .option('--provider <nome>', 'provedor declarado pelo adaptador (cline|kiro|claude)')
     .option('--json', 'saída em JSON')
-    .action((evento: string, opts: { cwd?: string; json?: boolean }) => {
+    .action((evento: string, opts: { cwd?: string; json?: boolean; provider?: string }) => {
       const cwd = opts.cwd ? path.resolve(opts.cwd) : process.cwd();
 
       let payload: Record<string, unknown> = {};
@@ -35,7 +36,7 @@ export function registerHookCommands(ops: Command): void {
         payload = {}; // stdin vazio ou não-JSON: segue com o evento do argumento
       }
 
-      const saida = executarHook({ evento, payload, cwd });
+      const saida = executarHook({ evento, payload, cwd, ...(opts.provider ? { provedor: opts.provider } : {}) });
 
       if (opts.json) {
         process.stdout.write(`${JSON.stringify(saida)}\n`);

@@ -259,6 +259,13 @@ export class Orchestrator {
     // decorativo. Tools destrutivas (git_reset, git_clean, write_file...) so
     // executam quando listadas explicitamente. O modelo recebe o motivo como
     // resultado e pode escolher outro caminho.
+    // MON-003: a fase do agente no escritorio 3D acompanha a natureza da tool.
+    // Leitura (`read`, `grep`, `glob`, `search`...) -> 'reading'; o resto -> 'writing'.
+    const toolPhase: 'reading' | 'writing' = /^(read|grep|glob|search|list|find|get|fetch|view|ls|cat)/i.test(bareName)
+      ? 'reading'
+      : 'writing';
+    this.emitAgent(opts, { phase: toolPhase });
+
     const approval = opts.registry.isToolApproved(serverName, bareName);
     if (!approval.approved) {
       ok = false;
@@ -314,19 +321,25 @@ export class Orchestrator {
   ): void {
     if (!opts.events) return;
     const traceId = opts.traceId ?? opts.task.id;
+    const parentId = partial.parentId ?? opts.parentId ?? null;
+    const agentId = agentIdOf(opts.persona, traceId, opts.stage);
     const event: AgentEvent = {
       v: 1,
       traceId,
-      agentId: agentIdOf(opts.persona, traceId, opts.stage),
-      parentId: partial.parentId ?? opts.parentId ?? null,
+      agentId,
+      parentId,
       squad: opts.stage,
       persona: opts.persona,
       phase: partial.phase,
       at: new Date().toISOString(),
+      // MON-003: posicao no escritorio 3D (sala = squad, mesa = persona).
+      location: { room: opts.stage, desk: opts.persona },
       ...(opts.model ? { model: opts.model } : {}),
       ...(partial.durationMs !== undefined ? { durationMs: partial.durationMs } : {}),
       ...(partial.ok !== undefined ? { ok: partial.ok } : {}),
       ...(partial.error ? { error: partial.error } : {}),
+      // MON-003: especialista de fan-out -> feixe animado pai -> filho no escritorio.
+      ...(parentId ? { handoff: { from: parentId, to: agentId, reason: 'fan-out' } } : {}),
     };
     try {
       opts.events.emitAgent(event);
@@ -346,6 +359,10 @@ export class Orchestrator {
     sequential = false,
   ): Promise<RunResult> {
     if (specialists.length === 0) return this.run(opts);
+
+    // MON-003: o primário delega e espera (waypoint 'waiting' no escritório 3D)
+    // antes de o próprio `run()` sobrescrever com 'thinking'.
+    this.emitAgent(opts, { phase: 'waiting' });
 
     // Cada especialista usa o PRÓPRIO modelo (agents.byStage.<etapa>.specialists[]),
     // não herda cegamente o do primário (antes: `{...opts}` → 3x o mais caro).

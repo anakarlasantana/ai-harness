@@ -66,9 +66,39 @@ bruto para o modelo.
   duração, fatos, `evidenceDir` e `digestPath`.
 - `.harness/tests/<runId>/digest.md`: o resumo da execução.
 - **Dashboard** (`ai ops dashboard`): abre o **campus** em `/` (SSE `GET /events` +
-  fallback `GET /api/traces`). O antigo painel "Testes das aplicações" saiu (MON-002);
+  fallback `GET /api/traces`). Visão padrão = **Harness HQ** (escritório 3D, MON-003 v2:
+  Three.js via `importmap` CDN, sem build/dependência; salas temáticas por squad, avatares com
+  acessório por persona, fase como postura/efeito, feixe de handoff pai→filho, câmera com
+  foco/tour/reset, botão `Demo`/`?demo=1` (sessão simulada no cliente, 0 crédito),
+  `prefers-reduced-motion` desliga o loop, falha de CDN/WebGL cai para a visão técnica) e
+  alternância `Escritório 3D ⇄ Visão técnica` (`?view=office|technical`, `localStorage`).
+  O antigo painel "Testes das aplicações" saiu (MON-002);
   `testRuns` segue disponível em `.harness/tasks/<id>.json` via `GET /api/traces`.
-- API: `GET /events` (SSE), `GET /api/events` (replay), `GET /api/traces` (tasks).
+- **Fluxo completo da feature (MON-004)**: eventos `stage {from,to,state,actor}` (aditivo ao
+  `v:1`) — o `runStage` emite `start`/`done`, `ai spec approve` emite `approved` (humano),
+  `ai verify ready` emite `validated`/`blocked` (harness). No escritório 3D um avatar
+  **viajante** sai da sala `from` e caminha até a sala `to` (feixe + arco), a sala acende e
+  recebe selo ✓/👤/✗; o HUD ganha a **timeline da feature** (spec → plan → code → qa →
+  review → debug → ship → validated) por `traceId`. Simulação: `node scripts/simulate-fluxo.mjs`
+  (0 crédito). O commit continua manual (o harness não executa git).
+  **HU de ponta a ponta**: `node scripts/simulate-hu.mjs [--dir <ws>] [--id HU-SIM-001]` dirige os
+  comandos reais (`spec new` → `spec review` → `spec approve --por` (humano) → `plan create/verify`
+  → [etapas de LLM com provider fake] → `verify ready <HU>`) e imprime a timeline da HU no
+  `events.jsonl`; 0 crédito.
+- **Presença, sessão e filtros (MON-005)**: `done`/`error` é **encerrado** — sai do palco
+  (byId + 3D) após `PRUNE_MS` (120s); `flow@`/`stage@` são meta (não contam como agente
+  ativo); o chat é **uma persona por provedor** (`chat@cline`), com a conversa em
+  `sessionId` e o turno em `runId`; a HUD ganhou filtros (só ativos, janela de tempo) e
+  contadores ativos/encerrados; o fallback `/api/traces` ignora ticket terminal/antigo
+  (7 dias) e usa o squad real (não `squad = t.id`).
+- **Monitor CENTRAL (MON-006)**: o harness é genérico — o monitor é **um só** para qualquer
+  projeto. O log é `<HARNESS_HOME>/logs/events.jsonl` (default `~/.harness`, `HARNESS_HOME`
+  redireciona) e cada evento traz `project` (basename do cwd) + `cwd`; há espelho no JSONL do
+  projeto (`<repo>/.harness/logs/events.jsonl`) quando o projeto tem `.harness/`. O dashboard lê
+  o central (`/api/projects` e `?project=<nome>` no `/events`/`/api/events`) e a HUD tem o
+  filtro **Projeto**. Emissão centralizada por `emitAgentEvent(cwd, ev)` /
+  `new EventBus(logPath, { centralCwd })`.
+- API: `GET /events` (SSE), `GET /api/events` (replay), `GET /api/projects` (projetos), `GET /api/traces` (tasks).
 
 ## 5. Onboarding de um alvo novo (4 itens, ~30 min)
 

@@ -23,6 +23,9 @@ const CLI = path.join(RAIZ, 'dist', 'index.js');
 
 // O `ai ops hook session_start` não deve disparar dashboard real no teste.
 process.env.HARNESS_HOOK_NO_DASHBOARD = '1';
+// MON-006: o hook grava no monitor CENTRAL — no teste redireciona para um tmp
+// (não sujar `~/.harness` do usuário).
+process.env.HARNESS_HOME = mkdtempSync(path.join(tmpdir(), 'harness-home-'));
 
 const falhas = [];
 const ok = (nome, condicao, detalhe = '') => {
@@ -51,7 +54,16 @@ writeFileSync(
 // 1. sync --emit gera regra + adaptadores de hook
 ok('sync --emit roda', runCli(['ops', 'umbrella', 'sync', '--emit'], { cwd: ws }).status === 0);
 ok('gerou o adaptador canônico .harness/hook.mjs', existsSync(path.join(ws, '.harness', 'hook.mjs')));
-for (const nome of ['TaskStart', 'UserPromptSubmit', 'TaskComplete']) {
+for (const nome of [
+  'TaskStart',
+  'UserPromptSubmit',
+  'PreToolUse',
+  'PostToolUse',
+  'TaskComplete',
+  'TaskError',
+  'TaskCancel',
+  'TaskResume',
+]) {
   ok(`gerou .clinerules/hooks/${nome}`, existsSync(path.join(ws, '.clinerules', 'hooks', nome)));
 }
 ok('gerou .kiro/hooks/harness-sessao.json', existsSync(path.join(ws, '.kiro', 'hooks', 'harness-sessao.json')));
@@ -84,6 +96,7 @@ ok('merge não duplica SessionStart em 2 syncs', (depois.hooks.SessionStart ?? [
 ok('Claude usa o adaptador canônico no comando', JSON.stringify(depois.hooks.SessionStart ?? []).includes('.harness/hook.mjs'));
 
 // 5. normalizarEvento: payloads dos 3 formatos (via `--json`)
+const eventsPath = path.join(ws, '.harness', 'logs', 'events.jsonl');
 const caso = (evento, payload) => {
   const r = runCli(['ops', 'hook', evento, '--cwd', ws, '--json'], { cwd: ws, input: payload ? JSON.stringify(payload) : '' });
   return r.status === 0 ? JSON.parse(r.stdout || '{}') : { erro: r.status };
@@ -92,6 +105,34 @@ ok('Cline prompt_submit → user_prompt_submit', caso('', { hookName: 'prompt_su
 ok('Claude UserPromptSubmit → user_prompt_submit', caso('', { hook_event_name: 'UserPromptSubmit' }).evento === 'user_prompt_submit');
 ok('Kiro SessionStart → session_start', caso('', { trigger: 'SessionStart' }).evento === 'session_start');
 ok('Cline TaskStart → session_start', caso('TaskStart').evento === 'session_start');
+ok('Cline PreToolUse → tool_call', caso('PreToolUse').evento === 'tool_call');
+ok('Cline PostToolUse → tool_result', caso('PostToolUse').evento === 'tool_result');
+ok('Cline TaskError → agent_error', caso('TaskError').evento === 'agent_error');
+ok('Cline TaskCancel → agent_abort', caso('TaskCancel').evento === 'agent_abort');
+ok('Cline TaskComplete → agent_end', caso('TaskComplete').evento === 'agent_end');
+// Fases: o chat deixa de ser só waiting/thinking (antes: agent_end→waiting).
+// Lê o último evento gravado no events.jsonl (o artefato, não o resumo do CLI).
+const eventoGravado = (evt, payload) => {
+  const r = runCli(['ops', 'hook', evt, '--cwd', ws], { cwd: ws, input: payload ? JSON.stringify(payload) : '' });
+  if (r.status !== 0) return {};
+  const ls = readFileSync(eventsPath, 'utf8').trim().split('\n').filter(Boolean);
+  return ls.length ? JSON.parse(ls[ls.length - 1]) : {};
+};
+ok('agent_end → fase done', eventoGravado('agent_end').phase === 'done');
+ok('PreToolUse readFile → fase reading', eventoGravado('PreToolUse', { preToolUse: { toolName: 'readFile' } }).phase === 'reading');
+ok('PreToolUse write → fase writing', eventoGravado('PreToolUse', { preToolUse: { toolName: 'write_to_file' } }).phase === 'writing');
+ok('PreToolUse bash → fase testing', eventoGravado('PreToolUse', { preToolUse: { toolName: 'bash' } }).phase === 'testing');
+ok('agent_error → fase error', eventoGravado('TaskError').phase === 'error');
+// Identidade: uma persona de chat POR PROVEDOR (não uma por conversa); a conversa
+// vai em sessionId (session) e o turno em runId (MON-005).
+const evSessao = eventoGravado('', { hookName: 'prompt_submit', taskId: 'abc123' });
+ok('taskId do payload vira traceId', evSessao.traceId === 'abc123');
+ok('agentId é UM por provedor (chat@cline), não por conversa', evSessao.agentId === 'chat@cline');
+ok('sessionId = a conversa (taskId)', evSessao.sessionId === 'abc123');
+ok('runId preenchido (turno dentro da sessão)', typeof evSessao.runId === 'string' && evSessao.runId.length > 0);
+const evOutra = eventoGravado('', { hookName: 'prompt_submit', taskId: 'outra-conv' });
+ok('2 conversas não criam 2 personas (mesmo agentId, sessions diferentes)', evOutra.agentId === evSessao.agentId && evOutra.sessionId !== evSessao.sessionId);
+ok('sem payload, provedor default é cline (não "provedor")', caso('TaskStart').provedor === 'cline');
 
 // 6. sem .harness/ → sai 0 e não escreve nada
 const ws2 = mkdtempSync(path.join(tmpdir(), 'harness-hooks2-'));
@@ -101,7 +142,6 @@ ok('sem .harness/: nenhum arquivo criado', !existsSync(path.join(ws2, '.harness'
 rmSync(ws2, { recursive: true, force: true });
 
 // 7. com .harness/ → grava linha nova em events.jsonl com squad=chat
-const eventsPath = path.join(ws, '.harness', 'logs', 'events.jsonl');
 rmSync(eventsPath, { force: true });
 const rOk = runCli(['ops', 'hook', 'user_prompt_submit', '--cwd', ws], { cwd: ws });
 ok('hook com .harness/ sai 0', rOk.status === 0);
@@ -113,6 +153,18 @@ ok('evento tem squad=chat', ev.squad === 'chat');
 ok('evento tem phase=thinking (prompt)', ev.phase === 'thinking');
 runCli(['ops', 'hook', 'user_prompt_submit', '--cwd', ws], { cwd: ws });
 ok('2º call grava 2ª linha', readFileSync(eventsPath, 'utf8').trim().split('\n').filter(Boolean).length === 2);
+
+// MON-006: o monitor é CENTRAL — o hook grava em `<HARNESS_HOME>/logs/events.jsonl`
+// (de qualquer projeto) + espelho no projeto; o evento traz `project`/`cwd`.
+const centralPath = path.join(process.env.HARNESS_HOME, 'logs', 'events.jsonl');
+ok('MON-006: hook grava no monitor CENTRAL (HARNESS_HOME)', existsSync(centralPath));
+const centralLinhas = existsSync(centralPath) ? readFileSync(centralPath, 'utf8').trim().split('\n').filter(Boolean) : [];
+const evCentral = centralLinhas.length ? JSON.parse(centralLinhas[centralLinhas.length - 1]) : {};
+ok('MON-006: evento no central tem squad=chat', evCentral.squad === 'chat');
+ok('MON-006: evento traz project (basename do cwd)', evCentral.project === path.basename(ws), String(evCentral.project));
+ok('MON-006: evento traz cwd', typeof evCentral.cwd === 'string' && evCentral.cwd.length > 0);
+const evLocal = JSON.parse(readFileSync(eventsPath, 'utf8').trim().split('\n').filter(Boolean).pop() || '{}');
+ok('MON-006: espelho no projeto também tem project', evLocal.project === path.basename(ws));
 
 rmSync(ws, { recursive: true, force: true });
 
