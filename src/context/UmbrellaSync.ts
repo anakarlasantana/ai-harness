@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { HookSync, type HookFile } from './HookSync.js';
+
 /**
  * UmbrellaSync — o guarda-chuva cross-tool do harness.
  *
@@ -25,6 +27,12 @@ export interface UmbrellaConfig {
   fileName?: string;
   /** Arquivo universal (default: AGENTS.md). */
   universalFile?: string;
+  /**
+   * Acionamento do harness pela sessão do chat (hooks por provedor). Default
+   * `true`: `sync` gera os adaptadores e `check` exige-os. `false` desliga
+   * (só a regra em prosa permanece).
+   */
+  hooks?: boolean;
 }
 
 /**
@@ -106,6 +114,10 @@ export interface UmbrellaFile {
 
 export interface UmbrellaPlan {
   files: UmbrellaFile[];
+  /** arquivos de hook (adaptadores por provedor) gerados pelo HookSync. */
+  hookFiles?: HookFile[];
+  /** provedores declarados sem mecanismo de hook (só regra). */
+  semHook?: string[];
   problems: string[];
 }
 
@@ -169,7 +181,16 @@ export class UmbrellaSync {
       });
     }
 
-    return { files, problems };
+    let hookFiles: HookFile[] | undefined;
+    let semHook: string[] | undefined;
+    if (this.config.hooks !== false) {
+      const hp = new HookSync(this.cwd, { providers: this.config.providers }).plan();
+      hookFiles = hp.files;
+      semHook = hp.semHook;
+      problems.push(...hp.problems);
+    }
+
+    return { files, problems, ...(hookFiles ? { hookFiles } : {}), ...(semHook ? { semHook } : {}) };
   }
 
   /** Grava (ou mescla) os arquivos de todos os provedores declarados. */
@@ -180,6 +201,9 @@ export class UmbrellaSync {
       fs.mkdirSync(path.dirname(abs), { recursive: true });
       fs.writeFileSync(abs, f.content, 'utf8');
     }
+    if (result.hookFiles && this.config.hooks !== false) {
+      new HookSync(this.cwd, { providers: this.config.providers }).emit();
+    }
     return result;
   }
 
@@ -187,14 +211,14 @@ export class UmbrellaSync {
    * Gate: com `.harness/` presente, cada provedor declarado tem o bloco?
    * Sem `.harness/`, não exige nada (projeto sem harness não é penalizado).
    */
-  check(): { ok: boolean; problems: string[]; files: string[] } {
+  check(): { ok: boolean; problems: string[]; files: string[]; avisos: string[] } {
     const problems: string[] = [];
 
-    if (this.config.enabled === false) return { ok: true, problems, files: [] };
+    if (this.config.enabled === false) return { ok: true, problems, files: [], avisos: [] };
 
     const harnessDir = path.join(this.cwd, '.harness');
     if (!fs.existsSync(harnessDir)) {
-      return { ok: true, problems: [], files: [] };
+      return { ok: true, problems: [], files: [], avisos: [] };
     }
 
     const files: string[] = [];
@@ -219,6 +243,14 @@ export class UmbrellaSync {
       }
     }
 
-    return { ok: problems.length === 0, problems, files };
+    let avisos: string[] = [];
+    if (this.config.hooks !== false) {
+      const hc = new HookSync(this.cwd, { providers: this.config.providers }).check();
+      problems.push(...hc.problems);
+      avisos = hc.avisos;
+      files.push(...hc.files);
+    }
+
+    return { ok: problems.length === 0, problems, files, avisos };
   }
 }

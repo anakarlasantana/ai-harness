@@ -1,0 +1,43 @@
+{
+  // Copie para .harness/context.json na raiz do projeto e troque <RAIZ>.
+  // Contrato completo: ai-harness/.harness/context.json.example
+
+  "provider": "auto",
+  "workspaceRoot": "<RAIZ>",
+
+  "lintCommand": "npm run check",
+  "testCommand": "npm test",
+
+  "verification": {
+    "readiness": { "command": "npm run verify", "timeoutMs": 180000 }
+  },
+
+  "umbrella": {
+    "enabled": true,
+    "providers": ["cline", "kiro", "claude", "cursor", "copilot"],
+    "hooks": true
+  },
+
+  // SEM mcpServers/mcpTools a etapa `code` não tem ferramenta (toolCalls: 0).
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "<RAIZ>"],
+      "autoApprove": [
+        "read_file", "read_text_file", "read_multiple_files", "list_directory",
+        "directory_tree", "search_files", "get_file_info", "write_file", "edit_file"
+      ]
+    }
+  },
+  "mcpTools": {
+    "code": [
+      "filesystem.read_text_file", "filesystem.read_file", "filesystem.read_multiple_files",
+      "filesystem.list_directory", "filesystem.directory_tree", "filesystem.search_files",
+      "filesystem.get_file_info", "filesystem.write_file", "filesystem.edit_file", "harness.repo_map"
+    ],
+    "plan": [
+      "filesystem.read_text_file", "filesystem.read_file", "filesystem.list_directory",
+      "filesystem.directory_tree", "filesystem.search_files", "filesystem.get_file_info", "harness.repo_map"
+    ]
+  }
+}

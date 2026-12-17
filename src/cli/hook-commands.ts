@@ -1,0 +1,50 @@
+import type { Command } from 'commander';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { log } from '../core/logger.js';
+import { executarHook } from '../hooks/HarnessHook.js';
+
+/**
+ * `ai ops hook <evento>` — o alvo dos hooks de sessão dos provedores de chat.
+ *
+ * POR QUE existe: cada provedor (Cline, Kiro, Claude) tem o seu formato de
+ * hook; todos chamam o adaptador `.harness/hook.mjs`, que executa este comando.
+ * Aqui o harness normaliza o evento e age (0 crédito): grava um evento no
+ * monitor (`.harness/logs/events.jsonl`), garante o dashboard e imprime contexto
+ * curto. Sem `.harness/` no cwd, sai em silêncio (exit 0).
+ *
+ * NUNCA lança: hook nunca pode quebrar a sessão do chat.
+ */
+export function registerHookCommands(ops: Command): void {
+  ops
+    .command('hook <evento>')
+    .description(
+      'Hook de sessão (chamado pelo adaptador .harness/hook.mjs): normaliza o evento, registra no monitor e garante o dashboard (0 crédito)',
+    )
+    .option('--cwd <path>', 'diretório do repositório (default: cwd)')
+    .option('--json', 'saída em JSON')
+    .action((evento: string, opts: { cwd?: string; json?: boolean }) => {
+      const cwd = opts.cwd ? path.resolve(opts.cwd) : process.cwd();
+
+      let payload: Record<string, unknown> = {};
+      try {
+        const bruto = fs.readFileSync(0, 'utf8').trim();
+        if (bruto) payload = JSON.parse(bruto) as Record<string, unknown>;
+      } catch {
+        payload = {}; // stdin vazio ou não-JSON: segue com o evento do argumento
+      }
+
+      const saida = executarHook({ evento, payload, cwd });
+
+      if (opts.json) {
+        process.stdout.write(`${JSON.stringify(saida)}\n`);
+        return;
+      }
+
+      if (saida.skipped) return; // sem .harness/: nada a fazer (silencioso)
+
+      if (saida.stdout) process.stdout.write(`${saida.stdout}\n`);
+      log.debug(`hook ${saida.evento} (${saida.provedor}) → ${saida.eventoGravado ?? 'sem evento'}`);
+    });
+}

@@ -98,6 +98,7 @@ ausente do CLI).
 | `ai ops knowledge check` | valida o knowledge (ausente/vazio/link quebrado reprova) | relatório | implementado |
 | `ai ops umbrella sync` | gera o bloco de regra do harness nos arquivos de cada provedor (Kiro, Cline, Cursor, Claude, Copilot…) | arquivos de regra | implementado |
 | `ai ops umbrella check` | gate: com `.harness/` presente, provedor declarado sem o bloco reprova | relatório | implementado |
+| `ai ops hook <evento>` | alvo dos hooks de sessão dos provedores (chamado por `.harness/hook.mjs`): normaliza o evento, grava no monitor (`squad=chat`) e garante o dashboard — 0 crédito; sem `.harness/` sai silencioso | `.harness/logs/events.jsonl` | implementado |
 | `ai ops audit-prose` | mede a dívida de prosa: regras que deveriam ser lint | relatório | implementado |
 | `ai ops alloc` | mostra a alocação de agente e modelo por etapa | relatório | implementado |
 | `ai ops cost` | custo esperado da configuração e o custo real medido, por etapa | relatório | implementado |

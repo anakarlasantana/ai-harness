@@ -29,7 +29,12 @@ export function registerUmbrellaCommands(ops: Command): void {
       if (opts.json) {
         process.stdout.write(
           `${JSON.stringify(
-            { files: result.files.map((f) => ({ provider: f.provider, path: f.path, merge: f.merge })), problems: result.problems },
+            {
+              files: result.files.map((f) => ({ provider: f.provider, path: f.path, merge: f.merge })),
+              hookFiles: (result.hookFiles ?? []).map((f) => ({ provider: f.provider, path: f.path, merge: f.merge })),
+              semHook: result.semHook ?? [],
+              problems: result.problems,
+            },
             null,
             2,
           )}\n`,
@@ -42,7 +47,13 @@ export function registerUmbrellaCommands(ops: Command): void {
         const acao = opts.emit ? (f.merge ? 'mesclado' : 'gravado') : 'planejado';
         log.info(`  ${f.provider.padEnd(8)} ${f.path} (${acao})`);
       }
-      if (opts.emit) log.ok(`guarda-chuva: ${result.files.length} arquivo(s) em ${cwd}`);
+      for (const f of result.hookFiles ?? []) {
+        const acao = opts.emit ? (f.merge ? 'mesclado' : 'gravado') : 'planejado';
+        log.info(`  ${f.provider.padEnd(8)} ${f.path} (${acao} hook)`);
+      }
+      for (const p of result.semHook ?? []) log.info(`  ${p.padEnd(8)} (sem mecanismo de hook — só a regra)`);
+      const total = result.files.length + (result.hookFiles?.length ?? 0);
+      if (opts.emit) log.ok(`guarda-chuva: ${total} arquivo(s) em ${cwd}`);
       else log.warn('sem --emit: nada foi gravado (use --emit para gravar)');
     });
 
@@ -57,9 +68,11 @@ export function registerUmbrellaCommands(ops: Command): void {
       if (opts.json) {
         process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
       } else if (result.ok) {
-        log.ok(`guarda-chuva ok (${result.files.length} provedor(es))`);
+        log.ok(`guarda-chuva ok (${result.files.length} arquivo(s))`);
+        for (const a of result.avisos ?? []) log.warn(a);
       } else {
         for (const p of result.problems) log.err(p);
+        for (const a of result.avisos ?? []) log.warn(a);
       }
 
       if (!result.ok) process.exitCode = 1;

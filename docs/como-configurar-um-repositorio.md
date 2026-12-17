@@ -1,0 +1,117 @@
+# Como configurar o harness num repositório (checklist de onboarding)
+
+Para um projeto que quer usar o harness em **qualquer chat de provedor** (Cline,
+Kiro, Claude…) e funcionar 100%: sem esquecer nenhuma peça.
+
+> Fonte do contrato: `.harness/context.json.example` (os campos são validados;
+> o `check:docs` deste repo garante que este guia continua resolvendo).
+
+## 1. Pré-requisitos
+
+| Item | Como conferir |
+| :--- | :--- |
+| Node ≥ 18 | `node -v` |
+| CLI `ai` no PATH | `ai --help` (bin `dist/index.js` do `ai-harness`) |
+| **Provider de modelo com tool-calling** no `.env` | `ai ops doctor` → `Provider: openai (auto)` (não pode cair em `kiro` sem `kiro-cli-chat`) |
+
+O **tool-calling** é o que faz `ai build code` implementar de verdade. DeepSeek
+`deepseek-v4-pro` fala tool-calling nativo no protocolo OpenAI-compatible.
+Sem tool-calling, a etapa `code` termina com `toolCalls: 0` e não escreve nada
+(o modelo devolve o DSML em texto).
+
+## 2. `.harness/context.json` (o contrato do alvo)
+
+Crie copiando de `.harness/context.json.example`. O que **não pode faltar**:
+
+| Campo | Para quê |
+| :--- | :--- |
+| `lintCommand` / `testCommand` | o portão estático e os testes (`npm run check` / `npm test`) |
+| `verification.readiness.command` | o “definition of done” (`ai verify ready` executa isto) |
+| `verification.api.command` | (opcional) persona de API; fica fora do readiness |
+| `umbrella.providers` | os chats que o projeto usa: `["cline","kiro","claude","cursor","copilot"]` |
+| `umbrella.hooks` | `true` (default) = gera os adaptadores de hook de sessão |
+| **`mcpServers` + `mcpTools`** | **sem isto a etapa `code` não tem ferramenta** — `toolCalls: 0`. Declare o servidor de filesystem com a raiz do repo e a whitelist por etapa (`code` pode ler/escrever; `plan`/`spec` só ler) |
+| `workspaceRoot` | a raiz absoluta (usada pelo `umbrella sync`) |
+
+Exemplo mínimo de `mcpServers`/`mcpTools` (troque `<RAIZ>`):
+
+```json
+"mcpServers": {
+  "filesystem": {
+    "command": "npx",
+    "args": ["-y", "@modelcontextprotocol/server-filesystem", "<RAIZ>"],
+    "autoApprove": ["read_file","read_text_file","read_multiple_files","list_directory",
+                    "directory_tree","search_files","get_file_info","write_file","edit_file"]
+  }
+},
+"mcpTools": {
+  "code": ["filesystem.read_text_file","filesystem.read_file","filesystem.list_directory",
+           "filesystem.search_files","filesystem.write_file","filesystem.edit_file","harness.repo_map"],
+  "plan": ["filesystem.read_text_file","filesystem.read_file","filesystem.list_directory","harness.repo_map"]
+}
+```
+
+## 3. `.env` (variáveis do harness — separadas das do app)
+
+```bash
+HARNESS_PROVIDER=auto
+HARNESS_BASE_URL=https://api.deepseek.com     # qualquer endpoint OpenAI-compatível
+HARNESS_API_KEY=...                           # a credencial do modelo
+HARNESS_MODEL=deepseek-v4-pro
+```
+
+O `ai` CLI lê o `.env` da **raiz do repo** (`ai-harness/dist/config/env.js: loadEnv(cwd)`).
+O `.env` do app e o do harness podem ser o mesmo arquivo — as chaves são distintas.
+Nunca commite o `.env` (o `.gitignore` do projeto já o ignora).
+
+## 4. A regra do guarda-chuva + o hook de sessão (gerados)
+
+```bash
+ai ops umbrella sync --emit
+```
+
+Gera:
+- **a regra** em cada arquivo que o provedor lê (`.kiro/steering/harness-roteamento.md`,
+  `.clinerules/harness-roteamento.md`, `.cursor/rules/harness-roteamento.mdc`,
+  `CLAUDE.md`, `.github/copilot-instructions.md`, `AGENTS.md`);
+- **os adaptadores de hook** (`.harness/hook.mjs` + `.clinerules/hooks/*`,
+  `.kiro/hooks/harness-sessao.*`, `.claude/settings.json` — ver
+  [`hooks-de-sessao.md`](hooks-de-sessao.md)).
+
+Re-rodar é idempotente (marcadores/mesclagem). **Nunca edite** esses arquivos à mão.
+
+## 5. Documentos do projeto
+
+| Arquivo | Conteúdo |
+| :--- | :--- |
+| `AGENTS.md` | regras duráveis do projeto (o harness anexa ao system prompt) |
+| `docs/debitos-tecnicos.md` | o que foi adiado de propósito e por quê |
+| `spec/<ID>-<slug>/requisito.md` | requisitos e critérios de aceite (`ai spec review`) |
+
+## 6. Gate de onboarding (a prova de que está 100%)
+
+| Passo | Comando | Esperado |
+| :--- | :--- | :--- |
+| 1. provedor | `ai ops doctor` | `Provider: openai (auto)` + modelo (não `kiro` fallback) |
+| 2. regra + hooks | `ai ops umbrella check` | `ok` (avisos para provedor sem hook são normais) |
+| 3. ferramentas | `ai build code <T> "…" --spec <ID> --dry-run` | `mcpServers=1 mcpTools=N` (N > 0) |
+| 4. implementa | `ai build code <T> "…" --spec <ID>` | `toolCalls ≥ 1` e o arquivo mudou |
+| 5. prontidão | `ai verify ready` | o `verification.readiness.command` passa |
+| 6. monitor | sessão nova no provedor → `curl http://127.0.0.1:3000/api/events` | cresce (`squad=chat`) |
+
+## 7. Sinais de configuração errada
+
+| Sintoma | Causa provável |
+| :--- | :--- |
+| `ai ops doctor` → `Provider: kiro (CLI/SSO)` e `ai build code` trava | faltam `HARNESS_*`/`OPENAI_*` no `.env` do repo |
+| `mcpServers=0` no `--dry-run` | `.harness/context.json` sem `mcpServers` (ou JSON inválido — comentário/vírgula) |
+| `toolCalls: 0` e resposta com `<tool_calls>`/DSML em texto | provider sem tool-calling ou sem tools (`mcpTools` vazio para a etapa) |
+| nada aparece no dashboard enquanto interage no chat | falta `.clinerules/hooks/` (ou `.kiro/hooks/`, `.claude/settings.json`): rodar `ai ops umbrella sync --emit` |
+| `umbrella check` reprova "provedor sem arquivo" | rodar `ai ops umbrella sync --emit` |
+| hook não dispara numa sessão já aberta | hooks são lidos no início da sessão — abra sessão nova |
+
+## 8. Provedores sem hook de sessão
+
+Cursor, Copilot e Codex **não têm** mecanismo de hook: neles o guarda-chuva é só
+a regra (prosa) — `ai ops umbrella check` avisa, não reprova. Para o acionamento
+automático, o provedor precisa ter hook de sessão (Cline, Kiro, Claude).
