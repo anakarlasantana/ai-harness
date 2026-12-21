@@ -28,6 +28,8 @@ export interface ChangePacketInput {
   specDir?: string;
   /** teto do trecho de desenho (caracteres). */
   maxDesign?: number;
+  /** saídas de verificação já executadas (arquivos): o revisor não roda comandos. */
+  evidence?: string[];
   /** teto total do patch (caracteres). */
   maxChars?: number;
   /** teto por arquivo (caracteres). */
@@ -85,6 +87,23 @@ export function buildChangePacket(input: ChangePacketInput): ChangePacket {
       texto.trim(),
       '',
     );
+  }
+
+  // Evidência de execução: no modo não interativo o modelo não roda shell, então
+  // sem isto ele declara "testes não verificados" e pede o que já foi feito.
+  if (input.evidence?.length) {
+    linhas.push('## Verificação já executada (saída real anexada pelo harness)');
+    for (const arquivo of input.evidence) {
+      let texto: string;
+      try {
+        texto = fs.readFileSync(arquivo, 'utf8');
+      } catch {
+        linhas.push(`- \`${arquivo}\`: **não encontrado** (não conta como evidência)`, '');
+        continue;
+      }
+      const fim = texto.length > 4_000 ? `… (início cortado)\n${texto.slice(-4_000)}` : texto;
+      linhas.push(`### \`${path.basename(arquivo)}\``, '```text', fim.trimEnd(), '```', '');
+    }
   }
 
   const arquivos = alterados(input.repoDir);

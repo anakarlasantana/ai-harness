@@ -81,6 +81,8 @@ export interface CommonFlags {
   spec?: string;
   /** Etapa de julgamento: repositório (de `repos`) cujo diff entra no pacote. */
   repo?: string;
+  /** Etapa de julgamento: arquivos com saída de verificação já executada. */
+  evidence?: string[];
 }
 
 interface Session {
@@ -163,6 +165,7 @@ function judgmentPacket(cwd: string, flags: CommonFlags): string {
     repoDir: dir,
     repoName: repo,
     ...(spec ? { specId: String(spec.front.id ?? flags.spec), criterios: spec.criterios, specDir: spec.dir } : {}),
+    ...(flags.evidence?.length ? { evidence: flags.evidence.map((f) => path.resolve(cwd, f)) } : {}),
   });
   log.info(`pacote de evidência: ${repo} (${decisao.source}) · ${pacote.files.length} arquivo(s)${pacote.truncated ? ' · cortado' : ''}${spec ? ` · ${spec.criterios.length} critério(s)` : ''}`);
   return pacote.text;
@@ -896,7 +899,8 @@ ${session.assembler.buildSpecialistPrompt(agentPath)}`,
   const withPacket = (cmd: Command): Command =>
     cmd
       .option('--spec <id>', 'critérios desta spec entram no pacote de evidência')
-      .option('--repo <nome>', 'diff deste repositório (de `repos`) entra no pacote (default: o da spec)');
+      .option('--repo <nome>', 'diff deste repositório (de `repos`) entra no pacote (default: o da spec)')
+      .option('--evidence <arquivo...>', 'saída real de verificação já executada (testes, typecheck) anexada ao pacote');
   const asReview = (cmd: Command): Command =>
     addCommon(withPacket(cmd.argument('<taskId>').description('Revisão em 5 eixos (code-reviewer + security + arch)')))
       .action(hStage('review'));
