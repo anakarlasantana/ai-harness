@@ -6,13 +6,34 @@ Kiro, Claude…) e funcionar 100%: sem esquecer nenhuma peça.
 > Fonte do contrato: `.harness/context.json.example` (os campos são validados;
 > o `check:docs` deste repo garante que este guia continua resolvendo).
 
+## 0. Duas decisões obrigatórias, por repositório
+
+Todo repositório que adota o harness precisa fechar estas duas coisas **antes** do
+primeiro `ai build`. Sem elas o chat não aciona o harness e o custo por etapa não
+é aplicado.
+
+1. **Declarar o provedor usado no repositório** em `.harness/context.json`
+   (`"provider": "kiro" | "openai" | "claude"`). Esse campo vence as variáveis de
+   ambiente (`OPENAI_*`, `HARNESS_*`), que podem vazar de outro projeto ou do
+   terminal. Repositório que usa só o Kiro fixa `"provider": "kiro"`: o harness
+   usa o CLI/SSO local e ignora o endpoint do ambiente.
+2. **Rodar `ai ops umbrella sync --emit`** e confirmar com `ai ops umbrella check`.
+   É isso que instala a regra de roteamento e os hooks de sessão no Kiro, no Cline
+   e no Claude. Sem os hooks, o chat segue com um modelo só e o harness não
+   registra nem otimiza nada. Repita o comando quando mudar a lista de provedores
+   em `umbrella.providers`, e abra uma sessão nova depois (os hooks são lidos no
+   início da sessão).
+
+Confira as duas com `ai ops doctor` (deve mostrar o provedor do repositório e a
+origem `.harness/context.json`) e `ai ops umbrella check`.
+
 ## 1. Pré-requisitos
 
 | Item | Como conferir |
 | :--- | :--- |
 | Node ≥ 18 | `node -v` |
 | CLI `ai` no PATH | `ai --help` (bin `dist/index.js` do `ai-harness`) |
-| **Provider de modelo com tool-calling** no `.env` | `ai ops doctor` → `Provider: openai (auto)` (não pode cair em `kiro` sem `kiro-cli-chat`) |
+| **Provedor definido** (`provider` no `context.json`) | `ai ops doctor` mostra o provedor esperado. Com `openai`, exige tool-calling no `.env`; com `kiro`, exige `kiro-cli-chat` no PATH |
 
 O **tool-calling** é o que faz `ai build code` implementar de verdade. DeepSeek
 `deepseek-v4-pro` fala tool-calling nativo no protocolo OpenAI-compatible.
@@ -92,7 +113,7 @@ Re-rodar é idempotente (marcadores/mesclagem). **Nunca edite** esses arquivos �
 
 | Passo | Comando | Esperado |
 | :--- | :--- | :--- |
-| 1. provedor | `ai ops doctor` | `Provider: openai (auto)` + modelo (não `kiro` fallback) |
+| 1. provedor | `ai ops doctor` | o provedor declarado no repositório, com origem `.harness/context.json` (`kiro` quando o repositório usa só o Kiro; com `openai`, também o modelo) |
 | 2. regra + hooks | `ai ops umbrella check` | `ok` (avisos para provedor sem hook são normais) |
 | 3. ferramentas | `ai build code <T> "…" --spec <ID> --dry-run` | `mcpServers=1 mcpTools=N` (N > 0) |
 | 4. implementa | `ai build code <T> "…" --spec <ID>` | `toolCalls ≥ 1` e o arquivo mudou |
@@ -103,7 +124,8 @@ Re-rodar é idempotente (marcadores/mesclagem). **Nunca edite** esses arquivos �
 
 | Sintoma | Causa provável |
 | :--- | :--- |
-| `ai ops doctor` → `Provider: kiro (CLI/SSO)` e `ai build code` trava | faltam `HARNESS_*`/`OPENAI_*` no `.env` do repo |
+| `ai ops doctor` → `Provider: kiro` num repositório que deveria usar outro endpoint, e `ai build code` trava | faltam `provider` no `context.json` e `HARNESS_*`/`OPENAI_*` no `.env` do repo |
+| `ai ops doctor` avisa "Endpoint do ambiente ignorado" | o `context.json` fixa `kiro` e há `OPENAI_*` no ambiente; é esperado. Para usar o endpoint, mude o `provider` |
 | `mcpServers=0` no `--dry-run` | `.harness/context.json` sem `mcpServers` (ou JSON inválido — comentário/vírgula) |
 | `toolCalls: 0` e resposta com `<tool_calls>`/DSML em texto | provider sem tool-calling ou sem tools (`mcpTools` vazio para a etapa) |
 | nada aparece no dashboard enquanto interage no chat | falta `.clinerules/hooks/` (ou `.kiro/hooks/`, `.claude/settings.json`): rodar `ai ops umbrella sync --emit` |

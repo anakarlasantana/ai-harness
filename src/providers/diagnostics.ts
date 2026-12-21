@@ -36,20 +36,28 @@ export function buildDoctorReport(env: AppEnv): DoctorReport {
   const resolved = resolveEndpoint(env);
   const local = LocalContextLoader.load(env.cwd);
   const warnings: string[] = [];
+  // O provider fixado no context.json vence o endpoint do ambiente (ver ProviderFactory).
+  const pinned =
+    local.config.provider && local.config.provider !== 'auto' ? local.config.provider : undefined;
 
   const perStage = (Object.keys(STAGE_CONFIG) as StageName[])
     .map((stage) => ({ stage, model: local.config.models?.[stage] }))
     .filter((entry) => entry.model !== undefined);
 
-  if (resolved.profile.kind === 'kiro') {
+  if (!pinned && resolved.profile.kind === 'kiro') {
     warnings.push(
       'Nenhum endpoint HTTP configurado: caindo em Kiro (CLI/SSO). Se esperava Groq/DeepSeek, defina HARNESS_BASE_URL.',
     );
   }
-  if (resolved.profile.requiresApiKey && !resolved.profile.apiKey) {
+  if (pinned === 'kiro' && resolved.profile.kind !== 'kiro') {
+    warnings.push(
+      `Endpoint do ambiente (${resolved.profile.label}) ignorado: o provider kiro usa o CLI/SSO local.`,
+    );
+  }
+  if (!pinned && resolved.profile.requiresApiKey && !resolved.profile.apiKey) {
     warnings.push(`Credencial ausente para ${resolved.profile.label}.`);
   }
-  if (local.config.provider && local.config.provider !== 'auto') {
+  if (pinned) {
     warnings.push(
       `.harness/context.json fixa provider="${local.config.provider}" — sobrepõe a detecção automática.`,
     );
@@ -61,14 +69,14 @@ export function buildDoctorReport(env: AppEnv): DoctorReport {
   }
 
   return {
-    providerKind: resolveProviderKind(env),
-    providerKindSource: resolved.sources.kind,
-    label: resolved.profile.label,
-    baseUrl: resolved.profile.baseUrl ?? '(não configurada)',
-    apiKey: maskSecret(resolved.profile.apiKey),
-    apiKeySource: resolved.sources.apiKey,
-    model: resolved.profile.defaultModel,
-    modelSource: resolved.sources.model,
+    providerKind: pinned ?? resolveProviderKind(env),
+    providerKindSource: pinned ? '.harness/context.json' : resolved.sources.kind,
+    label: pinned === 'kiro' ? 'Kiro (CLI/SSO)' : resolved.profile.label,
+    baseUrl: pinned === 'kiro' ? '(não se aplica)' : (resolved.profile.baseUrl ?? '(não configurada)'),
+    apiKey: pinned === 'kiro' ? '(não se aplica)' : maskSecret(resolved.profile.apiKey),
+    apiKeySource: pinned === 'kiro' ? 'SSO local' : resolved.sources.apiKey,
+    model: pinned === 'kiro' ? undefined : resolved.profile.defaultModel,
+    modelSource: pinned === 'kiro' ? '(modelo do agente/etapa)' : resolved.sources.model,
     fallbacks: env.HARNESS_MODEL_FALLBACKS
       ? env.HARNESS_MODEL_FALLBACKS.split(',')
           .map((m) => m.trim())

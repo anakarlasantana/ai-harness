@@ -14,6 +14,15 @@ npm run build
 npm link          # expõe o binário global "ai"
 ```
 
+## Antes de usar num repositório (obrigatório)
+
+1. Declare o provedor do repositório em `.harness/context.json` (`"provider": "kiro"`,
+   `"openai"` ou `"claude"`). Ele vence as variáveis de ambiente; confira com `ai ops doctor`.
+2. Rode `ai ops umbrella sync --emit` e depois `ai ops umbrella check`. Sem isso o
+   Kiro/Cline/Claude não acionam o harness. Abra uma sessão nova do chat em seguida.
+
+Detalhes em [docs/como-configurar-um-repositorio.md](docs/como-configurar-um-repositorio.md).
+
 ## Uso (na raiz do SEU repositório)
 
 ```bash
