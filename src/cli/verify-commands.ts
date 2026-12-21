@@ -10,6 +10,7 @@ import { E2ERunner, writeRunArtifacts } from '../engine/e2e/E2ERunner.js';
 import { buildDigest, causaDoFalha } from '../engine/e2e/EvidenceDigest.js';
 import { E2EDeclarationSchema, type E2EDeclaration, type E2EStep } from '../engine/e2e/types.js';
 import { ExecutionMemory } from '../memory/ExecutionMemory.js';
+import { describeHits, scanConflictMarkers } from '../verify/ConflictMarkerScan.js';
 import { emitStageEvent, nextStageTransition, rememberStage } from '../core/AgentEvent.js';
 
 /**
@@ -153,6 +154,25 @@ async function runReadiness(args: RunReadinessArgs): Promise<void> {
   const { cwd, local, memory, taskId, run, commit } = args;
   const stack = detectStack(cwd, local.config);
   const command = stack.readinessCmd ?? stack.testCmd;
+
+  // Portão barato antes do comando do alvo: marcador de conflito em arquivo
+  // alterado é falha objetiva (achado na US 70691: stash pop aninhado staged).
+  const conflitos = scanConflictMarkers(cwd, (local.config as { repos?: Record<string, unknown> }).repos ?? {});
+  if (conflitos.length > 0) {
+    const detalhe = describeHits(conflitos);
+    await memory.upsertTestRun(taskId, {
+      ...run,
+      command: 'conflict-markers',
+      status: 'failed',
+      finishedAt: new Date().toISOString(),
+      steps: [{ name: 'conflict-markers', status: 'failed', durationMs: 0, detail: detalhe.join(' | ').slice(0, 240) }],
+      headline: `marcador de conflito em ${detalhe.length} arquivo(s)`,
+    });
+    await memory.setStatus(taskId, 'qa-failed');
+    throw new Error(
+      `marcador de conflito em ${detalhe.length} arquivo(s) alterado(s) — resolva antes de verificar:\n  ${detalhe.join('\n  ')}`,
+    );
+  }
 
   if (!command) {
     await memory.upsertTestRun(taskId, {
