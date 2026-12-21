@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 
@@ -75,6 +76,17 @@ export interface AgentStageTransition {
   state: StageState;
 }
 
+/**
+ * Origem do evento (MON-007 RN-2): o monitor separa trabalho real de simulação
+ * e de teste. `real` = sessão de chat ou etapa `ai …` com provider de verdade.
+ */
+export type EventSource = 'real' | 'simulated' | 'test';
+
+export const EVENT_SOURCES: readonly EventSource[] = ['real', 'simulated', 'test'];
+
+/** Nomes de provider que nunca representam trabalho real (scripts de simulação). */
+const SIMULATED_PROVIDERS = new Set(['fake', 'mock', 'stub', 'demo']);
+
 /** Um evento de agente — o contrato versionado (`v: 1`). */
 export interface AgentEvent {
   v: 1;
@@ -120,6 +132,57 @@ export interface AgentEvent {
   error?: string;
   /** Cruza com ~/.kiro/sessions (`parent_session_id`). */
   kiroSession?: string;
+  /** MON-007: real | simulated | test. Ausente em eventos antigos (ver `classifyEventSource`). */
+  source?: EventSource;
+  /** MON-007: provedor que gerou o evento (kiro, cline, claude, openai…). */
+  provider?: string;
+  /** MON-008: última ferramenta usada (painel "Agora"). */
+  tool?: string;
+  /** MON-008: quem aprovou um gate humano (spec/plano). */
+  approvedBy?: string;
+}
+
+/** O diretório temporário do sistema (resolvido), para reconhecer workspaces de teste. */
+function tempRoots(): string[] {
+  const roots = new Set<string>();
+  for (const t of [os.tmpdir(), '/tmp', '/var/tmp']) {
+    try {
+      roots.add(path.resolve(t));
+      roots.add(fs.realpathSync(t));
+    } catch {
+      // diretório inexistente nesta plataforma
+    }
+  }
+  return [...roots];
+}
+
+/** O `cwd` está dentro do diretório temporário do sistema? (workspace de teste) */
+export function isTempPath(cwd: string | undefined): boolean {
+  if (!cwd) return false;
+  const alvo = path.resolve(cwd);
+  return tempRoots().some((t) => alvo === t || alvo.startsWith(t + path.sep));
+}
+
+/**
+ * Classifica a origem de um evento (MON-007 CA-7). Usa o `source` gravado quando
+ * existe; senão deduz de sinais conhecidos sem reescrever o arquivo:
+ * modelo `fake-model`, provider de simulação, demanda `HU-SIM-*`/`SIM-*`/`DEMO-*`
+ * ⇒ `simulated`; `cwd` no diretório temporário ⇒ `test`; o resto ⇒ `real`.
+ */
+export function classifyEventSource(event: Partial<AgentEvent>): EventSource {
+  if (event.source && (EVENT_SOURCES as readonly string[]).includes(event.source)) return event.source;
+  const trace = String(event.traceId ?? '');
+  const agent = String(event.agentId ?? '');
+  if (event.model === 'fake-model' || (event.provider && SIMULATED_PROVIDERS.has(event.provider))) return 'simulated';
+  if (/^(HU-SIM|SIM-|DEMO-)/i.test(trace) || /@(HU-SIM|SIM-|DEMO-)/i.test(agent)) return 'simulated';
+  if (isTempPath(event.cwd)) return 'test';
+  return 'real';
+}
+
+/** Origem declarada pelo processo (scripts de simulação e o runner do check). */
+function sourceFromEnv(): EventSource | undefined {
+  const v = process.env.HARNESS_EVENT_SOURCE?.trim();
+  return v && (EVENT_SOURCES as readonly string[]).includes(v) ? (v as EventSource) : undefined;
 }
 
 /**
@@ -135,6 +198,8 @@ export function stageTransitionEvent(input: {
   state: StageState;
   actor?: StageActor;
   model?: string;
+  provider?: string;
+  approvedBy?: string;
 }): AgentEvent {
   const { traceId, from, to, state } = input;
   const actor: StageActor = input.actor ?? 'agent';
@@ -154,6 +219,8 @@ export function stageTransitionEvent(input: {
     phase,
     at: new Date().toISOString(),
     ...(input.model ? { model: input.model } : {}),
+    ...(input.provider ? { provider: input.provider } : {}),
+    ...(input.approvedBy ? { approvedBy: input.approvedBy } : {}),
     location: { room: to, desk: from },
     stage: { from, to, state },
     actor,
@@ -289,11 +356,13 @@ export function projectOf(cwd: string): string {
  */
 export function emitAgentEvent(cwd: string, event: AgentEvent, opts: { project?: string } = {}): void {
   const project = opts.project ?? event.project ?? projectOf(cwd);
-  const enriquecido: AgentEvent = {
+  const base: AgentEvent = {
     ...event,
     ...(event.project ? {} : { project }),
     ...(event.cwd ? {} : { cwd: path.resolve(cwd || '.') }),
   };
+  // MON-007 RN-2: todo evento novo sai com a origem explícita.
+  const enriquecido: AgentEvent = { ...base, source: event.source ?? sourceFromEnv() ?? classifyEventSource(base) };
   // Central primeiro (é o SSOT).
   writeEventLine(centralEventLogPath(), enriquecido);
   // Espelho por projeto (se o projeto tem .harness/).
@@ -378,6 +447,7 @@ export function emitStageEvent(
     state: StageState;
     actor: StageActor;
     model?: string;
+    approvedBy?: string;
   },
 ): void {
   try {

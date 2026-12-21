@@ -146,6 +146,14 @@ const LocalConfigSchema = z.object({
       fileName: z.string().optional(),
       /** Arquivo universal (default: AGENTS.md na raiz). */
       universalFile: z.string().optional(),
+      /** Gera/exige os hooks de sessão por provedor (default true). */
+      hooks: z.boolean().optional(),
+      /** Agente padrão para provedores que só aplicam hooks a agente nomeado (ex.: Kiro CLI). */
+      defaultAgent: z.string().optional(),
+      /** Prefixo dos agentes gerados que também recebem os hooks (default `harness-`). */
+      agentPrefix: z.string().optional(),
+      /** Hooks próprios do alvo (JSON `version: v1`) mesclados no mesmo destino dos hooks do harness. */
+      importHooks: z.array(z.string()).optional(),
     })
     .optional(),
 

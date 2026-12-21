@@ -42,16 +42,41 @@ const runCli = (args, opts = {}) => {
   }
 };
 
-// workspace com .harness/ e os 4 provedores (1 deles sem hook: cursor)
+// workspace com .harness/ e os 4 provedores (1 deles sem hook: cursor).
+// Nome neutro: o harness não conhece repositório (MON-007 RN-9).
 const ws = mkdtempSync(path.join(tmpdir(), 'harness-hooks-'));
 mkdirSync(path.join(ws, '.harness'), { recursive: true });
+const contexto = (umbrella) =>
+  writeFileSync(path.join(ws, '.harness', 'context.json'), JSON.stringify({ workspaceRoot: ws, umbrella }), 'utf8');
+const UMBRELLA = {
+  enabled: true,
+  providers: ['cline', 'kiro', 'claude', 'cursor'],
+  defaultAgent: 'harness-orchestrator',
+  importHooks: ['.kiro/hooks/guarda.json'],
+};
+contexto(UMBRELLA);
+// Agentes do Kiro (o que `ai ops kiro sync-agents` gera) + um hook próprio do alvo
+// no formato v1 + o arquivo legado que versões antigas geravam (destino não lido).
+mkdirSync(path.join(ws, '.kiro', 'agents'), { recursive: true });
+mkdirSync(path.join(ws, '.kiro', 'hooks'), { recursive: true });
+const agente = (nome, model) =>
+  writeFileSync(
+    path.join(ws, '.kiro', 'agents', `${nome}.json`),
+    JSON.stringify({ name: nome, description: nome, model, tools: ['read'] }, null, 2),
+    'utf8',
+  );
+agente('harness-orchestrator', 'auto');
+agente('harness-code', 'modelo-barato');
+agente('outro-agente', 'qualquer');
 writeFileSync(
-  path.join(ws, '.harness', 'context.json'),
-  JSON.stringify({ workspaceRoot: ws, umbrella: { enabled: true, providers: ['cline', 'kiro', 'claude', 'cursor'] } }),
+  path.join(ws, '.kiro', 'hooks', 'guarda.json'),
+  JSON.stringify({ version: 'v1', hooks: [{ name: 'guarda', trigger: 'PreToolUse', matcher: '*', action: { type: 'command', command: 'bash guarda.sh', timeout: 20 } }] }),
   'utf8',
 );
+writeFileSync(path.join(ws, '.kiro', 'hooks', 'harness-sessao.json'), '{"version":"v1","hooks":[]}', 'utf8');
+writeFileSync(path.join(ws, '.kiro', 'hooks', 'harness-sessao.sh'), '#!/bin/sh\n', 'utf8');
 
-// 1. sync --emit gera regra + adaptadores de hook
+// 1. sync --emit gera regra + adaptadores de hook ONDE cada provedor lê
 ok('sync --emit roda', runCli(['ops', 'umbrella', 'sync', '--emit'], { cwd: ws }).status === 0);
 ok('gerou o adaptador canônico .harness/hook.mjs', existsSync(path.join(ws, '.harness', 'hook.mjs')));
 for (const nome of [
@@ -66,13 +91,38 @@ for (const nome of [
 ]) {
   ok(`gerou .clinerules/hooks/${nome}`, existsSync(path.join(ws, '.clinerules', 'hooks', nome)));
 }
-ok('gerou .kiro/hooks/harness-sessao.json', existsSync(path.join(ws, '.kiro', 'hooks', 'harness-sessao.json')));
-ok('gerou .kiro/hooks/harness-sessao.sh', existsSync(path.join(ws, '.kiro', 'hooks', 'harness-sessao.sh')));
-{
-  // O JSON passa inicio|prompt|fim: o script tem de mapear cada um (não só session_start).
-  const sh = readFileSync(path.join(ws, '.kiro', 'hooks', 'harness-sessao.sh'), 'utf8');
-  ok('Kiro .sh mapeia prompt → user_prompt_submit', /prompt\) EVENTO=user_prompt_submit/.test(sh));
-  ok('Kiro .sh mapeia fim → agent_end', /fim\) EVENTO=agent_end/.test(sh));
+const lerAgente = (nome) => JSON.parse(readFileSync(path.join(ws, '.kiro', 'agents', `${nome}.json`), 'utf8'));
+const KIRO_TRIGGERS = ['agentSpawn', 'userPromptSubmit', 'preToolUse', 'postToolUse', 'stop'];
+for (const nome of ['harness-orchestrator', 'harness-code']) {
+  const hooks = lerAgente(nome).hooks ?? {};
+  ok(`kiro: ${nome} tem hook do harness nos 5 triggers do agente`, KIRO_TRIGGERS.every((t) => JSON.stringify(hooks[t] ?? []).includes('.harness/hook.mjs')));
+  ok(`kiro: ${nome} passa o próprio nome ao hook`, JSON.stringify(hooks.agentSpawn ?? []).includes(` kiro ${nome}`));
+  ok(`kiro: ${nome} recebe o hook importado do alvo (preToolUse)`, JSON.stringify(hooks.preToolUse ?? []).includes('bash guarda.sh'));
+}
+ok('kiro: comando usa caminho absoluto da raiz (sessão aberta em subdiretório)', JSON.stringify(lerAgente('harness-code').hooks.stop).includes(path.join(ws, '.harness', 'hook.mjs')));
+ok('kiro: agente fora do prefixo não é tocado', lerAgente('outro-agente').hooks === undefined);
+ok('kiro: preserva os campos do agente', lerAgente('harness-code').model === 'modelo-barato');
+const settingsKiro = JSON.parse(readFileSync(path.join(ws, '.kiro', 'settings', 'cli.json'), 'utf8'));
+ok('kiro: .kiro/settings/cli.json define chat.defaultAgent do contrato', settingsKiro['chat.defaultAgent'] === 'harness-orchestrator');
+ok('kiro: removeu .kiro/hooks/harness-sessao.* (destino que o Kiro CLI não lê)', !existsSync(path.join(ws, '.kiro', 'hooks', 'harness-sessao.json')) && !existsSync(path.join(ws, '.kiro', 'hooks', 'harness-sessao.sh')));
+ok('kiro: hook próprio do alvo continua no lugar', existsSync(path.join(ws, '.kiro', 'hooks', 'guarda.json')));
+runCli(['ops', 'umbrella', 'sync', '--emit'], { cwd: ws });
+ok('kiro: 2º sync não duplica hooks', (lerAgente('harness-code').hooks.preToolUse ?? []).length === 2);
+// Validação pelo próprio provedor, quando o binário existe na máquina.
+const kiroBin = spawnSync('sh', ['-c', 'command -v kiro-cli'], { encoding: 'utf8' }).stdout.trim();
+if (kiroBin) {
+  // O validate sai 0 mesmo quando reprova: o veredito está na mensagem.
+  const valida = (arquivo) => {
+    const r = spawnSync(kiroBin, ['agent', 'validate', '--path', arquivo], { encoding: 'utf8' });
+    return { ok: r.status === 0 && !/invalid|error/i.test(`${r.stderr}${r.stdout}`), msg: `${r.stderr}${r.stdout}`.slice(0, 200) };
+  };
+  const vCode = valida(path.join(ws, '.kiro', 'agents', 'harness-code.json'));
+  ok('kiro: `kiro-cli agent validate` aceita o agente com hooks', vCode.ok, vCode.msg);
+  const ruim = path.join(ws, 'agente-ruim.json');
+  writeFileSync(ruim, JSON.stringify({ name: 'x', hooks: { agentSpawn: [{ cmd: 1 }] } }), 'utf8');
+  ok('kiro: mutação negativa — validate reprova hook malformado', !valida(ruim).ok);
+} else {
+  console.log('  skip kiro-cli ausente: validação pelo provedor não rodou');
 }
 ok('gerou .claude/settings.json com hooks', existsSync(path.join(ws, '.claude', 'settings.json')));
 ok('hook do Cline é executável', (statSync(path.join(ws, '.clinerules', 'hooks', 'TaskStart')).mode & 0o111) !== 0);
@@ -88,6 +138,31 @@ ok('adaptador de hook ausente reprova', runCli(['ops', 'umbrella', 'check'], { c
 runCli(['ops', 'umbrella', 'sync', '--emit'], { cwd: ws });
 ok('re-sync restaura o adaptador', existsSync(path.join(ws, '.clinerules', 'hooks', 'UserPromptSubmit')));
 
+// 3b. MON-007 CA-3: hook fora do destino lido, agente padrão sem hook, padrão não declarado
+const checkSaida = () => {
+  const r = runCli(['ops', 'umbrella', 'check', '--json'], { cwd: ws });
+  return { status: r.status, problemas: (JSON.parse(r.stdout || '{}').problems ?? []).join(' | ') };
+};
+writeFileSync(path.join(ws, '.kiro', 'hooks', 'harness-sessao.json'), '{}', 'utf8');
+let c = checkSaida();
+ok('kiro: hook em .kiro/hooks/ (destino não lido) reprova', c.status === 1 && c.problemas.includes('não lê'), c.problemas);
+runCli(['ops', 'umbrella', 'sync', '--emit'], { cwd: ws });
+const semHooks = lerAgente('harness-orchestrator');
+delete semHooks.hooks;
+writeFileSync(path.join(ws, '.kiro', 'agents', 'harness-orchestrator.json'), JSON.stringify(semHooks), 'utf8');
+c = checkSaida();
+ok('kiro: agente padrão sem os hooks reprova', c.status === 1 && c.problemas.includes('harness-orchestrator'), c.problemas);
+runCli(['ops', 'umbrella', 'sync', '--emit'], { cwd: ws });
+writeFileSync(path.join(ws, '.kiro', 'settings', 'cli.json'), '{"chat.defaultAgent":"kiro_default"}', 'utf8');
+c = checkSaida();
+ok('kiro: chat.defaultAgent diferente do contrato reprova', c.status === 1 && c.problemas.includes('chat.defaultAgent'), c.problemas);
+contexto({ ...UMBRELLA, defaultAgent: undefined });
+c = checkSaida();
+ok('kiro: sem umbrella.defaultAgent reprova com a correção', c.status === 1 && c.problemas.includes('umbrella.defaultAgent'), c.problemas);
+contexto(UMBRELLA);
+runCli(['ops', 'umbrella', 'sync', '--emit'], { cwd: ws });
+ok('kiro: re-sync deixa o check verde', runCli(['ops', 'umbrella', 'check'], { cwd: ws }).status === 0);
+
 // 4. merge no settings do Claude preserva hooks de outro dono e é idempotente
 const settingsPath = path.join(ws, '.claude', 'settings.json');
 const antes = JSON.parse(readFileSync(settingsPath, 'utf8'));
@@ -100,6 +175,8 @@ ok('merge guarda permissions de outro dono', JSON.stringify(depois.permissions) 
 ok('merge guarda hook PreToolUse de outro dono', JSON.stringify(depois.hooks.PreToolUse ?? []).includes('echo outro-dono'));
 ok('merge não duplica SessionStart em 2 syncs', (depois.hooks.SessionStart ?? []).length === 1);
 ok('Claude usa o adaptador canônico no comando', JSON.stringify(depois.hooks.SessionStart ?? []).includes('.harness/hook.mjs'));
+ok('Claude recebe PreToolUse/PostToolUse do harness (delegação visível)', ['PreToolUse', 'PostToolUse'].every((n) => JSON.stringify(depois.hooks[n] ?? []).includes('.harness/hook.mjs')));
+ok('Claude: merge não duplica o PreToolUse do harness', (depois.hooks.PreToolUse ?? []).filter((e) => JSON.stringify(e).includes('.harness/hook.mjs')).length === 1);
 
 // 5. normalizarEvento: payloads dos 3 formatos (via `--json`)
 const eventsPath = path.join(ws, '.harness', 'logs', 'events.jsonl');
@@ -110,6 +187,7 @@ const caso = (evento, payload) => {
 ok('Cline prompt_submit → user_prompt_submit', caso('', { hookName: 'prompt_submit' }).evento === 'user_prompt_submit');
 ok('Claude UserPromptSubmit → user_prompt_submit', caso('', { hook_event_name: 'UserPromptSubmit' }).evento === 'user_prompt_submit');
 ok('Kiro SessionStart → session_start', caso('', { trigger: 'SessionStart' }).evento === 'session_start');
+ok('Kiro agentSpawn (agente) → session_start', caso('', { hook_event_name: 'agentSpawn' }).evento === 'session_start');
 ok('Cline TaskStart → session_start', caso('TaskStart').evento === 'session_start');
 ok('Cline PreToolUse → tool_call', caso('PreToolUse').evento === 'tool_call');
 ok('Cline PostToolUse → tool_result', caso('PostToolUse').evento === 'tool_result');
@@ -173,6 +251,37 @@ const evLocal = JSON.parse(readFileSync(eventsPath, 'utf8').trim().split('\n').f
 ok('MON-006: espelho no projeto também tem project', evLocal.project === path.basename(ws));
 
 rmSync(ws, { recursive: true, force: true });
+
+// 8. MON-007 CA-1: sessão real do Kiro (agente nomeado) num alvo FORA do tmp
+// (onde o evento é trabalho real): início, mensagem e fim com source=real,
+// provider e sessionId vindo de KIRO_SESSION_ID.
+{
+  const wsReal = mkdtempSync(path.join(RAIZ, 'node_modules', '.cache-harness-hooks-'));
+  mkdirSync(path.join(wsReal, '.harness'), { recursive: true });
+  writeFileSync(path.join(wsReal, '.harness', 'context.json'), '{}', 'utf8');
+  const env = { ...process.env, KIRO_SESSION_ID: 'sessao-real-1' };
+  delete env.HARNESS_EVENT_SOURCE;
+  const evs = [];
+  for (const [evento, payload] of [
+    ['session_start', { hook_event_name: 'agentSpawn' }],
+    ['user_prompt_submit', { hook_event_name: 'userPromptSubmit', prompt: 'oi' }],
+    ['agent_end', { hook_event_name: 'stop' }],
+  ]) {
+    spawnSync(process.execPath, [CLI, 'ops', 'hook', evento, '--cwd', wsReal, '--provider', 'kiro', '--agent', 'harness-orchestrator'], {
+      cwd: wsReal,
+      env,
+      input: JSON.stringify(payload),
+    });
+    const ls = readFileSync(centralPath, 'utf8').trim().split('\n').filter(Boolean);
+    evs.push(JSON.parse(ls[ls.length - 1]));
+  }
+  ok('CA-1: início/mensagem/fim viram waiting/thinking/done', evs.map((e) => e.phase).join(',') === 'waiting,thinking,done', evs.map((e) => e.phase).join(','));
+  ok('CA-1: source=real fora do diretório temporário', evs.every((e) => e.source === 'real'), evs.map((e) => e.source).join(','));
+  ok('CA-1: provider=kiro', evs.every((e) => e.provider === 'kiro'));
+  ok('CA-1: sessionId = KIRO_SESSION_ID', evs.every((e) => e.sessionId === 'sessao-real-1'));
+  ok('CA-1: agentId = agente nomeado @ provedor', evs.every((e) => e.agentId === 'harness-orchestrator@kiro'));
+  rmSync(wsReal, { recursive: true, force: true });
+}
 
 if (falhas.length === 0) {
   console.log('\ncheck-hooks: tudo ok');

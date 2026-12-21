@@ -22,6 +22,8 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// MON-007: tudo que a simulação emite é `simulated` (o monitor esconde por padrão).
+process.env.HARNESS_EVENT_SOURCE ??= 'simulated';
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { EventBus, agentIdOf, defaultEventLogPath, stageTransitionEvent } = await import(
   path.join(RAIZ, 'dist', 'core', 'AgentEvent.js')

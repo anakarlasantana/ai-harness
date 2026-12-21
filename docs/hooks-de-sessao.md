@@ -28,12 +28,29 @@ guarda-chuva.
 
 ## Provedor → mecanismo → arquivo → evento
 
-| Provedor | Mecanismo | Arquivo gerado | Eventos |
+O destino de cada provedor é dado, em `src/context/ProviderHookTable.ts`.
+Provedor novo entra como uma linha dessa tabela.
+
+| Provedor | Onde ele lê o hook | Eventos | Delegação a subagente |
 | :--- | :--- | :--- | :--- |
-| **Cline CLI** | arquivo-script; **o nome do arquivo é o evento** | `.clinerules/hooks/TaskStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `TaskComplete`, `TaskError`, `TaskCancel`, `TaskResume` | `agent_start`(início), `prompt_submit`(mensagem), `tool_call`/`tool_result`(ferramenta), `agent_end`(fim), `agent_error`/`agent_abort` |
-| **Kiro** | JSON `version: v1` (`hooks[].trigger` + `action.type=command`) + script | `.kiro/hooks/harness-sessao.json` + `.kiro/hooks/harness-sessao.sh` | `SessionStart`, `UserPromptSubmit`, `Stop` |
-| **Claude Code** | `settings.json` → objeto `hooks` (evento → `[{matcher, hooks:[{type:"command",command,timeout}]}]`) — **merge** | `.claude/settings.json` | `SessionStart`, `UserPromptSubmit`, `Stop` |
-| **Cursor / Copilot / Codex** | **não têm hook de sessão** → só a regra (prosa) | — (o `check` avisa) | — |
+| **Kiro CLI** | campo `hooks` do JSON de **cada agente** (`.kiro/agents/<agente>.json`). O agente embutido (`kiro_default`) não aceita hooks, por isso o alvo declara `umbrella.defaultAgent` e o sync grava `chat.defaultAgent` em `.kiro/settings/cli.json` | `agentSpawn`, `userPromptSubmit`, `preToolUse`, `postToolUse`, `stop` | `subagent` |
+| **Cline CLI** | `.clinerules/hooks/<Evento>` (o nome do arquivo é o evento) | `TaskStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `TaskComplete`, `TaskError`, `TaskCancel`, `TaskResume` | — |
+| **Claude Code** | objeto `hooks` do `.claude/settings.json` (merge, preserva hooks de outro dono) | `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop` | `Task` |
+| **Cursor / Copilot / Codex** | não têm hook de sessão: só a regra em texto (o `check` avisa) | — | — |
+
+> Versões antigas gravavam o hook do Kiro em `.kiro/hooks/harness-sessao.*`, que o
+> Kiro CLI **não lê**. O `sync` remove esses arquivos e o `check` reprova se eles
+> voltarem. Hooks próprios do alvo nesse formato (`version: v1`) entram nos agentes
+> declarando-os em `umbrella.importHooks`.
+
+**Delegação visível.** Quando o agente chama a ferramenta de delegação do
+provedor, o hook grava um evento do agente delegado (`parentId` = quem delegou,
+`model` = o do agente) e, se o agente é de etapa (`<prefixo><etapa>`, prefixo em
+`umbrella.agentPrefix`, default `harness-`), um passo do fluxo da demanda.
+
+**Origem do evento.** Todo evento sai com `source` (`real`, `simulated`, `test`)
+e `provider`. O monitor mostra só `real` por padrão. O `npm run check` roda com um
+`HARNESS_HOME` temporário e reprova se algum check escrever no log central real.
 
 Eventos normalizados do harness: `session_start`, `user_prompt_submit`,
 `tool_call`, `tool_result`, `agent_end`, `agent_error`, `agent_abort`, `outro`.
@@ -84,5 +101,6 @@ exit 0, nenhum arquivo criado. Um repositório sem harness **não paga nada**.
 - Ver no dashboard: `curl http://127.0.0.1:3000/api/events` cresce a cada
   `ai ops hook …`.
 - Numa sessão **nova** do provedor: o hook é lido do disco no início da sessão
-  (o Cline CLI lê `.clinerules/hooks/`; o Kiro lê `.kiro/hooks/*.json`; o Claude
-  lê `.claude/settings.json`).
+  (o Cline CLI lê `.clinerules/hooks/`; o Kiro CLI lê o `hooks` do agente da
+  sessão; o Claude lê `.claude/settings.json`). No Kiro, `/hooks` lista o que o
+  agente atual carregou.

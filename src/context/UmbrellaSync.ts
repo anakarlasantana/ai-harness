@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { HookSync, type HookFile } from './HookSync.js';
+import { HookSync, type HookFile, type HookSyncConfig } from './HookSync.js';
 
 /**
  * UmbrellaSync — o guarda-chuva cross-tool do harness.
@@ -33,6 +33,12 @@ export interface UmbrellaConfig {
    * (só a regra em prosa permanece).
    */
   hooks?: boolean;
+  /** Agente padrão para provedores que só aplicam hooks a agente nomeado (MON-007 RN-5). */
+  defaultAgent?: string;
+  /** Prefixo dos agentes gerados que também recebem os hooks (default `harness-`). */
+  agentPrefix?: string;
+  /** Hooks próprios do alvo (JSON `version: v1`) mesclados no mesmo destino. */
+  importHooks?: string[];
 }
 
 /**
@@ -159,6 +165,15 @@ export function fileForProvider(
 export class UmbrellaSync {
   constructor(private readonly cwd: string, private readonly config: UmbrellaConfig = {}) {}
 
+  private hookConfig(): HookSyncConfig {
+    return {
+      ...(this.config.providers ? { providers: this.config.providers } : {}),
+      ...(this.config.defaultAgent ? { defaultAgent: this.config.defaultAgent } : {}),
+      ...(this.config.agentPrefix ? { agentPrefix: this.config.agentPrefix } : {}),
+      ...(this.config.importHooks ? { importHooks: this.config.importHooks } : {}),
+    };
+  }
+
   /** Plano determinístico (0 crédito): o que seria escrito, por provedor. */
   plan(): UmbrellaPlan {
     const problems: string[] = [];
@@ -184,7 +199,7 @@ export class UmbrellaSync {
     let hookFiles: HookFile[] | undefined;
     let semHook: string[] | undefined;
     if (this.config.hooks !== false) {
-      const hp = new HookSync(this.cwd, { providers: this.config.providers }).plan();
+      const hp = new HookSync(this.cwd, this.hookConfig()).plan();
       hookFiles = hp.files;
       semHook = hp.semHook;
       problems.push(...hp.problems);
@@ -202,7 +217,7 @@ export class UmbrellaSync {
       fs.writeFileSync(abs, f.content, 'utf8');
     }
     if (result.hookFiles && this.config.hooks !== false) {
-      new HookSync(this.cwd, { providers: this.config.providers }).emit();
+      new HookSync(this.cwd, this.hookConfig()).emit();
     }
     return result;
   }
@@ -245,7 +260,7 @@ export class UmbrellaSync {
 
     let avisos: string[] = [];
     if (this.config.hooks !== false) {
-      const hc = new HookSync(this.cwd, { providers: this.config.providers }).check();
+      const hc = new HookSync(this.cwd, this.hookConfig()).check();
       problems.push(...hc.problems);
       avisos = hc.avisos;
       files.push(...hc.files);

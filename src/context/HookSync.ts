@@ -1,28 +1,47 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import {
+  PROVIDER_HOOKS,
+  providersWithHook,
+  type AgentConfigDestination,
+  type HookEvent,
+  type ProviderHookSpec,
+  type ScriptDirDestination,
+  type SettingsJsonDestination,
+} from './ProviderHookTable.js';
+
 /**
  * HookSync — o ACIONAMENTO do harness pela sessão do chat (cross-tool).
  *
- * PROBLEMA: o guarda-chuva (UmbrellaSync) só escreve a REGRA em prosa — o
- * agente só roda `ai …` se resolver obedecer. A camada 2 (verificação em
- * runtime) exige que a sessão do provedor DISPARE o harness sozinha: ao
- * começar o chat e a cada mensagem.
+ * O guarda-chuva (UmbrellaSync) escreve a REGRA em prosa; o agente só roda
+ * `ai …` se obedecer. Os hooks fazem a sessão DISPARAR o harness sozinha.
  *
- * SOLUÇÃO: cada provedor tem um mecanismo próprio de "hook de sessão". Este
- * módulo gera os arquivos desse mecanismo (o ADAPTADOR), e todos chamam o
- * MESMO script canônico (`.harness/hook.mjs` → `ai ops hook <evento>`).
- * O mapa provedor→formato é DADO, não código de produto: nada de nome de
- * produto aqui além do contrato documentado da ferramenta.
+ * Cada provedor lê hooks num lugar e formato próprios. ONDE é dado
+ * (`ProviderHookTable`), não código: este módulo só sabe escrever os três
+ * formatos (script por evento, settings.json, campo `hooks` do agente) e todos
+ * chamam o MESMO script canônico (`.harness/hook.mjs` → `ai ops hook`).
  *
- * Quem NÃO tem mecanismo de hook (cursor, copilot, codex) continua com a
- * regra do UmbrellaSync — o `check` avisa, não reprova.
+ * Quem não tem mecanismo de hook (cursor, copilot, codex) fica com a regra; o
+ * `check` avisa, não reprova.
  */
 
 export interface HookSyncConfig {
   enabled?: boolean;
   /** provedores declarados (os mesmos de `umbrella.providers`). */
   providers?: string[];
+  /**
+   * Agente padrão do workspace, para provedores que só aplicam hooks a agente
+   * nomeado (Kiro CLI). Vem do contrato do alvo (`umbrella.defaultAgent`).
+   */
+  defaultAgent?: string;
+  /** Prefixo dos agentes gerados pelo harness que também recebem os hooks (default `harness-`). */
+  agentPrefix?: string;
+  /**
+   * Hooks próprios do alvo (arquivos JSON `version: v1`, relativos à raiz) que
+   * entram no mesmo destino dos hooks do harness, sem mudar a política deles.
+   */
+  importHooks?: string[];
 }
 
 /** Um arquivo que o adaptador do provedor precisa ter. */
@@ -39,6 +58,8 @@ export interface HookFile {
 
 export interface HookPlan {
   files: HookFile[];
+  /** arquivos gerados por versões antigas num destino que o provedor não lê (removidos no emit). */
+  remove: string[];
   /** provedores declarados que não têm mecanismo de hook (só regra). */
   semHook: string[];
   problems: string[];
@@ -47,89 +68,30 @@ export interface HookPlan {
 /** O script canônico que os hooks chamam (roda `ai ops hook <evento>`). */
 export const HARNESS_HOOK = '.harness/hook.mjs';
 
-/** Eventos do harness (normalizados) — o vocabulário que o adaptador usa. */
-export const EVENTOS = {
-  inicio: 'session_start',
-  prompt: 'user_prompt_submit',
-  chamada: 'tool_call',
-  resultado: 'tool_result',
-  fim: 'agent_end',
-  erro: 'agent_error',
-} as const;
-
-/**
- * Nomes de arquivo do mecanismo de hook do Cline CLI, por evento normalizado.
- * Contrato do Cline (`HOOK_CONFIG_FILE_EVENT_MAP`): cada arquivo do diretório
- * `.clinerules/hooks/` é um script e o NOME é o evento.
- *
- * POR QUE os 6 e não só 3: com TaskStart/UserPromptSubmit/TaskComplete o chat
- * só aparecia `waiting`/`thinking` no escritório 3D (parecia travado). Os
- * arquivos PreToolUse/PostToolUse/TaskError/TaskCancel/TaskResume dão
- * `writing/reading/testing/error` e o `done` (TaskComplete) de verdade.
- */
-const CLINE_HOOK_FILES: Record<string, string> = {
-  inicio: 'TaskStart',
-  prompt: 'UserPromptSubmit',
-  chamada: 'PreToolUse',
-  resultado: 'PostToolUse',
-  fim: 'TaskComplete',
-  erro: 'TaskError',
-  cancelado: 'TaskCancel',
-  retomado: 'TaskResume',
-};
-
-/**
- * Mapa arquivo do Cline → evento normalizado. O script gerado passa o nome
- * normalizado (`session_start`, `tool_call`...) para o adaptador canônico; a
- * normalização aceita tanto o nome do arquivo quanto o normalizado.
- */
-const CLINE_FILE_EVENTO: Record<string, string> = Object.fromEntries(
-  Object.entries(CLINE_HOOK_FILES).map(([chave, arquivo]) => [arquivo, EVENTOS[chave as keyof typeof EVENTOS] ?? chave]),
-);
-
-/**
- * Triggers do Kiro para o mesmo evento (JSON `version: v1`, `hooks[].trigger`).
- * O script do Kiro chama o mesmo `.harness/hook.mjs` com o evento normalizado.
- */
-const KIRO_TRIGGERS: Record<string, string> = {
-  inicio: 'SessionStart',
-  prompt: 'UserPromptSubmit',
-  fim: 'Stop',
-};
-
-/**
- * Eventos do Claude Code (settings.json → `hooks`). Os nomes são o contrato
- * documentado do Claude Code; o comando recebe o evento normalizado.
- */
-const CLAUDE_EVENTS: Record<string, string> = {
-  inicio: 'SessionStart',
-  prompt: 'UserPromptSubmit',
-  fim: 'Stop',
-};
-
 /** Provedores com mecanismo de hook (os outros: só regra). */
-export const PROVIDERS_WITH_HOOK = ['kiro', 'cline', 'claude'] as const;
+export const PROVIDERS_WITH_HOOK = providersWithHook();
+
+const DEFAULT_PREFIX = 'harness-';
 
 /** Comando do adaptador: chama o script canônico com o evento normalizado. */
-export function comandoDoHook(evento: string, provedor = 'claude'): string {
-  return `node ${HARNESS_HOOK} ${evento} ${provedor}`;
+export function comandoDoHook(evento: HookEvent, provedor: string, agente?: string, raiz?: string): string {
+  const script = raiz ? `"${path.join(raiz, HARNESS_HOOK)}"` : HARNESS_HOOK;
+  return `node ${script} ${evento} ${provedor}${agente ? ` ${agente}` : ''}`;
 }
 
 /**
  * Script canônico `.harness/hook.mjs` — ponto ÚNICO que todos os provedores
- * chamam. Ele só repassa para `ai ops hook <evento>` (o harness decide o que
- * fazer: dashboard, evento no monitor, contexto). Best-effort: nunca derruba
- * a sessão do chat.
+ * chamam. Repassa o payload do stdin para `ai ops hook <evento>`; o harness
+ * decide o que fazer. Best-effort: nunca derruba a sessão do chat.
  */
 export function renderHookScript(): string {
   return [
     '#!/usr/bin/env node',
     '// .harness/hook.mjs — adaptador único dos hooks de sessão (gerado por `ai ops umbrella sync`).',
     '//',
-    '// POR QUE existe: cada provedor de chat tem um formato de hook diferente',
-    '// (Cline = arquivo-script em .clinerules/hooks/, Kiro = JSON em .kiro/hooks/,',
-    '// Claude = settings.json). TODOS chamam este script, que repassa o payload',
-    '// do stdin para `ai ops hook <evento>`. O harness normaliza e age (0 crédito).',
+    '// Cada provedor de chat tem um formato de hook (ver ProviderHookTable no ai-harness).',
+    '// TODOS chamam este script: node .harness/hook.mjs <evento> <provedor> [agente].',
+    '// Ele repassa o payload do stdin para `ai ops hook`, que normaliza e age (0 crédito).',
     '//',
     '// Best-effort: qualquer erro sai 0 — hook nunca quebra a sessão do chat.',
     'import { spawnSync } from "node:child_process";',
@@ -141,12 +103,14 @@ export function renderHookScript(): string {
     'const raiz = path.resolve(aqui, "..");',
     'const evento = process.argv[2] || "";',
     'const provedor = process.argv[3] || "";',
+    'const agente = process.argv[4] || "";',
     'let payload = "";',
     'try { payload = readFileSync(0, "utf8"); } catch { /* stdin vazio */ }',
     '',
     'const cli = process.env.AI_BIN || "ai";',
     'const args = ["ops", "hook", evento, "--cwd", raiz];',
     'if (provedor) args.push("--provider", provedor);',
+    'if (agente) args.push("--agent", agente);',
     'const r = spawnSync(cli, args, {',
     '  input: payload,',
     '  encoding: "utf8",',
@@ -159,88 +123,141 @@ export function renderHookScript(): string {
   ].join('\n');
 }
 
-/** Script que o Kiro executa (o action.command dele). */
-function renderKiroScript(evento: string): string {
+/** Arquivo-script de um provedor `script-dir` (nome = evento; conteúdo = comando). */
+function renderScriptHook(spec: ProviderHookSpec, dest: ScriptDirDestination, nome: string): string {
+  const evento = dest.files[nome] as HookEvent;
   return [
     '#!/usr/bin/env bash',
-    '# .kiro/hooks/harness-sessao.sh — hook de sessão do Kiro (gerado por `ai ops umbrella sync`).',
-    '# Chama o adaptador canônico com o evento normalizado; best-effort (sai 0 sempre).',
+    `# ${dest.dir}/${nome} — hook de sessão do ${spec.provider} (gerado por \`ai ops umbrella sync\`).`,
+    '# O nome do arquivo É o evento (contrato do provedor). Chama o adaptador canônico; best-effort.',
     'set -uo pipefail',
     'RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"',
     'cd "$RAIZ" || exit 0',
-    '# O action.command do JSON passa inicio|prompt|fim; cada um vira o evento normalizado.',
-    'case "${1:-inicio}" in',
-    '  prompt) EVENTO=user_prompt_submit ;;',
-    '  fim) EVENTO=agent_end ;;',
-    `  *) EVENTO=${evento} ;;`,
-    'esac',
-    `exec node "${HARNESS_HOOK}" "$EVENTO" kiro < /dev/null 2>/dev/null || true`,
+    `exec node "${HARNESS_HOOK}" ${evento} ${spec.provider} 2>/dev/null || true`,
     '',
   ].join('\n');
 }
 
-/** JSON de hook do Kiro (version v1) com os 3 triggers. */
-function renderKiroHookJson(): string {
-  const hooks = Object.entries(KIRO_TRIGGERS).map(([evento, trigger]) => ({
-    name: `Harness — ${trigger}`,
-    trigger,
-    description:
-      'Aciona o harness na sessão do Kiro (0 crédito): garante o dashboard e registra o evento no monitor.',
-    matcher: '*',
-    action: {
-      type: 'command',
-      command: `bash .kiro/hooks/harness-sessao.sh ${evento}`,
-      timeout: 20,
-    },
-  }));
-  return `${JSON.stringify({ version: 'v1', hooks }, null, 2)}\n`;
-}
-
-/** Arquivo-script do Cline CLI (nome = evento; conteúdo = comando). */
-function renderClineHookFile(evento: string): string {
-  const nome = CLINE_HOOK_FILES[evento] ?? evento;
-  const normalizado = CLINE_FILE_EVENTO[nome] ?? evento;
-  return [
-    '#!/usr/bin/env bash',
-    `# .clinerules/hooks/${nome} — hook de sessão do Cline CLI (gerado por \`ai ops umbrella sync\`).`,
-    '# O nome do arquivo É o evento (contrato do Cline). Chama o adaptador canônico; best-effort.',
-    'set -uo pipefail',
-    'RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"',
-    'cd "$RAIZ" || exit 0',
-    `exec node "${HARNESS_HOOK}" ${normalizado} cline 2>/dev/null || true`,
-    '',
-  ].join('\n');
-}
+const ehDoHarness = (entrada: unknown): boolean => JSON.stringify(entrada ?? '').includes(HARNESS_HOOK);
 
 /**
- * Mescla o objeto `hooks` no settings.json do Claude SEM apagar os hooks que o
- * projeto já tem (o settings é compartilhado com o resto da configuração).
- * Mantém a forma: { hooks: { <Evento>: [ { matcher, hooks: [ { type, command, timeout } ] } ] } }
+ * Mescla os hooks do harness num settings.json SEM apagar os de outro dono.
+ * Forma (Claude Code): { hooks: { <Evento>: [ { matcher, hooks: [ { type, command, timeout } ] } ] } }.
+ * Idempotente: entradas antigas do harness são substituídas, não duplicadas.
  */
-export function mergeClaudeHooks(
+export function mergeSettingsHooks(
   existing: Record<string, unknown> | null,
+  dest: SettingsJsonDestination,
+  provider: string,
 ): Record<string, unknown> {
   const base: Record<string, unknown> = { ...(existing ?? {}) };
   const hooks = { ...((base.hooks as Record<string, unknown>) ?? {}) };
-
-  for (const [evento, nome] of Object.entries(CLAUDE_EVENTS)) {
-    const lista = Array.isArray(hooks[nome]) ? [...(hooks[nome] as unknown[])] : [];
-    const comando = comandoDoHook(evento);
-    const jaTem = lista.some((e) => {
-      const s = JSON.stringify(e);
-      return s.includes(HARNESS_HOOK) && s.includes(evento);
+  for (const [nome, evento] of Object.entries(dest.events)) {
+    const lista = (Array.isArray(hooks[nome]) ? (hooks[nome] as unknown[]) : []).filter((e) => !ehDoHarness(e));
+    lista.push({
+      matcher: dest.toolEvents.includes(nome) ? '*' : '',
+      hooks: [{ type: 'command', command: comandoDoHook(evento, provider), timeout: 20 }],
     });
-    if (!jaTem) {
-      lista.push({
-        matcher: '',
-        hooks: [{ type: 'command', command: comando, timeout: 20 }],
-      });
-    }
     hooks[nome] = lista;
   }
-
   base.hooks = hooks;
   return base;
+}
+
+/** Compat: o merge do settings do Claude Code. */
+export function mergeClaudeHooks(existing: Record<string, unknown> | null): Record<string, unknown> {
+  const dest = PROVIDER_HOOKS.claude?.destination;
+  if (!dest || dest.kind !== 'settings-json') return { ...(existing ?? {}) };
+  return mergeSettingsHooks(existing, dest, 'claude');
+}
+
+/** Hook no formato de objeto do agente (`{ command, matcher?, timeout_ms }`). */
+interface AgentHookEntry {
+  command: string;
+  matcher?: string;
+  timeout_ms?: number;
+}
+
+/**
+ * Converte um arquivo de hook `version: v1` (o formato que o alvo já usa em
+ * `.kiro/hooks/*.json`) para entradas por trigger do agente. Só `action.type
+ * = command`; o resto é ignorado (não é o harness que decide a política).
+ */
+export function importV1Hooks(
+  abs: string,
+  triggers: Record<string, HookEvent>,
+): Record<string, AgentHookEntry[]> {
+  const saida: Record<string, AgentHookEntry[]> = {};
+  let doc: { hooks?: unknown } | null = null;
+  try {
+    doc = JSON.parse(fs.readFileSync(abs, 'utf8')) as { hooks?: unknown };
+  } catch {
+    return saida;
+  }
+  const nativos = Object.keys(triggers);
+  for (const h of Array.isArray(doc?.hooks) ? doc.hooks : []) {
+    const item = h as { trigger?: string; matcher?: string; enabled?: boolean; timeout?: number; action?: { type?: string; command?: string } };
+    if (item.enabled === false || item.action?.type !== 'command' || !item.action.command || !item.trigger) continue;
+    const alvo = item.trigger.toLowerCase() === 'sessionstart' ? 'agentSpawn' : item.trigger;
+    const trigger = nativos.find((t) => t.toLowerCase() === alvo.toLowerCase());
+    if (!trigger) continue;
+    const timeout = (item.action as { timeout?: number }).timeout ?? item.timeout;
+    (saida[trigger] ??= []).push({
+      command: item.action.command,
+      ...(item.matcher ? { matcher: item.matcher } : {}),
+      ...(typeof timeout === 'number' ? { timeout_ms: timeout * 1000 } : {}),
+    });
+  }
+  return saida;
+}
+
+/**
+ * Bloco `hooks` de um agente nomeado: os do harness (todos os triggers) mais
+ * os importados do alvo. Puro: a raiz entra no comando para o hook funcionar
+ * mesmo se a sessão abrir num subdiretório.
+ */
+export function agentHooksBlock(
+  dest: AgentConfigDestination,
+  provider: string,
+  agent: string,
+  raiz: string,
+  importados: Record<string, AgentHookEntry[]> = {},
+): Record<string, AgentHookEntry[]> {
+  const bloco: Record<string, AgentHookEntry[]> = {};
+  for (const [trigger, evento] of Object.entries(dest.triggers)) {
+    bloco[trigger] = [
+      ...(importados[trigger] ?? []),
+      {
+        command: comandoDoHook(evento, provider, agent, raiz),
+        ...(dest.toolTriggers.includes(trigger) ? { matcher: '*' } : {}),
+        timeout_ms: 20000,
+      },
+    ];
+  }
+  return bloco;
+}
+
+/** Mescla o bloco no JSON do agente, preservando hooks de outro dono. */
+export function mergeAgentHooks(
+  agentJson: Record<string, unknown>,
+  bloco: Record<string, AgentHookEntry[]>,
+  importados: Record<string, AgentHookEntry[]> = {},
+): Record<string, unknown> {
+  const comandosImportados = new Set(Object.values(importados).flat().map((e) => e.command));
+  const atuais = (agentJson.hooks && typeof agentJson.hooks === 'object' && !Array.isArray(agentJson.hooks)
+    ? agentJson.hooks
+    : {}) as Record<string, unknown>;
+  const hooks: Record<string, unknown> = {};
+  for (const [trigger, lista] of Object.entries(atuais)) {
+    const outros = (Array.isArray(lista) ? lista : []).filter(
+      (e) => !ehDoHarness(e) && !comandosImportados.has((e as AgentHookEntry).command),
+    );
+    if (outros.length) hooks[trigger] = outros;
+  }
+  for (const [trigger, lista] of Object.entries(bloco)) {
+    hooks[trigger] = [...((hooks[trigger] as unknown[]) ?? []), ...lista];
+  }
+  return { ...agentJson, hooks };
 }
 
 const DEFAULT_PROVIDERS = ['kiro', 'cline', 'cursor', 'claude', 'copilot'];
@@ -264,74 +281,128 @@ export class HookSync {
     private readonly config: HookSyncConfig = {},
   ) {}
 
+  private get prefix(): string {
+    return this.config.agentPrefix ?? DEFAULT_PREFIX;
+  }
+
+  /** Agentes nomeados que recebem os hooks: o padrão + os gerados pelo harness. */
+  private namedAgents(dest: AgentConfigDestination): string[] {
+    const dir = path.join(this.cwd, dest.dir);
+    let nomes: string[] = [];
+    try {
+      nomes = fs
+        .readdirSync(dir)
+        .filter((f) => f.endsWith('.json'))
+        .map((f) => f.slice(0, -'.json'.length))
+        .filter((n) => n.startsWith(this.prefix));
+    } catch {
+      nomes = [];
+    }
+    if (this.config.defaultAgent) nomes.unshift(this.config.defaultAgent);
+    return [...new Set(nomes)];
+  }
+
+  private importados(dest: AgentConfigDestination): Record<string, AgentHookEntry[]> {
+    const todos: Record<string, AgentHookEntry[]> = {};
+    for (const rel of this.config.importHooks ?? []) {
+      for (const [t, lista] of Object.entries(importV1Hooks(path.join(this.cwd, rel), dest.triggers))) {
+        (todos[t] ??= []).push(...lista);
+      }
+    }
+    return todos;
+  }
+
   /** Plano determinístico (0 crédito): arquivos de hook por provedor. */
   plan(): HookPlan {
     const files: HookFile[] = [];
+    const remove: string[] = [];
     const semHook: string[] = [];
     const problems: string[] = [];
 
-    const scriptAbs = path.join(this.cwd, HARNESS_HOOK);
     files.push({
       provider: 'harness',
       path: HARNESS_HOOK,
       content: renderHookScript(),
-      merge: fs.existsSync(scriptAbs),
+      merge: fs.existsSync(path.join(this.cwd, HARNESS_HOOK)),
       executable: true,
     });
 
     for (const provider of providersOf(this.config)) {
-      if (!(PROVIDERS_WITH_HOOK as readonly string[]).includes(provider)) {
+      const spec = PROVIDER_HOOKS[provider];
+      if (!spec) {
         semHook.push(provider);
         continue;
       }
-
-      if (provider === 'kiro') {
-        const jsonAbs = path.join(this.cwd, '.kiro/hooks/harness-sessao.json');
-        files.push({
-          provider: 'kiro',
-          path: '.kiro/hooks/harness-sessao.json',
-          content: renderKiroHookJson(),
-          merge: fs.existsSync(jsonAbs),
-        });
-        files.push({
-          provider: 'kiro',
-          path: '.kiro/hooks/harness-sessao.sh',
-          content: renderKiroScript(EVENTOS.inicio),
-          merge: false,
-          executable: true,
-        });
+      for (const rel of spec.legacyPaths) {
+        if (fs.existsSync(path.join(this.cwd, rel))) remove.push(rel);
       }
+      const dest = spec.destination;
 
-      if (provider === 'cline') {
-        for (const evento of Object.keys(CLINE_HOOK_FILES)) {
-          const rel = `.clinerules/hooks/${CLINE_HOOK_FILES[evento]}`;
+      if (dest.kind === 'script-dir') {
+        for (const nome of Object.keys(dest.files)) {
+          const rel = `${dest.dir}/${nome}`;
           files.push({
-            provider: 'cline',
+            provider,
             path: rel,
-            content: renderClineHookFile(evento),
+            content: renderScriptHook(spec, dest, nome),
             merge: fs.existsSync(path.join(this.cwd, rel)),
             executable: true,
           });
         }
       }
 
-      if (provider === 'claude') {
-        const rel = '.claude/settings.json';
-        const abs = path.join(this.cwd, rel);
+      if (dest.kind === 'settings-json') {
+        const abs = path.join(this.cwd, dest.path);
         const existente = fs.existsSync(abs) ? lerJson(abs) : null;
         files.push({
-          provider: 'claude',
-          path: rel,
-          content: `${JSON.stringify(mergeClaudeHooks(existente), null, 2)}\n`,
+          provider,
+          path: dest.path,
+          content: `${JSON.stringify(mergeSettingsHooks(existente, dest, provider), null, 2)}\n`,
           merge: existente !== null,
         });
       }
+
+      if (dest.kind === 'agent-config') {
+        if (!this.config.defaultAgent) {
+          problems.push(
+            `${provider}: o provedor só aplica hooks a agente nomeado — declare umbrella.defaultAgent no .harness/context.json`,
+          );
+        }
+        const importados = this.importados(dest);
+        for (const agent of this.namedAgents(dest)) {
+          const rel = `${dest.dir}/${agent}.json`;
+          const atual = lerJson(path.join(this.cwd, rel));
+          if (!atual) {
+            if (agent === this.config.defaultAgent) {
+              problems.push(`${provider}: agente padrão "${agent}" não existe em ${dest.dir}/ (gere os agentes antes)`);
+            }
+            continue;
+          }
+          const bloco = agentHooksBlock(dest, provider, agent, this.cwd, importados);
+          files.push({
+            provider,
+            path: rel,
+            content: `${JSON.stringify(mergeAgentHooks(atual, bloco, importados), null, 2)}\n`,
+            merge: true,
+          });
+        }
+        if (this.config.defaultAgent) {
+          const relSettings = dest.defaultAgentSetting.path;
+          const atual = lerJson(path.join(this.cwd, relSettings)) ?? {};
+          files.push({
+            provider,
+            path: relSettings,
+            content: `${JSON.stringify({ ...atual, [dest.defaultAgentSetting.key]: this.config.defaultAgent }, null, 2)}\n`,
+            merge: fs.existsSync(path.join(this.cwd, relSettings)),
+          });
+        }
+      }
     }
 
-    return { files, semHook, problems };
+    return { files, remove, semHook, problems };
   }
 
-  /** Grava (ou mescla) os arquivos de hook de todos os provedores declarados. */
+  /** Grava (ou mescla) os arquivos de hook e remove os de destino que o provedor não lê. */
   emit(): HookPlan {
     const result = this.plan();
     for (const f of result.files) {
@@ -346,63 +417,91 @@ export class HookSync {
         }
       }
     }
+    for (const rel of result.remove) {
+      try {
+        fs.rmSync(path.join(this.cwd, rel), { force: true });
+      } catch {
+        // sem permissão: o check aponta o arquivo
+      }
+    }
     return result;
   }
 
   /**
-   * Gate: com `.harness/` presente, cada provedor declarado que TEM hook tem o
-   * adaptador? Provedor sem mecanismo de hook (cursor/copilot/codex) só avisa.
-   * Sem `.harness/`, não exige nada (projeto sem harness não é penalizado).
+   * Gate: cada provedor declarado com hook tem o hook NO LUGAR QUE ELE LÊ?
+   * Provedor sem mecanismo de hook só avisa. Sem `.harness/`, não exige nada.
    */
   check(): { ok: boolean; problems: string[]; avisos: string[]; files: string[] } {
     const problems: string[] = [];
     const avisos: string[] = [];
-
     if (this.config.enabled === false) return { ok: true, problems, avisos, files: [] };
+    if (!fs.existsSync(path.join(this.cwd, '.harness'))) return { ok: true, problems, avisos, files: [] };
 
-    const harnessDir = path.join(this.cwd, '.harness');
-    if (!fs.existsSync(harnessDir)) return { ok: true, problems: [], avisos, files: [] };
-
+    const corrigir = '(rode ai ops umbrella sync --emit)';
     const files: string[] = [];
-    if (!fs.existsSync(path.join(this.cwd, HARNESS_HOOK))) {
-      problems.push(`falta ${HARNESS_HOOK} (rode ai ops umbrella sync --emit)`);
-    } else {
-      files.push(HARNESS_HOOK);
-    }
+    if (!fs.existsSync(path.join(this.cwd, HARNESS_HOOK))) problems.push(`falta ${HARNESS_HOOK} ${corrigir}`);
+    else files.push(HARNESS_HOOK);
 
     for (const provider of providersOf(this.config)) {
-      if (!(PROVIDERS_WITH_HOOK as readonly string[]).includes(provider)) {
+      const spec = PROVIDER_HOOKS[provider];
+      if (!spec) {
         avisos.push(`${provider}: sem mecanismo de hook de sessão — só a regra (prosa)`);
         continue;
       }
-      if (provider === 'kiro') {
-        for (const rel of ['.kiro/hooks/harness-sessao.json', '.kiro/hooks/harness-sessao.sh']) {
-          files.push(rel);
-          if (!fs.existsSync(path.join(this.cwd, rel))) {
-            problems.push(`${provider}: falta ${rel} (rode ai ops umbrella sync --emit)`);
-          }
+      for (const rel of spec.legacyPaths) {
+        if (fs.existsSync(path.join(this.cwd, rel))) {
+          problems.push(`${provider}: ${rel} está num destino que o ${provider} não lê ${corrigir}`);
         }
       }
-      if (provider === 'cline') {
-        for (const nome of Object.values(CLINE_HOOK_FILES)) {
-          const rel = `.clinerules/hooks/${nome}`;
+      const dest = spec.destination;
+
+      if (dest.kind === 'script-dir') {
+        for (const nome of Object.keys(dest.files)) {
+          const rel = `${dest.dir}/${nome}`;
           files.push(rel);
-          if (!fs.existsSync(path.join(this.cwd, rel))) {
-            problems.push(`${provider}: falta ${rel} (rode ai ops umbrella sync --emit)`);
-          }
+          if (!fs.existsSync(path.join(this.cwd, rel))) problems.push(`${provider}: falta ${rel} ${corrigir}`);
         }
       }
-      if (provider === 'claude') {
-        const rel = '.claude/settings.json';
-        files.push(rel);
-        const abs = path.join(this.cwd, rel);
-        if (!fs.existsSync(abs)) {
-          problems.push(`${provider}: falta ${rel} (rode ai ops umbrella sync --emit)`);
+
+      if (dest.kind === 'settings-json') {
+        files.push(dest.path);
+        const atual = lerJson(path.join(this.cwd, dest.path));
+        if (!atual) {
+          problems.push(`${provider}: falta ${dest.path} ${corrigir}`);
         } else {
-          const texto = fs.readFileSync(abs, 'utf8');
-          if (!texto.includes(HARNESS_HOOK)) {
-            problems.push(`${provider}: ${rel} existe mas não tem o hook do harness (rode ai ops umbrella sync --emit)`);
+          const hooks = (atual.hooks ?? {}) as Record<string, unknown>;
+          for (const nome of Object.keys(dest.events)) {
+            if (!ehDoHarness(hooks[nome])) problems.push(`${provider}: ${dest.path} sem o hook ${nome} do harness ${corrigir}`);
           }
+        }
+      }
+
+      if (dest.kind === 'agent-config') {
+        const padrao = this.config.defaultAgent;
+        if (!padrao) {
+          problems.push(
+            `${provider}: o provedor só aplica hooks a agente nomeado — declare umbrella.defaultAgent no .harness/context.json e ${corrigir.slice(1, -1)}`,
+          );
+          continue;
+        }
+        const settings = lerJson(path.join(this.cwd, dest.defaultAgentSetting.path));
+        files.push(dest.defaultAgentSetting.path);
+        if (settings?.[dest.defaultAgentSetting.key] !== padrao) {
+          problems.push(
+            `${provider}: ${dest.defaultAgentSetting.path} não define ${dest.defaultAgentSetting.key}="${padrao}" ${corrigir}`,
+          );
+        }
+        for (const agent of this.namedAgents(dest)) {
+          const rel = `${dest.dir}/${agent}.json`;
+          files.push(rel);
+          const atual = lerJson(path.join(this.cwd, rel));
+          if (!atual) {
+            problems.push(`${provider}: agente "${agent}" não existe em ${dest.dir}/ (gere os agentes e ${corrigir.slice(1, -1)})`);
+            continue;
+          }
+          const hooks = (atual.hooks ?? {}) as Record<string, unknown>;
+          const faltam = Object.keys(dest.triggers).filter((t) => !ehDoHarness(hooks[t]));
+          if (faltam.length) problems.push(`${provider}: agente "${agent}" sem os hooks ${faltam.join(', ')} ${corrigir}`);
         }
       }
     }

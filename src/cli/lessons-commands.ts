@@ -418,7 +418,16 @@ export function registerLessonsCommands(ops: Command): void {
 
         const destino = path.join(destinoBase, f.path);
         fs.mkdirSync(path.dirname(destino), { recursive: true });
-        fs.writeFileSync(destino, `${JSON.stringify(f.content, null, 2)}
+        // MON-007: os hooks do agente são do `ai ops umbrella sync`; regenerar o
+        // agente não pode apagá-los (senão o chat volta a não acionar o harness).
+        let hooksAtuais: unknown;
+        try {
+          hooksAtuais = (JSON.parse(fs.readFileSync(destino, 'utf8')) as { hooks?: unknown }).hooks;
+        } catch {
+          hooksAtuais = undefined;
+        }
+        const conteudo = hooksAtuais ? { ...f.content, hooks: hooksAtuais } : f.content;
+        fs.writeFileSync(destino, `${JSON.stringify(conteudo, null, 2)}
 `, 'utf8');
         log.ok(`gravado ${destino}`);
 

@@ -2,7 +2,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import { ExecutionMemory } from '../memory/ExecutionMemory.js';
 import { log } from '../core/logger.js';
-import { centralEventLogPath, defaultEventLogPath, readEventLines } from '../core/AgentEvent.js';
+import { centralEventLogPath, defaultEventLogPath, readEventLines, type AgentEvent } from '../core/AgentEvent.js';
+import { nowPanel, timelineOf, visibleEvents, visibleProjects, type ViewFilter } from '../monitor/MonitorView.js';
 
 /**
  * Local, dependency-free monitoring dashboard.
@@ -11,7 +12,9 @@ import { centralEventLogPath, defaultEventLogPath, readEventLines } from '../cor
  *   GET /                -> o campus interativo (MON-002: home = monitor; mesmo HTML de /campus)
  *   GET /campus          -> o campus interativo (palco + HUD, SSE) — MON-001
  *   GET /events          -> SSE (`text/event-stream`) dos eventos em tempo real
- *   GET /api/events      -> replay dos eventos: ?since=<n> (index do JSONL)
+ *   GET /api/events      -> replay dos eventos visíveis: ?since=<n>&project=&include=simulated
+ *   GET /api/now         -> painel "Agora" (MON-008): agentes ativos e falhas recentes
+ *   GET /api/timeline    -> linha do tempo de uma demanda: ?trace=<id>
  *   GET /api/traces      -> all task JSONs under <cwd>/.harness/tasks (fallback do campus)
  *
  * Bound to 127.0.0.1 by default; read-only over local task memory.
@@ -32,6 +35,20 @@ function atendeProjeto(linha: string, projeto: string): boolean {
     return !e.project || e.project === projeto;
   } catch {
     return true;
+  }
+}
+
+/** MON-008: filtro de visão a partir da query (`include=simulated`, `project=`). */
+function filtroDaQuery(q: URLSearchParams): ViewFilter {
+  return { includeSimulated: q.get('include') === 'simulated', project: q.get('project') || '' };
+}
+
+/** A linha (JSONL) com a origem resolvida, se visível com o filtro (mesma regra do replay). */
+function eventoVisivel(linha: string, filtro: ViewFilter): AgentEvent | undefined {
+  try {
+    return visibleEvents([JSON.parse(linha) as AgentEvent], filtro)[0];
+  } catch {
+    return undefined;
   }
 }
 
@@ -63,7 +80,9 @@ export function startDashboard(opts: DashboardOptions): Promise<http.Server> {
 
     // MON-001: SSE — read-only, unidirecional. O `EventSource` reconecta sozinho.
     if (url === '/events' || url.startsWith('/events?')) {
-      const projeto = new URL(url, 'http://x').searchParams.get('project') || '';
+      const qSse = new URL(url, 'http://x').searchParams;
+      const projeto = qSse.get('project') || '';
+      const filtroSse = filtroDaQuery(qSse);
       res.writeHead(200, {
         'Content-Type': 'text/event-stream; charset=utf-8',
         'Cache-Control': 'no-cache',
@@ -88,7 +107,9 @@ export function startDashboard(opts: DashboardOptions): Promise<http.Server> {
           for (const linha of buf.toString('utf8').split('\n')) {
             if (!linha.trim()) continue;
             if (projeto && !atendeProjeto(linha, projeto)) continue;
-            res.write(`data: ${linha}\n\n`);
+            // MON-008: só o visível (real por padrão); a origem vai resolvida no evento.
+            const visivel = eventoVisivel(linha, filtroSse);
+            if (visivel) res.write(`data: ${JSON.stringify(visivel)}\n\n`);
           }
         } catch {
           // tolerante: não derruba o SSE
@@ -106,9 +127,7 @@ export function startDashboard(opts: DashboardOptions): Promise<http.Server> {
     if (url === '/api/events' || url.startsWith('/api/events?')) {
       const q = new URL(url, 'http://x').searchParams;
       const since = Number(q.get('since') ?? '0') || 0;
-      const projeto = q.get('project') || '';
-      const todos = readEventLines(eventsLog);
-      const filtrados = projeto ? todos.filter((e) => e.project === projeto) : todos;
+      const filtrados = visibleEvents(readEventLines(eventsLog), filtroDaQuery(q));
       const eventos = filtrados.slice(Math.max(0, since));
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ total: filtrados.length, since, events: eventos }));
@@ -116,11 +135,30 @@ export function startDashboard(opts: DashboardOptions): Promise<http.Server> {
     }
 
     // MON-006: projetos presentes no log central (para o filtro da UI).
-    if (url === '/api/projects') {
-      const todos = readEventLines(eventsLog);
-      const projetos = [...new Set(todos.map((e) => e.project).filter(Boolean))].sort();
+    if (url === '/api/projects' || url.startsWith('/api/projects?')) {
+      const q = new URL(url, 'http://x').searchParams;
+      const projetos = visibleProjects(readEventLines(eventsLog), filtroDaQuery(q));
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ projects: projetos }));
+      return;
+    }
+
+    // MON-008: painel "Agora" — o que o harness está fazendo neste instante.
+    if (url === '/api/now' || url.startsWith('/api/now?')) {
+      const q = new URL(url, 'http://x').searchParams;
+      const itens = nowPanel(visibleEvents(readEventLines(eventsLog), filtroDaQuery(q)));
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ at: new Date().toISOString(), items: itens }));
+      return;
+    }
+
+    // MON-008: linha do tempo de uma demanda (etapas, gates, eventos, custo medido).
+    if (url.startsWith('/api/timeline?')) {
+      const q = new URL(url, 'http://x').searchParams;
+      const trace = q.get('trace') || '';
+      const linha = timelineOf(visibleEvents(readEventLines(eventsLog), filtroDaQuery(q)), trace);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(linha));
       return;
     }
 
@@ -221,6 +259,26 @@ const CAMPUS_HTML = `<!doctype html>
   .focus-body { font-size:11px; color:var(--dim); line-height:1.55; }
   .focus-body b { color:var(--txt); }
   .focus-body .err { color:var(--rose); }
+  /* MON-008: painel Agora, estado vazio, selo de simulação, linha do tempo */
+  .now-item { border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin-bottom:8px; cursor:pointer; }
+  .now-item:hover { border-color: var(--accent); }
+  .now-item.error { border-color: var(--rose); }
+  .now-item .top { display:flex; justify-content:space-between; gap:8px; font-size:12px; }
+  .now-item .row { font-size:11px; color:var(--dim); margin-top:3px; }
+  .now-item .row b { color:var(--txt); font-weight:600; }
+  .now-item .why { color:var(--rose); font-size:11px; margin-top:4px; }
+  .sim-badge { display:inline-block; font-size:9px; text-transform:uppercase; letter-spacing:.6px; padding:1px 6px;
+               border-radius:6px; background:#3b2f0b; color:#fde68a; margin-left:6px; }
+  .stage-empty { position:absolute; inset:0; display:none; align-items:center; justify-content:center; z-index:3; pointer-events:none; }
+  .stage-empty.on { display:flex; }
+  .stage-empty .box { pointer-events:auto; max-width:440px; text-align:center; padding:18px 22px; border:1px solid var(--line);
+                      border-radius:14px; background:var(--card); }
+  .stage-empty h3 { margin:0 0 8px; font-size:15px; }
+  .stage-empty p { margin:6px 0; font-size:12px; color:var(--dim); }
+  .stage-empty code, .empty code { font-family:var(--mono); color:var(--accent); font-size:11px; }
+  .tl-step { font-size:11px; margin:3px 0; }
+  .tl-step.blocked { color:var(--rose); }
+  .tl-ev { font-size:10.5px; color:var(--dim); font-family:var(--mono); margin:2px 0; }
   .legend { display:flex; flex-wrap:wrap; gap:6px 10px; font-size:10px; color:var(--dim); margin-top:4px; }
   .legend i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:4px; vertical-align:middle; }
   /* ── script import ───────────────────────────────────────────────────── */
@@ -309,6 +367,11 @@ const CAMPUS_HTML = `<!doctype html>
     <div id="rooms" class="rooms"></div>
     <canvas id="office" aria-label="Escritório 3D dos agentes" tabindex="0"></canvas>
     <div id="office-tip" class="office-tip"></div>
+    <div id="stage-empty" class="stage-empty" role="status" aria-live="polite"><div class="box">
+      <h3>nenhum trabalho real em andamento</h3>
+      <p>Abra uma sessão nova do chat num repositório com <code>.harness/</code> (confira com <code>ai ops umbrella check</code>) ou rode uma etapa, por exemplo <code>ai build code &lt;T-id&gt; "…" --spec &lt;ID&gt;</code>.</p>
+      <p>Para ver simulações e testes, ligue <b>Mostrar simulação</b> nos filtros.</p>
+    </div></div>
     <div class="office-legend">
       <span><i style="background:#7dd3fc"></i>pensando</span>
       <span><i style="background:#86efac"></i>escrevendo</span>
@@ -319,6 +382,10 @@ const CAMPUS_HTML = `<!doctype html>
     <div class="stage-hint">arraste para orbitar · role para zoom · clique numa sala</div>
   </section>
   <aside class="hud">
+    <div class="card">
+      <h2>Agora <span id="now-count" style="font-family:var(--mono)"></span></h2>
+      <div id="now-panel"><div class="empty">carregando…</div></div>
+    </div>
     <div class="card">
       <h2>Pulso</h2>
       <div class="kpi"><span>Agentes ativos</span><b id="hud-agentes">0</b></div>
@@ -337,11 +404,12 @@ const CAMPUS_HTML = `<!doctype html>
     <div class="card">
       <h2>Filtros</h2>
       <label class="filter-row"><input type="checkbox" id="flt-only-active" /> <span>Só ativos (esconde done/error)</span></label>
+      <label class="filter-row"><input type="checkbox" id="flt-simulated" /> <span>Mostrar simulação e teste</span></label>
       <label class="filter-row"><span>Janela:</span>
         <select id="flt-window">
           <option value="0">tudo</option>
           <option value="15">últimos 15 min</option>
-          <option value="60">última 1 h</option>
+          <option value="60" selected>última 1 h</option>
           <option value="240">últimas 4 h</option>
         </select>
       </label>
@@ -419,7 +487,17 @@ const CAMPUS_HTML = `<!doctype html>
   var closedAt = {};      // agentId → ts em que virou done/error
   var flowMeta = {};       // true quando agentId é meta (flow@/stage@)
   function isMetaAgent(id){ return !!flowMeta[id] || /^(flow|stage)@/.test(String(id||'')); }
-  var filters = { onlyActive: false, windowMin: 0 }; // windowMin 0 = tudo
+  var filters = { onlyActive: false, windowMin: 60, includeSimulated: false }; // windowMin 0 = tudo
+  // MON-008: a query que o servidor usa para decidir o que é visível (real por padrão).
+  function viewQuery(extra){
+    var q = [];
+    if (projetoAtual) q.push('project=' + encodeURIComponent(projetoAtual));
+    if (filters.includeSimulated) q.push('include=simulated');
+    if (extra) q.push(extra);
+    return q.length ? '?' + q.join('&') : '';
+  }
+  function isSim(e){ return !!e && !!e.source && e.source !== 'real'; }
+  function simLabel(e){ return e && e.source === 'test' ? 'teste' : 'simulação'; }
   function isTerminal(ph){ return ph === 'done' || ph === 'error'; }
   function pruneExpired(now){
     now = now || Date.now();
@@ -439,9 +517,15 @@ const CAMPUS_HTML = `<!doctype html>
     }
     return true;
   }
+  // MON-008: "ativo" tem a mesma regra do painel Agora (não terminal e com
+  // evento nos últimos 15 min); sem isso o Pulso contava avatar parado há horas.
+  var ACTIVE_MS = 15 * 60000;
   function activeAgents(){
     var n = 0;
-    Object.keys(byId).forEach(function(id){ if (!isMetaAgent(id) && !isTerminal(byId[id].phase)) n++; });
+    Object.keys(byId).forEach(function(id){
+      var e = byId[id];
+      if (!isMetaAgent(id) && !isTerminal(e.phase) && idadeMs(e) <= ACTIVE_MS && passFilter(e)) n++;
+    });
     return n;
   }
   var roomsEl = document.getElementById('rooms');
@@ -454,7 +538,8 @@ const CAMPUS_HTML = `<!doctype html>
     focus: function(agentId){ openFocus(agentId); },
     getFlow: function(traceId){ return flowFor(traceId || flowLastTrace); },
     lastTrace: function(){ return flowLastTrace; },
-    isMeta: function(id){ return isMetaAgent(id); }
+    isMeta: function(id){ return isMetaAgent(id); },
+    visible: function(e){ return passFilter(e); }
   };
 
   function el(tag, cls, txt){ var e=document.createElement(tag); if(cls) e.className=cls; if(txt!==undefined) e.textContent=txt; return e; }
@@ -494,7 +579,9 @@ const CAMPUS_HTML = `<!doctype html>
         node.setAttribute('aria-label', (e.persona||'agente') + ' — ' + (e.phase||'') + ' — ' + (e.model||'') + (estaStale(e) ? ' — sem atividade há ' + idadeTxt(e) : ''));
         node.style.cursor = 'pointer';
         node.addEventListener('click', function(){ openFocus(e.agentId); });
-        node.appendChild(el('div','name', e.persona || e.agentId));
+        var nm = el('div','name', e.persona || e.agentId);
+        if (isSim(e)) nm.appendChild(el('span','sim-badge', simLabel(e)));
+        node.appendChild(nm);
         node.appendChild(el('div','meta', (e.model||'') + (e.agentId ? ' · ' + e.agentId : '')));
         if (e.sessionId) node.appendChild(el('div','meta','sessão: ' + e.sessionId));
         node.appendChild(el('span','phase ' + (e.phase||''), e.phase || ''));
@@ -506,6 +593,10 @@ const CAMPUS_HTML = `<!doctype html>
       if ((squads[squad]||[]).length === 0) room.appendChild(el('div','empty','(ociosa)'));
       roomsEl.appendChild(room);
     });
+    var visiveis = 0;
+    Object.keys(squads).forEach(function(k){ visiveis += squads[k].length; });
+    var vazio = document.getElementById('stage-empty');
+    if (vazio) vazio.classList.toggle('on', visiveis === 0);
     document.getElementById('hud-agentes').textContent = activeAgents();
     document.getElementById('hud-squads').textContent = Object.keys(squads).length;
     document.getElementById('hud-creditos').textContent = creditos.toFixed(2);
@@ -578,8 +669,62 @@ const CAMPUS_HTML = `<!doctype html>
     if (e.handoff && e.handoff.from) r.push('handoff: <b>' + e.handoff.from + ' → ' + e.handoff.to + '</b>' + (e.handoff.reason ? ' (' + e.handoff.reason + ')' : ''));
     if (e.durationMs) r.push('duração: <b>' + e.durationMs + ' ms</b>');
     if (e.metrics) r.push('tokens: <b>' + (e.metrics.tokensIn||0) + ' in / ' + (e.metrics.tokensOut||0) + ' out</b>');
-    if (e.error) r.push('<span class="err">✗ ' + e.error + '</span>');
-    box.innerHTML = r.join('<br>');
+    if (e.error) r.push('<span class="err">✗ ' + esc(e.error) + '</span>');
+    if (e.provider) r.push('provedor: <b>' + esc(e.provider) + '</b>');
+    if (isSim(e)) r.push('<span class="sim-badge">' + simLabel(e) + '</span>');
+    box.innerHTML = r.join('<br>') + '<div id="focus-timeline" class="empty">carregando a linha do tempo…</div>';
+    if (e.traceId) carregarTimeline(e.traceId);
+  }
+  function esc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
+  // MON-008 CA-3: linha do tempo da demanda (etapas, gates com quem aprovou, eventos, custo medido).
+  function carregarTimeline(traceId){
+    fetch('/api/timeline' + viewQuery('trace=' + encodeURIComponent(traceId))).then(function(r){ return r.json(); }).then(function(t){
+      var alvo = document.getElementById('focus-timeline');
+      if (!alvo) return;
+      var h = ['<h2 style="margin:12px 0 6px">Linha do tempo · ' + esc(traceId) + '</h2>'];
+      if (!t.steps.length) h.push('<div class="tl-step">sem etapa registrada para esta demanda</div>');
+      t.steps.forEach(function(st){
+        var ic = st.state === 'blocked' ? '✗' : (st.state === 'start' ? '•' : '✓');
+        var gate = st.approvedBy ? ' · aprovado por <b>' + esc(st.approvedBy) + '</b>' : (st.actor === 'human' ? ' · aprovação humana' : '');
+        h.push('<div class="tl-step ' + esc(st.state) + '">' + ic + ' <b>' + esc(st.stage) + '</b> · ' + esc(st.state) + (st.model ? ' · ' + esc(st.model) : '') + gate + '</div>');
+      });
+      h.push('<div class="tl-step">custo: <b>' + (t.credits === null ? 'sem medição' : t.credits.toFixed(2) + ' crédito(s)') + '</b></div>');
+      (t.events || []).slice(-10).reverse().forEach(function(ev){
+        h.push('<div class="tl-ev">' + esc(String(ev.at).slice(11, 19)) + ' ' + esc(ev.persona) + ' · ' + esc(ev.stage) + ' · ' + esc(ev.phase) + (ev.tool ? ' · ' + esc(ev.tool) : '') + (ev.error ? ' · ✗ ' + esc(ev.error) : '') + '</div>');
+      });
+      alvo.className = '';
+      alvo.innerHTML = h.join('');
+    }).catch(function(){});
+  }
+  // MON-008 CA-2: painel "Agora" — sem clique, o que cada agente ativo está fazendo.
+  function tempoTxt(ms){ var s = Math.round(ms/1000); if (s < 60) return s + 's'; if (s < 3600) return Math.floor(s/60) + 'min ' + (s%60) + 's'; return Math.floor(s/3600) + 'h ' + Math.floor((s%3600)/60) + 'min'; }
+  function renderNow(){
+    fetch('/api/now' + viewQuery()).then(function(r){ return r.json(); }).then(function(d){
+      var box = document.getElementById('now-panel');
+      var itens = d.items || [];
+      document.getElementById('now-count').textContent = itens.length ? '(' + itens.length + ')' : '';
+      if (!itens.length) {
+        box.innerHTML = '<div class="empty">nenhum trabalho real em andamento. Abra uma sessão do chat num repositório com <code>.harness/</code> ou rode <code>ai build …</code>.</div>';
+        return;
+      }
+      box.innerHTML = '';
+      itens.forEach(function(it){
+        var card = el('div', 'now-item' + (it.phase === 'error' ? ' error' : ''));
+        card.setAttribute('role', 'button'); card.tabIndex = 0;
+        card.innerHTML =
+          '<div class="top"><b>' + esc(it.persona) + (it.source !== 'real' ? '<span class="sim-badge">' + (it.source === 'test' ? 'teste' : 'simulação') + '</span>' : '') + '</b>' +
+          '<span class="phase ' + esc(it.phase) + '">' + esc(it.phase) + '</span></div>' +
+          '<div class="row">projeto <b>' + esc(it.project || '—') + '</b> · provedor <b>' + esc(it.provider || '—') + '</b></div>' +
+          '<div class="row">demanda <b>' + esc(it.traceId) + '</b> · etapa <b>' + esc(it.stage) + '</b></div>' +
+          '<div class="row">modelo <b>' + esc(it.model || '—') + '</b> · ferramenta <b>' + esc(it.tool || '—') + '</b></div>' +
+          '<div class="row">há <b>' + tempoTxt(it.elapsedMs) + '</b> nesta tarefa</div>' +
+          (it.error ? '<div class="why">✗ ' + esc(it.error) + '</div>' : '');
+        var abrir = function(){ openFocus(it.agentId); };
+        card.addEventListener('click', abrir);
+        card.addEventListener('keydown', function(ev){ if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrir(); } });
+        box.appendChild(card);
+      });
+    }).catch(function(){});
   }
   window.__focusAgent = openFocus;
 
@@ -607,8 +752,11 @@ const CAMPUS_HTML = `<!doctype html>
     while (feed.children.length > 14) feed.removeChild(feed.lastChild);
     document.getElementById('feed-count').textContent = '(' + eventos + ')';
     render();
-    emitOffice('event', e);
+    if (passFilter(e)) emitOffice('event', e);
+    agendarNow();
   }
+  var nowTimer = null;
+  function agendarNow(){ if (nowTimer) return; nowTimer = setTimeout(function(){ nowTimer = null; renderNow(); }, 400); }
 
   function setLive(txt, mode){ var p=document.getElementById('live'); var t=document.getElementById('live-txt');
     t.textContent = txt; p.className = 'pill' + (mode ? ' ' + mode : ''); }
@@ -629,13 +777,15 @@ const CAMPUS_HTML = `<!doctype html>
 
   // ── demo: sessao simulada no cliente (0 credito) — o palco nunca fica vazio ──
   var demoRunning = false;
+  function fltSimEl(){ return document.getElementById('flt-simulated'); }
   function runDemo(){
     if (demoRunning) return; demoRunning = true;
     document.getElementById('btn-demo').classList.add('active');
     setLive('demo', 'demo');
     var TRACE = 'DEMO-' + String(Date.now()).slice(-4);
     var prim = 'developer@' + TRACE + '.audit';
-    function E(o){ return Object.assign({ v:1, traceId: TRACE, at: new Date().toISOString() }, o); }
+    function E(o){ return Object.assign({ v:1, traceId: TRACE, at: new Date().toISOString(), source: 'simulated' }, o); }
+    if (!filters.includeSimulated && fltSimEl()) { fltSimEl().checked = true; filters.includeSimulated = true; }
     var rev = 'code-reviewer@'+TRACE+'.audit', sec = 'security-auditor@'+TRACE+'.audit',
         arc = 'architecture-reviewer@'+TRACE+'.audit', qa = 'test-engineer@'+TRACE+'.audit';
     var steps = [
@@ -663,7 +813,7 @@ const CAMPUS_HTML = `<!doctype html>
   var es = null;
   var projetoAtual = ''; // MON-006: filtro por projeto ('' = todos)
   function conectarSSE(){
-    try { es = new EventSource('/events' + (projetoAtual ? '?project=' + encodeURIComponent(projetoAtual) : '')); } catch(e){ return iniciarFallback(); }
+    try { es = new EventSource('/events' + viewQuery()); } catch(e){ return iniciarFallback(); }
     es.onopen = function(){ if (!demoRunning) setLive('ao vivo (SSE)'); };
     es.onmessage = function(ev){ try { push(JSON.parse(ev.data)); } catch(e){} };
     es.onerror = function(){ setLive('SSE caiu — polling', 'fallback'); try { es.close(); } catch(e){} iniciarFallback(); };
@@ -673,7 +823,8 @@ const CAMPUS_HTML = `<!doctype html>
     projetoAtual = p || '';
     try { if (es) { es.close(); es = null; } } catch(e){}
     byId = {}; closedAt = {}; flowMeta = {}; flowByTrace = {}; flowLastTrace = '';
-    var url = '/api/events' + (projetoAtual ? '?project=' + encodeURIComponent(projetoAtual) : '');
+    emitOffice('clear', null);
+    var url = '/api/events' + viewQuery();
     fetch(url).then(function(r){ return r.json(); }).then(function(d){
       (d.events||[]).forEach(function(e){ if (e && e.agentId) {
         if (isMetaAgent(e.agentId)) flowMeta[e.agentId] = true;
@@ -681,9 +832,9 @@ const CAMPUS_HTML = `<!doctype html>
         if (isTerminal(e.phase)) { if (!closedAt[e.agentId]) closedAt[e.agentId] = Date.parse(e.at) || Date.now(); }
         else delete closedAt[e.agentId];
         if (e.stage) flowStep(e.traceId || 'chat', e);
-        emitOffice('event', e);
+        if (passFilter(e)) emitOffice('event', e);
       } });
-      render();
+      render(); renderNow(); recarregarProjetos();
     }).catch(function(){});
     conectarSSE();
   }
@@ -717,18 +868,6 @@ const CAMPUS_HTML = `<!doctype html>
     fetchOnce(); fallbackTimer = setInterval(fetchOnce, 3000);
   }
 
-  fetch('/api/events').then(function(r){ return r.json(); }).then(function(d){
-    (d.events||[]).forEach(function(e){ if (e && e.agentId) {
-      if (isMetaAgent(e.agentId)) flowMeta[e.agentId] = true;
-      byId[e.agentId] = e;
-      if (isTerminal(e.phase)) { if (!closedAt[e.agentId]) closedAt[e.agentId] = Date.parse(e.at) || Date.now(); }
-      else delete closedAt[e.agentId];
-      if (e.stage) flowStep(e.traceId || 'chat', e);
-      emitOffice('event', e);
-    } });
-    render();
-  }).catch(function(){});
-
   setInterval(function(){ document.getElementById('clock').textContent = new Date().toLocaleTimeString('pt-BR'); }, 1000);
   // Re-render periódico: a idade do último evento ("stale") muda com o tempo,
   // mesmo sem novos eventos chegando pelo SSE. Aproveita para podar done/error
@@ -747,15 +886,22 @@ const CAMPUS_HTML = `<!doctype html>
   var fltActive = document.getElementById('flt-only-active');
   if (fltActive) fltActive.addEventListener('change', function(){ filters.onlyActive = !!fltActive.checked; render(); });
   var fltWindow = document.getElementById('flt-window');
-  if (fltWindow) fltWindow.addEventListener('change', function(){ filters.windowMin = Number(fltWindow.value) || 0; render(); });
+  if (fltWindow) fltWindow.addEventListener('change', function(){ filters.windowMin = Number(fltWindow.value) || 0; aplicarProjeto(projetoAtual); });
+  var fltSim = document.getElementById('flt-simulated');
+  if (fltSim) fltSim.addEventListener('change', function(){ filters.includeSimulated = !!fltSim.checked; aplicarProjeto(projetoAtual); });
   // MON-006: filtro por PROJETO (o log é central e mistura projetos).
   var fltProject = document.getElementById('flt-project');
-  if (fltProject) {
-    fltProject.addEventListener('change', function(){ aplicarProjeto(fltProject.value); });
-    fetch('/api/projects').then(function(r){ return r.json(); }).then(function(d){
+  if (fltProject) fltProject.addEventListener('change', function(){ aplicarProjeto(fltProject.value); });
+  // MON-008: só projetos com evento visível (pasta temporária some sem "Mostrar simulação").
+  function recarregarProjetos(){
+    if (!fltProject) return;
+    fetch('/api/projects' + (filters.includeSimulated ? '?include=simulated' : '')).then(function(r){ return r.json(); }).then(function(d){
+      var atual = fltProject.value;
+      fltProject.innerHTML = '<option value="">todos</option>';
       (d.projects||[]).forEach(function(p){
         var o = document.createElement('option'); o.value = p; o.textContent = p; fltProject.appendChild(o);
       });
+      fltProject.value = atual;
     }).catch(function(){});
   }
 
@@ -766,8 +912,9 @@ const CAMPUS_HTML = `<!doctype html>
   var saved = null; try { saved = localStorage.getItem('harness.view'); } catch(e){}
   setView(qs.get('view') === 'technical' ? 'technical' : (qs.get('view') === 'office' ? 'office' : (saved || 'office')), false);
   if (qs.get('demo') === '1') setTimeout(runDemo, 600);
-  conectarSSE();
-  render();
+  if (qs.get('sim') === '1' && fltSim) { fltSim.checked = true; filters.includeSimulated = true; }
+  aplicarProjeto('');
+  setInterval(renderNow, 5000);
 })();
 </script>
 <script type="module">
@@ -952,11 +1099,31 @@ const CAMPUS_HTML = `<!doctype html>
       var desks = addDesks(g, x, z, st.accent);
       addProp(g, x, z, st.prop, st.accent);
       scene.add(g);
-      labelSprite(squad, st.accent, x, 2.75, z - roomSize/2 + 0.5);
-      rooms[squad] = { x: x, z: z, group: g, desks: desks, accent: st.accent, col: col, row: row };
+      // MON-008 CA-6: o rótulo fica DENTRO da própria sala, entre o quadro e as
+      // mesas (antes flutuava na parede do fundo e, em perspectiva, caía na sala
+      // de trás; na borda da frente a parede da sala seguinte o encobria).
+      var label = labelSprite(squad, st.accent, x, 1.0, z + 0.9, 5.2);
+      rooms[squad] = { x: x, z: z, group: g, desks: desks, accent: st.accent, col: col, row: row, pad: pad, edge: edge, label: label, floor: st.floor };
       return rooms[squad];
     }
     campus.getSquads().forEach(addRoom);
+    // MON-008 CA-6: destaque da sala sob o mouse (piso + borda + rótulo).
+    var salaDestacada = null;
+    function destacarSala(squad){
+      if (salaDestacada === squad) return;
+      if (salaDestacada && rooms[salaDestacada]) {
+        var r0 = rooms[salaDestacada];
+        r0.pad.material.color.setHex(r0.floor); r0.edge.material.opacity = 0.55; r0.label.scale.multiplyScalar(1 / 1.15);
+      }
+      salaDestacada = squad && rooms[squad] ? squad : null;
+      if (salaDestacada) {
+        var r1 = rooms[salaDestacada];
+        r1.pad.material.color.setHex(r1.accent).multiplyScalar(0.28); r1.edge.material.opacity = 1; r1.label.scale.multiplyScalar(1.15);
+      }
+      if (reduced) renderOnce();
+    }
+    window.__office = { rooms: function(){ return Object.keys(rooms).map(function(k){ var r = rooms[k]; return { squad: k, x: r.x, z: r.z, size: roomSize, labelX: r.label.position.x, labelZ: r.label.position.z }; }); },
+                        highlighted: function(){ return salaDestacada; }, highlight: destacarSala };
     function ensureRoom(squad){ if (!rooms[squad]) addRoom(squad); return rooms[squad]; }
 
     // ── personagens: avatar low-poly com acessorio por persona ─────────────
@@ -1039,7 +1206,8 @@ const CAMPUS_HTML = `<!doctype html>
       var ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 28),
         new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75, side: THREE.DoubleSide }));
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; group.add(ring);
-      var label = textSprite(e.persona || e.agentId, '#e8eefb', 2.6, 0.5); label.position.set(0, 2.08, 0); group.add(label);
+      var simulado = e.source && e.source !== 'real';
+      var label = textSprite((e.persona || e.agentId) + (simulado ? (e.source === 'test' ? ' · teste' : ' · simulação') : ''), simulado ? '#fde68a' : '#e8eefb', 2.6, 0.5); label.position.set(0, 2.08, 0); group.add(label);
       var plabel = textSprite('', '#7dd3fc', 1.5, 0.42); plabel.position.set(0, 1.78, 0); group.add(plabel);
 
       var offX = (used % 5 - 2) * 0.28;
@@ -1104,6 +1272,8 @@ const CAMPUS_HTML = `<!doctype html>
     function syncOffice(){
       var byId = campus.getById();
       Object.keys(byId).forEach(function(id){
+        // MON-008: meta do fluxo (flow@) e agente fora do filtro não viram avatar.
+        if (campus.isMeta(id) || !campus.visible(byId[id])) { if (agents[id]) removeAgent(id); return; }
         if (!agents[id]) makeAgent(byId[id]);
         applyPhase(id, byId[id]);
       });
@@ -1336,13 +1506,27 @@ const CAMPUS_HTML = `<!doctype html>
           var mins = Math.round(Math.max(0, Date.now() - Date.parse(e.at)) / 60000);
           if (isFinite(mins)) idade = mins >= 1 ? ' · há ' + mins + 'min' : ' · agora';
         }
-        tip.textContent = (e.persona || id) + ' — ' + (e.phase || '') + (e.model ? ' · ' + e.model : '') + idade + (e.error ? ' · ✗ ' + e.error : '');
+        tip.textContent = (e.persona || id) + ' — ' + (e.phase || '') + (e.model ? ' · ' + e.model : '') + (e.tool ? ' · ' + e.tool : '') + idade + (e.source && e.source !== 'real' ? ' · ' + (e.source === 'test' ? 'teste' : 'simulação') : '') + (e.error ? ' · ✗ ' + e.error : '');
         tip.style.display = 'block';
         tip.style.left = (ev.clientX - r.left + 14) + 'px';
         tip.style.top = (ev.clientY - r.top + 14) + 'px';
-      } else { lastHit = null; tip.style.display = 'none'; }
+        destacarSala((campus.getById()[id] || {}).squad);
+      } else {
+        lastHit = null; tip.style.display = 'none';
+        destacarSala(salaNoPonto(ev));
+      }
     });
-    canvas.addEventListener('pointerleave', function(){ tip.style.display = 'none'; });
+    canvas.addEventListener('pointerleave', function(){ tip.style.display = 'none'; destacarSala(null); });
+    // Sala sob o ponteiro: o piso de cada sala é um quadrado de lado roomSize.
+    function salaNoPonto(ev){
+      var r = canvas.getBoundingClientRect();
+      mouse.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+      mouse.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      var pads = Object.keys(rooms).map(function(k){ rooms[k].pad.userData.squad = k; return rooms[k].pad; });
+      var hit = raycaster.intersectObjects(pads, false)[0];
+      return hit ? hit.object.userData.squad : null;
+    }
 
     canvas.addEventListener('click', function(ev){
       var hit = pick(ev);
@@ -1354,6 +1538,9 @@ const CAMPUS_HTML = `<!doctype html>
           var p = a.group.position;
           moveCam(new THREE.Vector3(p.x + 3, 6.5, p.z + 7), new THREE.Vector3(p.x, 1.0, p.z), 0.7);
         }
+      } else {
+        var sala = salaNoPonto(ev);
+        if (sala) { destacarSala(sala); focusRoom(sala); }
       }
     });
 
@@ -1374,6 +1561,7 @@ const CAMPUS_HTML = `<!doctype html>
       if (kind === 'resize') resize();
       else if (kind === 'event') onEvent(payload);
       else if (kind === 'prune') removeAgent(payload);
+      else if (kind === 'clear') { Object.keys(agents).forEach(removeAgent); deskUse = {}; }
       else if (kind === 'select') { var a = agents[payload]; if (a) { var p = a.group.position; moveCam(new THREE.Vector3(p.x + 3, 6.5, p.z + 7), new THREE.Vector3(p.x, 1.0, p.z), 0.7); } }
       else if (kind === 'reset') resetCam();
       else if (kind === 'tour') toggleTour();

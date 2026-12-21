@@ -24,8 +24,9 @@ export function registerHookCommands(ops: Command): void {
     )
     .option('--cwd <path>', 'diretório do repositório (default: cwd)')
     .option('--provider <nome>', 'provedor declarado pelo adaptador (cline|kiro|claude)')
+    .option('--agent <nome>', 'agente nomeado que disparou o hook (provedores com hook por agente)')
     .option('--json', 'saída em JSON')
-    .action((evento: string, opts: { cwd?: string; json?: boolean; provider?: string }) => {
+    .action((evento: string, opts: { cwd?: string; json?: boolean; provider?: string; agent?: string }) => {
       const cwd = opts.cwd ? path.resolve(opts.cwd) : process.cwd();
 
       let payload: Record<string, unknown> = {};
@@ -36,7 +37,7 @@ export function registerHookCommands(ops: Command): void {
         payload = {}; // stdin vazio ou não-JSON: segue com o evento do argumento
       }
 
-      const saida = executarHook({ evento, payload, cwd, ...(opts.provider ? { provedor: opts.provider } : {}) });
+      const saida = executarHook({ evento, payload, cwd, ...(opts.provider ? { provedor: opts.provider } : {}), ...(opts.agent ? { agente: opts.agent } : {}) });
 
       if (opts.json) {
         process.stdout.write(`${JSON.stringify(saida)}\n`);

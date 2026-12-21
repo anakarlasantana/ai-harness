@@ -194,6 +194,7 @@ export function registerSpecCommand(parent: Command, env: AppEnv): Command {
           to: 'spec',
           state: 'approved',
           actor: 'harness',
+          approvedBy: 'gate de máquina (--auto)',
         });
         return;
       }
@@ -251,6 +252,7 @@ export function registerSpecCommand(parent: Command, env: AppEnv): Command {
         to: 'spec',
         state: 'approved',
         actor: 'human',
+        approvedBy: quem.por,
       });
 
       if (opts.json) {

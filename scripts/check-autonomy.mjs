@@ -19,6 +19,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// MON-007 CA-6: isola o monitor central (antes gravava flow@AUD-Y no log real).
+process.env.HARNESS_HOME ??= mkdtempSync(path.join(tmpdir(), 'harness-home-autonomy-'));
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = path.join(RAIZ, 'dist', 'index.js');
 const { autoAllowed } = await import(path.join(RAIZ, 'dist', 'spec', 'Autonomy.js'));

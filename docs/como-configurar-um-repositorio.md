@@ -51,6 +51,8 @@ Crie copiando de `.harness/context.json.example`. O que **não pode faltar**:
 | `verification.api.command` | (opcional) persona de API; fica fora do readiness |
 | `umbrella.providers` | os chats que o projeto usa: `["cline","kiro","claude","cursor","copilot"]` |
 | `umbrella.hooks` | `true` (default) = gera os adaptadores de hook de sessão |
+| `umbrella.defaultAgent` | agente padrão para provedor que só aplica hook a agente nomeado (Kiro CLI). Sem ele o `check` reprova |
+| `umbrella.importHooks` | hooks próprios do alvo (`version: v1`) que passam a rodar junto dos hooks do harness |
 | **`mcpServers` + `mcpTools`** | **sem isto a etapa `code` não tem ferramenta** — `toolCalls: 0`. Declare o servidor de filesystem com a raiz do repo e a whitelist por etapa (`code` pode ler/escrever; `plan`/`spec` só ler) |
 | `workspaceRoot` | a raiz absoluta (usada pelo `umbrella sync`) |
 
@@ -88,7 +90,9 @@ Nunca commite o `.env` (o `.gitignore` do projeto já o ignora).
 ## 4. A regra do guarda-chuva + o hook de sessão (gerados)
 
 ```bash
+ai ops kiro sync-agents --emit   # só com Kiro: os agentes precisam existir antes
 ai ops umbrella sync --emit
+ai ops umbrella check
 ```
 
 Gera:
@@ -96,7 +100,8 @@ Gera:
   `.clinerules/harness-roteamento.md`, `.cursor/rules/harness-roteamento.mdc`,
   `CLAUDE.md`, `.github/copilot-instructions.md`, `AGENTS.md`);
 - **os adaptadores de hook** (`.harness/hook.mjs` + `.clinerules/hooks/*`,
-  `.kiro/hooks/harness-sessao.*`, `.claude/settings.json` — ver
+  o campo `hooks` dos agentes do Kiro (`.kiro/agents/harness-*.json`) com o agente padrão em
+  `.kiro/settings/cli.json`, `.claude/settings.json` — ver
   [`hooks-de-sessao.md`](hooks-de-sessao.md)).
 
 Re-rodar é idempotente (marcadores/mesclagem). **Nunca edite** esses arquivos à mão.
@@ -128,7 +133,8 @@ Re-rodar é idempotente (marcadores/mesclagem). **Nunca edite** esses arquivos �
 | `ai ops doctor` avisa "Endpoint do ambiente ignorado" | o `context.json` fixa `kiro` e há `OPENAI_*` no ambiente; é esperado. Para usar o endpoint, mude o `provider` |
 | `mcpServers=0` no `--dry-run` | `.harness/context.json` sem `mcpServers` (ou JSON inválido — comentário/vírgula) |
 | `toolCalls: 0` e resposta com `<tool_calls>`/DSML em texto | provider sem tool-calling ou sem tools (`mcpTools` vazio para a etapa) |
-| nada aparece no dashboard enquanto interage no chat | falta `.clinerules/hooks/` (ou `.kiro/hooks/`, `.claude/settings.json`): rodar `ai ops umbrella sync --emit` |
+| nada aparece no dashboard enquanto interage no chat | falta o hook no lugar que o provedor lê: rodar `ai ops umbrella sync --emit` e `ai ops umbrella check` |
+| no Kiro CLI nada aparece mesmo com o `check` verde | a sessão está num agente sem hooks (ex.: `kiro_default`): declare `umbrella.defaultAgent`, rode o `sync` e abra sessão nova; `/hooks` no chat mostra o que carregou |
 | `umbrella check` reprova "provedor sem arquivo" | rodar `ai ops umbrella sync --emit` |
 | hook não dispara numa sessão já aberta | hooks são lidos no início da sessão — abra sessão nova |
 

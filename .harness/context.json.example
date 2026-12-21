@@ -44,6 +44,20 @@
   "testCommand": "npm test",
   "buildCommand": "npm run build",
 
+  // ── Guarda-chuva + hooks de sessão (`ai ops umbrella sync --emit`) ────────
+  // `providers`: os chats usados neste repositório. Cada um recebe a regra e,
+  // se tiver mecanismo de hook, o hook no lugar que ELE lê (ProviderHookTable).
+  // `defaultAgent`: obrigatório para provedor que só aplica hook a agente
+  // nomeado (Kiro CLI: o agente embutido não aceita hooks). O sync grava o
+  // agente padrão no formato do provedor (`.kiro/settings/cli.json`).
+  // `importHooks`: hooks próprios do alvo (JSON `version: v1`) que passam a
+  // rodar no mesmo destino dos hooks do harness, sem mudar a política deles.
+  "umbrella": {
+    "providers": ["kiro", "cline", "claude"],
+    "defaultAgent": "harness-orchestrator",
+    "importHooks": [".kiro/hooks/guard.json"]
+  },
+
   // ── Auditoria (`ai verify audit --impact|--plan|--branch|--run|--gate`) ────
   // Tudo aqui é OPCIONAL: sem declarar nada, o alvo continua auditável com os
   // defaults. Campo desconhecido dentro de `audit` é ERRO (o harness falha alto),

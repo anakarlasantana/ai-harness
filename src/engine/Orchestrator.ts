@@ -264,7 +264,7 @@ export class Orchestrator {
     const toolPhase: 'reading' | 'writing' = /^(read|grep|glob|search|list|find|get|fetch|view|ls|cat)/i.test(bareName)
       ? 'reading'
       : 'writing';
-    this.emitAgent(opts, { phase: toolPhase });
+    this.emitAgent(opts, { phase: toolPhase, tool: call.name });
 
     const approval = opts.registry.isToolApproved(serverName, bareName);
     if (!approval.approved) {
@@ -317,7 +317,7 @@ export class Orchestrator {
    */
   private emitAgent(
     opts: RunOptions,
-    partial: Pick<AgentEvent, 'phase'> & { parentId?: string | null; durationMs?: number; ok?: boolean; error?: string },
+    partial: Pick<AgentEvent, 'phase'> & { parentId?: string | null; durationMs?: number; ok?: boolean; error?: string; tool?: string },
   ): void {
     if (!opts.events) return;
     const traceId = opts.traceId ?? opts.task.id;
@@ -335,6 +335,9 @@ export class Orchestrator {
       // MON-003: posicao no escritorio 3D (sala = squad, mesa = persona).
       location: { room: opts.stage, desk: opts.persona },
       ...(opts.model ? { model: opts.model } : {}),
+      // MON-007: provedor do evento; provider de simulação vira `simulated` na classificação.
+      ...(opts.provider?.name ? { provider: opts.provider.name } : {}),
+      ...(partial.tool ? { tool: partial.tool } : {}),
       ...(partial.durationMs !== undefined ? { durationMs: partial.durationMs } : {}),
       ...(partial.ok !== undefined ? { ok: partial.ok } : {}),
       ...(partial.error ? { error: partial.error } : {}),
