@@ -155,7 +155,12 @@ export class KiroProvider implements LLMProvider {
 
   private completionViaCli(prompt: string, options?: CompletionOptions): ProviderResponse {
     const bin = this.binPath as string;
-    const args = ['chat', '--no-interactive', '-w', 'never'];
+    // Agente EXPLÍCITO: sem ele a chamada interna herda o `chat.defaultAgent` do
+    // workspace (ex.: o orquestrador com hooks de sessão) e cada etapa do harness
+    // vira uma "sessão de chat" — prompt do orquestrador misturado ao da etapa,
+    // hooks do alvo rodando a cada chamada e eventos falsos no monitor. O
+    // harness já monta o prompt e emite os eventos da etapa.
+    const args = ['chat', '--no-interactive', '-w', 'never', '--agent', kiroInternalAgent()];
     if (options?.model) args.push('--model', options.model);
     // `--effort` é o que separa "mesmo modelo, custo baixo" de "mesmo modelo,
     // custo alto". Sem repassar, o effort da tabela do alvo morria no contrato.
@@ -331,4 +336,9 @@ function tryParseToolCallJson(text: string): ToolCall[] | null {
 
   const single = toCall(obj, 0);
   return single ? [single] : null;
+}
+
+/** Agente das chamadas internas do harness (default: o embutido, sem hooks). */
+export function kiroInternalAgent(): string {
+  return process.env.HARNESS_KIRO_AGENT?.trim() || 'kiro_default';
 }
