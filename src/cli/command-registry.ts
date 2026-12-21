@@ -443,7 +443,9 @@ async function runStage(args: RunStageArgs): Promise<void> {
     // MON-001/MON-006: telemetria do monitor interativo (0 crédito; JSONL SSOT).
     // CENTRALIZADO: grava no monitor do harness (qualquer projeto) + espelho.
     events: new EventBus(defaultEventLogPath(env.cwd), { centralCwd: env.cwd }),
-    traceId: flags.demand ?? taskId,
+    // A demanda (fluxo no monitor) é a spec; `--demand` é o TIPO (User Story,
+    // Ticket…) e virava traceId "User Story" para toda demanda daquele tipo.
+    traceId: flags.spec ?? taskId,
   };
 
   const inicioEtapa = new Date().toISOString();
@@ -451,7 +453,7 @@ async function runStage(args: RunStageArgs): Promise<void> {
   // MON-004: transição de etapa — a persona "sai" da sala anterior e "entra"
   // na sala desta etapa. Emitido no EventBus (mesmo JSONL do monitor) para o
   // escritório 3D animar a travessia e a timeline da demanda.
-  const flowTraceId = flags.demand ?? taskId;
+  const flowTraceId = flags.spec ?? taskId;
   const transition = nextStageTransition(env.cwd, flowTraceId, stage);
   const emitStage = (state: 'start' | 'done' | 'blocked'): void => {
     try {
