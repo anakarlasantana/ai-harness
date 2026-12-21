@@ -187,7 +187,8 @@ export function agentModelOf(cwd: string, provider: string | undefined, agent: s
     const raw = JSON.parse(
       fs.readFileSync(path.join(cwd, spec.destination.dir, `${agent}.json`), 'utf8'),
     ) as { model?: unknown };
-    return typeof raw.model === 'string' && raw.model !== 'auto' ? raw.model : undefined;
+    // `auto` também é informação: o provedor escolhe o modelo a cada turno.
+    return typeof raw.model === 'string' && raw.model ? raw.model : undefined;
   } catch {
     return undefined;
   }
