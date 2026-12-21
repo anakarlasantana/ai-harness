@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
-import { listKiroSpecs, readKiroSpec } from './KiroSpec.js';
+import { listKiroSpecs, parseHeader, readKiroSpec, reposDaLinha, type KiroDemandType, type KiroSpecDocument } from './KiroSpec.js';
 
 /**
  * Spec de uma feature: `spec/<ID>-<slug>/requisito.md`.
@@ -137,6 +137,43 @@ export function openSpec(cwd: string, pasta: string): SpecDocument {
   return readSpecDocument(pasta);
 }
 
+
+const TIPOS_DEMANDA: KiroDemandType[] = ['Improvement', 'User Story', 'Ticket', 'Incident'];
+
+/**
+ * Lê a spec de uma demanda nos DOIS formatos e devolve a forma que o briefing e
+ * a validação usam: Kiro (`requirements.md`) ou harness (`requisito.md`, com
+ * front YAML). Antes o briefing só lia `requirements.md` e falhava com ENOENT
+ * em toda spec criada por `ai spec new`.
+ *
+ * Do front do harness: `id`, `tipo`, `titulo`, `repos`; as tasks filhas saem
+ * de `[Papel] 12345` ou `#12345 [Papel]` no front ou no corpo.
+ */
+export function readDemandSpec(pasta: string): KiroSpecDocument {
+  if (fs.existsSync(path.join(pasta, 'requirements.md'))) return readKiroSpec(pasta);
+  const doc = readSpecDocument(pasta);
+  const textoFront = Object.entries(doc.front).map(([k, v]) => `${k}: ${v}`).join('\n');
+  const texto = `${textoFront}\n${doc.corpo}`;
+  const kiro = parseHeader(doc.corpo);
+  const filhas = new Map<string, string>();
+  for (const m of texto.matchAll(/\[([A-Za-zÀ-ÿ]+)\]\s*#?(\d{3,})/g)) filhas.set(m[2] ?? '', m[1] ?? '');
+  for (const m of texto.matchAll(/#(\d{3,})\s*\[([A-Za-zÀ-ÿ]+)\]/g)) filhas.set(m[1] ?? '', m[2] ?? '');
+  const tipo = TIPOS_DEMANDA.find((t) => t.toLowerCase() === String(doc.front.tipo ?? '').toLowerCase());
+  return {
+    dir: pasta,
+    arquivo: doc.arquivo,
+    header: {
+      demandType: tipo ?? kiro.demandType,
+      workItemId: doc.front.id ? String(doc.front.id) : kiro.workItemId,
+      title: doc.front.titulo ? String(doc.front.titulo) : kiro.title,
+      repos: doc.front.repos ? reposDaLinha(String(doc.front.repos)) : kiro.repos,
+      childCards: [...filhas].filter(([id]) => id).map(([id, role]) => ({ id, role })),
+      sprint: doc.front.sprint ? String(doc.front.sprint) : kiro.sprint,
+    },
+    corpo: texto,
+    criterios: doc.criterios.map((c) => ({ ...c, requisito: Number(/^CA-(\d+)/.exec(c.id)?.[1] ?? 0) })),
+  };
+}
 
 export function writeSpecDocument(spec: SpecDocument): void {
   // A spec do Kiro é propriedade do Kiro: o harness lê, nunca reescreve.

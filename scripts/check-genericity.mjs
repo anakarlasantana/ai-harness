@@ -29,6 +29,7 @@ const ok = (nome, condicao, detalhe = '') => {
  * um nome novo aparecer num workspace, entra aqui — e o check passa a protegê-lo.
  */
 const PROIBIDOS = [
+  'sin.',
   'sin.backend',
   'sin.frontend',
   'sin.sql',
@@ -74,7 +75,9 @@ for (const arquivo of arquivos) {
     const codigo = emCodigo(linha);
     if (codigo.trim().length === 0) return;
     for (const p of PROIBIDOS) {
-      if (codigo.includes(p)) vazamentos.push(`${rel}:${i + 1} — "${p}"`);
+      // Também a forma escapada em regex (`sin\\.`): foi assim que dois vazamentos passaram.
+      const escapado = p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (codigo.includes(p) || (escapado !== p && codigo.includes(escapado))) vazamentos.push(`${rel}:${i + 1} — "${p}"`);
     }
   });
 }

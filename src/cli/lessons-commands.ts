@@ -20,7 +20,7 @@ import {
 } from '../core/CostReport.js';
 import { KiroAgentSync, validateKiroAgents } from '../context/KiroAgentSync.js';
 import { buildDemandContext } from '../spec/DemandContext.js';
-import { readKiroSpec } from '../spec/KiroSpec.js';
+import { readDemandSpec } from '../spec/SpecDocument.js';
 import { buildDemandBriefing, findSpecPath } from '../spec/DemandBriefing.js';
 import { EvidenceCollector } from '../engine/EvidenceCollector.js';
 import { buildLaudo, type CriterionVerdict } from '../spec/LaudoReport.js';
@@ -248,19 +248,19 @@ export function registerLessonsCommands(ops: Command): void {
       const local = LocalContextLoader.load(process.cwd());
       const cfg = local.config as {
         workspaceRoot?: string;
-        demands?: { types?: Record<string, unknown> };
+        demands?: { types?: Record<string, unknown>; ado?: Record<string, unknown> };
       };
       const raiz = cfg.workspaceRoot ?? process.cwd();
 
       const specPath = opts.spec ?? findSpecPath(raiz, id);
-      const spec = specPath ? readKiroSpec(path.dirname(path.join(raiz, specPath))) : null;
+      const spec = specPath ? readDemandSpec(path.dirname(path.join(raiz, specPath))) : null;
 
       const ctx = buildDemandContext({
         workItemType: (spec?.header.demandType as string) ?? 'Desconhecido',
         workItemId: id,
         title: spec?.header.title,
         children: spec?.header.childCards.map((c) => ({ id: c.id, title: `[${c.role}]` })) ?? [],
-        config: { types: (cfg.demands?.types ?? {}) as never },
+        config: { types: (cfg.demands?.types ?? {}) as never, ado: (cfg.demands?.ado ?? {}) as never },
       });
 
       if (!spec) {
@@ -292,13 +292,13 @@ export function registerLessonsCommands(ops: Command): void {
       const local = LocalContextLoader.load(process.cwd());
       const cfg = local.config as {
         workspaceRoot?: string;
-        demands?: { types?: Record<string, unknown> };
+        demands?: { types?: Record<string, unknown>; ado?: Record<string, unknown> };
         e2e?: { evidenceDir?: string };
       };
       const raiz = cfg.workspaceRoot ?? process.cwd();
 
       const specPath = findSpecPath(raiz, id);
-      const spec = specPath ? readKiroSpec(path.dirname(path.join(raiz, specPath))) : null;
+      const spec = specPath ? readDemandSpec(path.dirname(path.join(raiz, specPath))) : null;
       const repos = opts.repo ?? (cfg.demands ? [] : []);
 
       const ctx = buildDemandContext({
@@ -306,7 +306,7 @@ export function registerLessonsCommands(ops: Command): void {
         workItemId: id,
         title: spec?.header.title,
         children: spec?.header.childCards.map((c) => ({ id: c.id, title: `[${c.role}]` })) ?? [],
-        config: { types: (cfg.demands?.types ?? {}) as never },
+        config: { types: (cfg.demands?.types ?? {}) as never, ado: (cfg.demands?.ado ?? {}) as never },
       });
 
       const alvos = repos.length > 0

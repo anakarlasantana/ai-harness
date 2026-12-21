@@ -249,7 +249,7 @@ async function cheapContextFor(
   // com termo em comum e evita vazar para toda task.
   let baseline: string | undefined;
   try {
-    const repo = repoFromFiles(arquivos);
+    const repo = repoFromFiles(arquivos, Object.keys((cfg as { repos?: Record<string, unknown> }).repos ?? {}));
     const store = new KnownBaselineStore(cwd, {
       dir: cfg.baseline?.dir,
       indexPath: cfg.baseline?.index,
@@ -272,11 +272,14 @@ async function cheapContextFor(
   return { knowledge, graph, lessons, baseline, map };
 }
 
-/** Repo de uma task: primeiro segmento de um caminho `sin.frontend/...`. */
-function repoFromFiles(arquivos: string[]): string | undefined {
+/**
+ * Repo de uma task: primeiro segmento do caminho quando ele é um repo que o
+ * alvo declara em `repos` (o harness não conhece nome de repositório).
+ */
+function repoFromFiles(arquivos: string[], reposDeclarados: string[]): string | undefined {
   for (const a of arquivos) {
     const seg = a.split('/')[0];
-    if (seg && /^(sin\.|kanban|app)/i.test(seg)) return seg;
+    if (seg && reposDeclarados.includes(seg)) return seg;
   }
   return undefined;
 }

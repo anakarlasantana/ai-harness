@@ -64,7 +64,7 @@ export function registerPlanCommand(parent: Command, env: AppEnv): Command {
       const risco = evaluatePlanRisk(plano);
 
       if (opts.json) {
-        console.log(JSON.stringify({ id: registro.front.id, sha: plano.sha, risco, ...dor }, null, 2));
+        console.log(JSON.stringify({ id: registro.front.id, sha: plano.sha, arquivo: plano.arquivo, tarefas: plano.tarefas, risco, ...dor }, null, 2));
         return;
       }
 

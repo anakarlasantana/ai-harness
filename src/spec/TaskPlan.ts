@@ -29,10 +29,20 @@ export interface TaskPlanModel {
   existe: boolean;
 }
 
+const ARQUIVOS_DA_SPEC = new Set(['requisito.md', 'requirements.md', 'design.md', 'desenho.md', 'tasks.md', 'tarefas.md', 'plano-de-teste.md']);
+
 const PADRAO_TESTE = /(^e2e\/)|(\/__tests__\/)|(\.spec\.[jt]sx?$)|(\.test\.[jt]sx?$)/;
 
+/**
+ * Arquivos de plano aceitos, em ordem: o do harness (`tarefas.md`, gramática de
+ * uma linha) e o do Kiro (`tasks.md`, checklist `- [ ] **T-n — …**`). Ler só o
+ * primeiro fazia todo plano escrito no Kiro "não existir" para `plan verify`.
+ */
+export const PLAN_FILES = ['tarefas.md', 'tasks.md'] as const;
+
 export function parseTaskPlan(pasta: string): TaskPlanModel {
-  const arquivo = path.join(pasta, 'tarefas.md');
+  const arquivo =
+    PLAN_FILES.map((f) => path.join(pasta, f)).find((f) => fs.existsSync(f)) ?? path.join(pasta, PLAN_FILES[0]);
 
   if (!fs.existsSync(arquivo)) {
     return { arquivo, tarefas: [], sha: '', existe: false };
@@ -45,6 +55,7 @@ export function parseTaskPlan(pasta: string): TaskPlanModel {
     const tarefa = lerLinha(linha);
     if (tarefa) tarefas.push(tarefa);
   }
+  if (tarefas.length === 0) tarefas.push(...lerChecklist(texto));
 
   return {
     arquivo,
@@ -52,6 +63,45 @@ export function parseTaskPlan(pasta: string): TaskPlanModel {
     sha: createHash('sha256').update(texto).digest('hex'),
     existe: true,
   };
+}
+
+/**
+ * Checklist do Kiro: `- [ ] **T-n — título.** texto…` com continuação indentada.
+ * Infere o que dá para inferir sem inventar: `cobre` = CA-n citados no item;
+ * `escopo` = caminhos entre crases; `fronteira` = teste se todo o escopo é
+ * teste, produto se nenhum é, `?` se mistura; `wave` = ordem no arquivo (o
+ * checklist é sequencial), salvo `wave: n` explícito.
+ */
+function lerChecklist(texto: string): PlanTask[] {
+  const blocos: string[] = [];
+  for (const linha of texto.split('\n')) {
+    if (/^\s*- \[[ xX]\]\s+\*\*T-\d+/.test(linha)) blocos.push(linha);
+    else if (blocos.length && /^\s{2,}\S/.test(linha)) blocos[blocos.length - 1] += ` ${linha.trim()}`;
+    else if (blocos.length && linha.trim() === '') blocos.push('');
+  }
+  return blocos
+    .filter(Boolean)
+    // Tarefa declarada "(sem código)" (spike, documentação) não entra no plano de execução.
+    .filter((bloco) => !/\(sem c[óo]digo\)/i.test(bloco))
+    .map((bloco, i) => {
+      const id = /\*\*(T-\d+)/.exec(bloco)?.[1] ?? '';
+      // Os próprios arquivos da spec (citados como referência) não são escopo.
+      const caminhos = [...bloco.matchAll(/`([^`\s]+)`/g)]
+        .map((m) => m[1] ?? '')
+        .filter((c) => /\//.test(c) || /\.[a-z]{2,4}$/i.test(c))
+        .filter((c) => !ARQUIVOS_DA_SPEC.has(path.basename(c)));
+      const testes = caminhos.filter((c) => PADRAO_TESTE.test(c));
+      const explicita = /wave:\s*(\d+)/i.exec(bloco);
+      return {
+        id,
+        escopo: [...new Set(caminhos)],
+        fronteira: caminhos.length === 0 ? '?' : testes.length === caminhos.length ? 'teste' : testes.length === 0 ? 'produto' : '?',
+        cobre: [...new Set([...bloco.matchAll(/\bCA-\d+(?:\.\d+)?\b/g)].map((m) => m[0]))],
+        wave: explicita ? Number(explicita[1]) : i + 1,
+        depende: [],
+      } satisfies PlanTask;
+    })
+    .filter((t) => t.id);
 }
 
 function lerLinha(linha: string): PlanTask | null {
@@ -98,7 +148,7 @@ export function validateTaskPlan(
   const bloqueios: string[] = [];
   const avisos: string[] = [];
 
-  if (!plano.existe) return { bloqueios: ['`tarefas.md` não existe'], avisos };
+  if (!plano.existe) return { bloqueios: [`nenhum plano (${PLAN_FILES.join(' ou ')}) na spec`], avisos };
   if (plano.tarefas.length === 0) bloqueios.push('nenhuma tarefa (T-n) declarada');
 
   const ids = new Set(plano.tarefas.map((t) => t.id));
@@ -107,7 +157,13 @@ export function validateTaskPlan(
 
   for (const t of plano.tarefas) {
     if (t.escopo.length === 0) bloqueios.push(`${t.id}: sem \`escopo:\``);
-    if (t.fronteira === '?') bloqueios.push(`${t.id}: \`fronteira:\` deve ser produto ou teste`);
+    if (t.fronteira === '?') {
+      bloqueios.push(
+        t.escopo.length
+          ? `${t.id}: mistura produto e teste no mesmo escopo — separe (o teste que falha antes vem numa tarefa própria)`
+          : `${t.id}: \`fronteira:\` deve ser produto ou teste`,
+      );
+    }
     if (t.cobre.length === 0) bloqueios.push(`${t.id}: sem \`cobre:\` (critério nenhum)`);
     if (t.wave < 1) bloqueios.push(`${t.id}: \`wave:\` ausente ou inválida`);
 

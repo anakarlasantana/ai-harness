@@ -68,6 +68,20 @@ export function readKiroSpec(dir: string): KiroSpecDocument {
     criterios: parseKiroCriteria(texto),
   };
 }
+/**
+ * Nomes de repositório numa linha `**Repos:** a, b`. Genérico: aceita o nome
+ * entre crases ou qualquer token com `.`, `-` ou `_` (forma de nome de repo),
+ * sem conhecer nenhum repositório.
+ */
+export function reposDaLinha(linha: string): string[] {
+  const entreCrases = [...linha.matchAll(/`([\w.-]+)`/g)].map((m) => m[1] ?? '');
+  if (entreCrases.length) return entreCrases.filter(Boolean);
+  return linha
+    .split(/[\s,;|]+/)
+    .map((t) => t.replace(/^[(\[]+|[)\].:]+$/g, ''))
+    .filter((t) => /^[A-Za-z0-9][\w-]*[.\-_][\w.-]+$/.test(t));
+}
+
 /** Cabeçalho: tipo da demanda, work item, repos, cards filhos e sprint. */
 export function parseHeader(texto: string): KiroSpecHeader {
   const cabecalho = texto.split('\n## ')[0] ?? texto;
@@ -77,7 +91,7 @@ export function parseHeader(texto: string): KiroSpecHeader {
     workItemId: firstMatch(cabecalho, /^\*\*(?:Improvement|HU|User Story|Ticket|Incident|Hist[óo]ria):\*\*\s*#?(\d+)/im),
     title: parseTitle(cabecalho),
     repos: [...cabecalho.matchAll(/\*\*Repos?:?\*\*\s*([^\n]+)/g)]
-      .flatMap((m) => (m[1] ?? '').match(/sin\.[a-z]+/g) ?? [])
+      .flatMap((m) => reposDaLinha(m[1] ?? ''))
       .filter((repo, indice, todos) => todos.indexOf(repo) === indice),
     childCards: [...cabecalho.matchAll(/#(\d+)\s*\[([A-Za-zÀ-ÿ]+)\]/g)].map((m) => ({
       id: m[1] ?? '',
