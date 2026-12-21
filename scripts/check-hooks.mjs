@@ -68,6 +68,12 @@ for (const nome of [
 }
 ok('gerou .kiro/hooks/harness-sessao.json', existsSync(path.join(ws, '.kiro', 'hooks', 'harness-sessao.json')));
 ok('gerou .kiro/hooks/harness-sessao.sh', existsSync(path.join(ws, '.kiro', 'hooks', 'harness-sessao.sh')));
+{
+  // O JSON passa inicio|prompt|fim: o script tem de mapear cada um (não só session_start).
+  const sh = readFileSync(path.join(ws, '.kiro', 'hooks', 'harness-sessao.sh'), 'utf8');
+  ok('Kiro .sh mapeia prompt → user_prompt_submit', /prompt\) EVENTO=user_prompt_submit/.test(sh));
+  ok('Kiro .sh mapeia fim → agent_end', /fim\) EVENTO=agent_end/.test(sh));
+}
 ok('gerou .claude/settings.json com hooks', existsSync(path.join(ws, '.claude', 'settings.json')));
 ok('hook do Cline é executável', (statSync(path.join(ws, '.clinerules', 'hooks', 'TaskStart')).mode & 0o111) !== 0);
 

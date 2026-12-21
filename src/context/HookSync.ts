@@ -168,7 +168,13 @@ function renderKiroScript(evento: string): string {
     'set -uo pipefail',
     'RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"',
     'cd "$RAIZ" || exit 0',
-    `exec node "${HARNESS_HOOK}" ${evento} kiro < /dev/null 2>/dev/null || true`,
+    '# O action.command do JSON passa inicio|prompt|fim; cada um vira o evento normalizado.',
+    'case "${1:-inicio}" in',
+    '  prompt) EVENTO=user_prompt_submit ;;',
+    '  fim) EVENTO=agent_end ;;',
+    `  *) EVENTO=${evento} ;;`,
+    'esac',
+    `exec node "${HARNESS_HOOK}" "$EVENTO" kiro < /dev/null 2>/dev/null || true`,
     '',
   ].join('\n');
 }
