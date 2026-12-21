@@ -68,6 +68,13 @@ export interface HookPlan {
 /** O script canônico que os hooks chamam (roda `ai ops hook <evento>`). */
 export const HARNESS_HOOK = '.harness/hook.mjs';
 
+/**
+ * Comandos que o harness importou para os agentes no último sync. Sem esse
+ * registro, tirar um arquivo de `importHooks` deixaria o comando no agente para
+ * sempre (o merge o trataria como hook de outro dono).
+ */
+export const IMPORTED_HOOKS_STATE = '.harness/state/imported-hooks.json';
+
 /** Provedores com mecanismo de hook (os outros: só regra). */
 export const PROVIDERS_WITH_HOOK = providersWithHook();
 
@@ -242,8 +249,9 @@ export function mergeAgentHooks(
   agentJson: Record<string, unknown>,
   bloco: Record<string, AgentHookEntry[]>,
   importados: Record<string, AgentHookEntry[]> = {},
+  importadosAntes: string[] = [],
 ): Record<string, unknown> {
-  const comandosImportados = new Set(Object.values(importados).flat().map((e) => e.command));
+  const comandosImportados = new Set([...Object.values(importados).flat().map((e) => e.command), ...importadosAntes]);
   const atuais = (agentJson.hooks && typeof agentJson.hooks === 'object' && !Array.isArray(agentJson.hooks)
     ? agentJson.hooks
     : {}) as Record<string, unknown>;
@@ -300,6 +308,12 @@ export class HookSync {
     }
     if (this.config.defaultAgent) nomes.unshift(this.config.defaultAgent);
     return [...new Set(nomes)];
+  }
+
+  /** Comandos importados no sync anterior (para remover o que saiu de `importHooks`). */
+  private importadosAntes(): string[] {
+    const atual = lerJson(path.join(this.cwd, IMPORTED_HOOKS_STATE));
+    return Array.isArray(atual?.commands) ? (atual.commands as unknown[]).filter((c): c is string => typeof c === 'string') : [];
   }
 
   private importados(dest: AgentConfigDestination): Record<string, AgentHookEntry[]> {
@@ -369,6 +383,7 @@ export class HookSync {
           );
         }
         const importados = this.importados(dest);
+        const antes = this.importadosAntes();
         for (const agent of this.namedAgents(dest)) {
           const rel = `${dest.dir}/${agent}.json`;
           const atual = lerJson(path.join(this.cwd, rel));
@@ -382,8 +397,17 @@ export class HookSync {
           files.push({
             provider,
             path: rel,
-            content: `${JSON.stringify(mergeAgentHooks(atual, bloco, importados), null, 2)}\n`,
+            content: `${JSON.stringify(mergeAgentHooks(atual, bloco, importados, antes), null, 2)}\n`,
             merge: true,
+          });
+        }
+        const comandos = [...new Set(Object.values(importados).flat().map((e) => e.command))].sort();
+        if (comandos.length || antes.length) {
+          files.push({
+            provider,
+            path: IMPORTED_HOOKS_STATE,
+            content: `${JSON.stringify({ commands: comandos }, null, 2)}\n`,
+            merge: antes.length > 0,
           });
         }
         if (this.config.defaultAgent) {

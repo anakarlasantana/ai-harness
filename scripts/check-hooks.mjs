@@ -108,6 +108,13 @@ ok('kiro: removeu .kiro/hooks/harness-sessao.* (destino que o Kiro CLI não lê)
 ok('kiro: hook próprio do alvo continua no lugar', existsSync(path.join(ws, '.kiro', 'hooks', 'guarda.json')));
 runCli(['ops', 'umbrella', 'sync', '--emit'], { cwd: ws });
 ok('kiro: 2º sync não duplica hooks', (lerAgente('harness-code').hooks.preToolUse ?? []).length === 2);
+// Tirar um arquivo de importHooks remove o comando dos agentes (não vira "hook de outro dono").
+contexto({ ...UMBRELLA, importHooks: [] });
+runCli(['ops', 'umbrella', 'sync', '--emit'], { cwd: ws });
+ok('kiro: hook retirado de importHooks sai dos agentes', !JSON.stringify(lerAgente('harness-code').hooks).includes('bash guarda.sh'));
+contexto(UMBRELLA);
+runCli(['ops', 'umbrella', 'sync', '--emit'], { cwd: ws });
+ok('kiro: hook reimportado volta', JSON.stringify(lerAgente('harness-code').hooks.preToolUse ?? []).includes('bash guarda.sh'));
 // Validação pelo próprio provedor, quando o binário existe na máquina.
 const kiroBin = spawnSync('sh', ['-c', 'command -v kiro-cli'], { encoding: 'utf8' }).stdout.trim();
 if (kiroBin) {
