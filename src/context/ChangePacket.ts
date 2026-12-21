@@ -1,0 +1,110 @@
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import type { SpecCriterion } from '../spec/SpecDocument.js';
+
+/**
+ * ChangePacket — o pacote de evidência de uma etapa de julgamento.
+ *
+ * POR QUE existe: na US 70691 (21/12/2026), `ai build review 72194 --dry-run`
+ * mandava ao modelo um pedido VAZIO ("Stack não identificada", raiz do
+ * workspace, nenhum diff, nenhum critério). O revisor teria de descobrir tudo
+ * sozinho — caro e sem garantia de olhar o que mudou. Etapa de julgamento
+ * recebe do harness, de forma determinística (0 crédito), o que julgar: os
+ * critérios da spec com a prova declarada e o diff do repositório.
+ *
+ * Genérico: o repositório vem do contrato (`repos.<nome>.path`); nada de nome
+ * de produto. Teto de caracteres por arquivo e total para caber no contexto.
+ */
+
+export interface ChangePacketInput {
+  /** pasta do repositório a julgar. */
+  repoDir: string;
+  repoName: string;
+  specId?: string;
+  criterios?: SpecCriterion[];
+  /** teto total do patch (caracteres). */
+  maxChars?: number;
+  /** teto por arquivo (caracteres). */
+  maxPerFile?: number;
+}
+
+export interface ChangePacket {
+  text: string;
+  files: string[];
+  truncated: boolean;
+}
+
+function git(dir: string, args: string[]): string {
+  const r = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8', timeout: 30_000, maxBuffer: 32 * 1024 * 1024 });
+  return r.status === 0 ? r.stdout : '';
+}
+
+/** Arquivos alterados (staged, não staged, novos), com o estado. */
+function alterados(dir: string): { file: string; state: string }[] {
+  const linhas = git(dir, ['status', '--porcelain=v1', '--untracked-files=all']).split('\n').filter(Boolean);
+  return linhas.map((l) => ({ state: l.slice(0, 2).trim() || '?', file: l.slice(3).replace(/^.* -> /, '') }));
+}
+
+export function buildChangePacket(input: ChangePacketInput): ChangePacket {
+  const maxChars = input.maxChars ?? 60_000;
+  const maxPerFile = input.maxPerFile ?? 12_000;
+  const linhas: string[] = [];
+  let truncated = false;
+
+  if (input.specId) {
+    linhas.push(`## Spec ${input.specId} — critérios a julgar`);
+    for (const c of input.criterios ?? []) {
+      linhas.push(`- **${c.id}** — ${c.texto.replace(/\s+/g, ' ').trim()}`);
+      linhas.push(`  prova declarada: ${c.prova ? `\`${c.prova}\`` : '**nenhuma**'}`);
+    }
+    linhas.push('');
+  }
+
+  const arquivos = alterados(input.repoDir);
+  const branch = git(input.repoDir, ['branch', '--show-current']).trim();
+  const head = git(input.repoDir, ['rev-parse', '--short', 'HEAD']).trim();
+  linhas.push(`## Diff de \`${input.repoName}\` (branch \`${branch || '?'}\` @ ${head || '?'}, staged + não staged + novos)`);
+  if (arquivos.length === 0) {
+    linhas.push('_nenhuma alteração pendente no repositório_');
+    return { text: linhas.join('\n'), files: [], truncated };
+  }
+  linhas.push('', '| estado | arquivo |', '| :--- | :--- |');
+  for (const a of arquivos) linhas.push(`| ${a.state} | \`${a.file}\` |`);
+  linhas.push('');
+
+  let usado = 0;
+  for (const a of arquivos) {
+    let patch = git(input.repoDir, ['diff', 'HEAD', '--', a.file]);
+    if (!patch && (a.state === '??' || a.state === 'A')) {
+      try {
+        const conteudo = fs.readFileSync(path.join(input.repoDir, a.file), 'utf8');
+        patch = conteudo.includes('\u0000') ? '(binário)' : `+++ novo arquivo\n${conteudo}`;
+      } catch {
+        patch = '(ilegível)';
+      }
+    }
+    if (patch.length > maxPerFile) {
+      patch = `${patch.slice(0, maxPerFile)}\n… (cortado: ${patch.length - maxPerFile} caracteres; leia o arquivo se precisar)`;
+      truncated = true;
+    }
+    if (usado + patch.length > maxChars) {
+      linhas.push(`### \`${a.file}\`\n_(fora do pacote por limite de tamanho — leia o arquivo)_`);
+      truncated = true;
+      continue;
+    }
+    usado += patch.length;
+    linhas.push(`### \`${a.file}\``, '```diff', patch.trimEnd(), '```');
+  }
+
+  return { text: linhas.join('\n'), files: arquivos.map((a) => a.file), truncated };
+}
+
+/** Pasta do repositório pelo contrato (`repos.<nome>.path`, relativo ao cwd ou absoluto). */
+export function repoDirOf(cwd: string, repos: Record<string, unknown>, nome: string): string | undefined {
+  const cfg = repos[nome] as { path?: unknown } | undefined;
+  const p = typeof cfg?.path === 'string' ? cfg.path : nome;
+  const dir = path.isAbsolute(p) ? p : path.join(cwd, p);
+  return fs.existsSync(dir) ? dir : undefined;
+}

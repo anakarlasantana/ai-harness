@@ -59,7 +59,9 @@ import { registerPlanCommand } from './plan-commands.js';
 import { checkCodeGates } from '../spec/CodeGateCheck.js';
 import { applyAutoApproval } from '../spec/HumanApproval.js';
 import { autoAllowed } from '../spec/Autonomy.js';
-import { findSpec, readSpecDocument } from '../spec/SpecDocument.js';
+import { findSpec, readDemandSpec, readSpecDocument } from '../spec/SpecDocument.js';
+import { buildChangePacket, repoDirOf } from '../context/ChangePacket.js';
+import { resolveDemandRepo } from '../audit/RepoResolver.js';
 import { registerSpecCommand } from './spec-commands.js';
 
 export interface CommonFlags {
@@ -75,6 +77,10 @@ export interface CommonFlags {
   auto?: boolean;
   /** AUD-009: tipo de demanda (Ticket/Incident/User Story/Improvement) para `agents.byDemand`. */
   demand?: string;
+  /** Etapa de julgamento: spec cujos critérios entram no pacote de evidência. */
+  spec?: string;
+  /** Etapa de julgamento: repositório (de `repos`) cujo diff entra no pacote. */
+  repo?: string;
 }
 
 interface Session {
@@ -122,6 +128,44 @@ function createMcpManager(session: Session): McpManager {
     return area ? filterMapByArea(map, area) : map;
   });
   return mcp;
+}
+
+/**
+ * Pacote de evidência de uma etapa de julgamento (0 crédito): critérios da spec
+ * e diff do repositório da demanda, resolvido como na auditoria (flag →
+ * tasks filhas → texto da spec). Sem repo resolvido, falha alto: julgar sem
+ * diff é exatamente o defeito que o pacote corrige.
+ */
+function judgmentPacket(cwd: string, flags: CommonFlags): string {
+  const local = LocalContextLoader.load(cwd);
+  const cfg = local.config as {
+    repos?: Record<string, unknown>;
+    demands?: { ado?: { defaultRepoByPrefix?: Record<string, string | null> } };
+  };
+  const spec = flags.spec ? findSpec(cwd, flags.spec) : undefined;
+  const demanda = spec ? readDemandSpec(spec.dir) : undefined;
+  const decisao = resolveDemandRepo({
+    root: cwd,
+    ...(flags.repo ? { flag: flags.repo } : {}),
+    defaultRepoByPrefix: cfg.demands?.ado?.defaultRepoByPrefix ?? {},
+    declaredRepos: Object.keys(cfg.repos ?? {}),
+    childRoles: demanda?.header.childCards.map((c) => c.role) ?? [],
+    specDir: spec?.dir ?? null,
+  });
+  const repo = decisao.repo ?? undefined;
+  const dir = repo ? repoDirOf(cwd, cfg.repos ?? {}, repo) : undefined;
+  if (!repo || !dir) {
+    throw new Error(
+      `não sei qual repositório julgar${flags.spec ? ` para a spec ${flags.spec}` : ''}: passe --repo <nome> (um de: ${Object.keys(cfg.repos ?? {}).join(', ') || 'nenhum declarado em repos'})`,
+    );
+  }
+  const pacote = buildChangePacket({
+    repoDir: dir,
+    repoName: repo,
+    ...(spec ? { specId: String(spec.front.id ?? flags.spec), criterios: spec.criterios } : {}),
+  });
+  log.info(`pacote de evidência: ${repo} (${decisao.source}) · ${pacote.files.length} arquivo(s)${pacote.truncated ? ' · cortado' : ''}${spec ? ` · ${spec.criterios.length} critério(s)` : ''}`);
+  return pacote.text;
 }
 
 function withStackHint(env: AppEnv, text: string): string {
@@ -721,20 +765,25 @@ ${session.assembler.buildSpecialistPrompt(agentPath)}`,
     async (...params: unknown[]): Promise<void> => {
       const opts = params[params.length - 2] as CommonFlags;
       const taskId = params[0] as string;
-      const text = textArgName ? (params[1] as string) : defaultText;
+      let text = textArgName ? (params[1] as string) : defaultText;
       const memory = new ExecutionMemory(env.cwd);
+      // Etapa de julgamento com --spec/--repo: o harness monta o pacote de
+      // evidência (critérios + diff) em vez de mandar um pedido vazio ao modelo.
+      const pacote = opts.spec || opts.repo ? judgmentPacket(env.cwd, opts) : undefined;
+      if (pacote) text = `${pacote}\n\n${text || `Julgue a mudança acima na etapa ${stage}.`}`.trim();
       await runStage({
         env,
         flags: opts,
         stage,
         taskId,
         userText: text,
-        ensureTask: requiresTask
-          ? () => memory.require(taskId)
-          : () =>
-              memory.update(taskId, (t) => {
-                if (!t.description) t.description = text;
-              }),
+        ensureTask:
+          requiresTask && !pacote
+            ? () => memory.require(taskId)
+            : () =>
+                memory.update(taskId, (t) => {
+                  if (!t.description) t.description = opts.spec ? `${stage} da spec ${opts.spec}` : text.slice(0, 200);
+                }),
       });
     };
 
@@ -842,14 +891,18 @@ ${session.assembler.buildSpecialistPrompt(agentPath)}`,
         .option('--auto', 'com --spec: aprova a spec pelo gate de máquina se autonomy.enabled (sem pausa humana)')
         .description('Implementa (developer + TDD) — exige spec aprovada'),
     ).action(hCode);
+  const withPacket = (cmd: Command): Command =>
+    cmd
+      .option('--spec <id>', 'critérios desta spec entram no pacote de evidência')
+      .option('--repo <nome>', 'diff deste repositório (de `repos`) entra no pacote (default: o da spec)');
   const asReview = (cmd: Command): Command =>
-    addCommon(cmd.argument('<taskId>').description('Revisão em 5 eixos (code-reviewer + security + arch)'))
+    addCommon(withPacket(cmd.argument('<taskId>').description('Revisão em 5 eixos (code-reviewer + security + arch)')))
       .action(hStage('review'));
   const asSimplify = (cmd: Command): Command =>
-    addCommon(cmd.argument('<taskId>').description('Simplifica sem mudar comportamento'))
+    addCommon(withPacket(cmd.argument('<taskId>').description('Simplifica sem mudar comportamento')))
       .action(hStage('simplify'));
   const asShip = (cmd: Command): Command =>
-    addCommon(cmd.argument('<taskId>').description('Checklist de pré-lançamento (go/no-go)'))
+    addCommon(withPacket(cmd.argument('<taskId>').description('Checklist de pré-lançamento (go/no-go)')))
       .action(hStage('ship'));
   const asConstraints = (cmd: Command): Command =>
     addCommon(cmd.argument('<taskId>').description('Define a barra de qualidade do projeto'))
