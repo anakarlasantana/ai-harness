@@ -24,6 +24,10 @@ export interface ChangePacketInput {
   repoName: string;
   specId?: string;
   criterios?: SpecCriterion[];
+  /** pasta da spec: as decisões de desenho entram no pacote (o que é intencional). */
+  specDir?: string;
+  /** teto do trecho de desenho (caracteres). */
+  maxDesign?: number;
   /** teto total do patch (caracteres). */
   maxChars?: number;
   /** teto por arquivo (caracteres). */
@@ -60,6 +64,27 @@ export function buildChangePacket(input: ChangePacketInput): ChangePacket {
       linhas.push(`  prova declarada: ${c.prova ? `\`${c.prova}\`` : '**nenhuma**'}`);
     }
     linhas.push('');
+  }
+
+  // Decisões de desenho: sem elas o revisor aponta como defeito o que a spec
+  // pediu (US 70691: "FAB acima do overlay com tour concluído" era o §6 do design).
+  const desenho = input.specDir
+    ? ['design.md', 'desenho.md'].map((f) => path.join(input.specDir as string, f)).find((f) => fs.existsSync(f))
+    : undefined;
+  if (desenho) {
+    const maxDesign = input.maxDesign ?? 16_000;
+    let texto = fs.readFileSync(desenho, 'utf8');
+    if (texto.length > maxDesign) {
+      texto = `${texto.slice(0, maxDesign)}\n… (cortado; leia ${path.basename(desenho)} se precisar)`;
+      truncated = true;
+    }
+    linhas.push(
+      `## Decisões de desenho (\`${path.basename(desenho)}\` da spec)`,
+      'Comportamento descrito aqui é intencional: só aponte como defeito se o código divergir do desenho ou de um critério; se discordar do desenho, diga como risco, separado dos defeitos.',
+      '',
+      texto.trim(),
+      '',
+    );
   }
 
   const arquivos = alterados(input.repoDir);

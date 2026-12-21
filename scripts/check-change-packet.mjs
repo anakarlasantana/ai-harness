@@ -52,12 +52,14 @@ const pCheio = buildChangePacket({ repoDir: repo, repoName: 'loja-web' });
 ok('pacote traz o patch do staged e do não staged', pCheio.text.includes('+export const a = 2;') && pCheio.text.includes('+export const b = 2;'));
 ok('teto por arquivo corta e marca', p.truncated && /cortado/.test(p.text));
 
+writeFileSync(path.join(spec, 'design.md'), '# Desenho\n\n6. **FAB.** sobe acima do overlay com a modal aberta (intencional).\n');
 const r = spawnSync(process.execPath, [CLI, 'build', 'review', 'T-1', '--spec', '9100', '--dry-run'], { cwd: ws, encoding: 'utf8' });
 const saida = `${r.stdout}${r.stderr}`;
 ok('review --spec --dry-run roda', r.status === 0, saida.slice(-300));
 ok('repo resolvido pela task filha do contrato', /pacote de evidência: loja-web \(child-card\)/.test(saida), saida.slice(0, 300));
 ok('critérios e prova declarada no pedido ao modelo', saida.includes('**CA-1**') && saida.includes('`unit:loja-web/a.spec.ts`') && /CA-2[^\n]*\n\s+prova declarada: \*\*nenhuma\*\*/.test(saida));
 ok('diff no pedido ao modelo', saida.includes('+export const a = 2;'));
+ok('decisões de desenho da spec no pedido, marcadas como intencionais', saida.includes('## Decisões de desenho') && saida.includes('sobe acima do overlay') && /intencional/.test(saida));
 
 writeFileSync(path.join(ws, '.harness', 'context.json'), JSON.stringify({ provider: 'kiro', repos: {} }));
 const sem = spawnSync(process.execPath, [CLI, 'build', 'review', 'T-1', '--spec', '9100', '--dry-run'], { cwd: ws, encoding: 'utf8' });

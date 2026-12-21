@@ -162,7 +162,7 @@ function judgmentPacket(cwd: string, flags: CommonFlags): string {
   const pacote = buildChangePacket({
     repoDir: dir,
     repoName: repo,
-    ...(spec ? { specId: String(spec.front.id ?? flags.spec), criterios: spec.criterios } : {}),
+    ...(spec ? { specId: String(spec.front.id ?? flags.spec), criterios: spec.criterios, specDir: spec.dir } : {}),
   });
   log.info(`pacote de evidência: ${repo} (${decisao.source}) · ${pacote.files.length} arquivo(s)${pacote.truncated ? ' · cortado' : ''}${spec ? ` · ${spec.criterios.length} critério(s)` : ''}`);
   return pacote.text;
