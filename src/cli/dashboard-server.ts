@@ -1063,8 +1063,11 @@ const CAMPUS_HTML = `<!doctype html>
       var g = c.getContext('2d');
       g.font = '700 52px ui-sans-serif, system-ui, sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillStyle = '#' + color.toString(16).padStart(6, '0');
-      g.shadowColor = g.fillStyle; g.shadowBlur = 18;
+      var cc = typeof color === 'number' ? color : 0x1e293b;
+      var r0 = (cc >> 16) & 255, g0 = (cc >> 8) & 255, b0 = cc & 255;
+      r0 = Math.round(r0 * 0.45); g0 = Math.round(g0 * 0.45); b0 = Math.round(b0 * 0.45);
+      g.fillStyle = 'rgb(' + r0 + ',' + g0 + ',' + b0 + ')';
+      g.shadowColor = 'rgba(255,255,255,.85)'; g.shadowBlur = 8;
       g.fillText(String(text).toUpperCase(), 256, 50);
       var tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
       var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
@@ -1075,14 +1078,14 @@ const CAMPUS_HTML = `<!doctype html>
     }
 
     function addWalls(g, x, z, accent){
-      var wallMat = new THREE.MeshStandardMaterial({ color: 0x0d1528, roughness: 0.92, metalness: 0.05 });
+      var wallMat = new THREE.MeshStandardMaterial({ color: 0xf3f6fb, roughness: 0.9, metalness: 0.0 });
       var back = new THREE.Mesh(new THREE.BoxGeometry(roomSize - 0.6, 1.9, 0.18), wallMat);
       back.position.set(x, 0.95, z - roomSize/2 + 0.35); g.add(back);
       var left = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.9, roomSize - 0.6), wallMat);
       left.position.set(x - roomSize/2 + 0.35, 0.95, z); g.add(left);
       var strip = new THREE.Mesh(new THREE.BoxGeometry(roomSize - 0.9, 0.07, 0.07), new THREE.MeshBasicMaterial({ color: accent }));
       strip.position.set(x, 1.82, z - roomSize/2 + 0.5); g.add(strip);
-      var win = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.0), new THREE.MeshBasicMaterial({ color: 0x1e3a5f, transparent: true, opacity: 0.75 }));
+      var win = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.0), new THREE.MeshBasicMaterial({ color: 0xbfe3ff, transparent: true, opacity: 0.9 }));
       win.position.set(x + roomSize/2 - 3.2, 1.05, z - roomSize/2 + 0.46); g.add(win);
       var frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(3.2, 1.0, 0.02)), new THREE.LineBasicMaterial({ color: accent }));
       frame.position.copy(win.position); g.add(frame);
@@ -1173,7 +1176,7 @@ const CAMPUS_HTML = `<!doctype html>
       // MON-008 CA-6: o rótulo fica DENTRO da própria sala, entre o quadro e as
       // mesas (antes flutuava na parede do fundo e, em perspectiva, caía na sala
       // de trás; na borda da frente a parede da sala seguinte o encobria).
-      var label = labelSprite(squad, st.accent, x, 1.0, z + 0.9, 5.2);
+      var label = labelSprite(squad, st.accent, x, 2.7, z + 0.9, 7.5);
       rooms[squad] = { x: x, z: z, group: g, desks: desks, accent: st.accent, col: col, row: row, pad: pad, edge: edge, label: label, floor: st.floor };
       return rooms[squad];
     }
@@ -1194,7 +1197,8 @@ const CAMPUS_HTML = `<!doctype html>
       if (reduced) renderOnce();
     }
     window.__office = { rooms: function(){ return Object.keys(rooms).map(function(k){ var r = rooms[k]; return { squad: k, x: r.x, z: r.z, size: roomSize, labelX: r.label.position.x, labelZ: r.label.position.z }; }); },
-                        highlighted: function(){ return salaDestacada; }, highlight: destacarSala };
+                        highlighted: function(){ return salaDestacada; }, highlight: destacarSala,
+                        agents: function(){ return Object.keys(agents).map(function(k){ var a = agents[k]; return { id: k, phase: a.phase, x: a.group.position.x, y: a.group.position.y, z: a.group.position.z, vis: a.group.visible, scale: a.group.scale.x, children: a.group.children.length }; }); } };
     function ensureRoom(squad){ if (!rooms[squad]) addRoom(squad); return rooms[squad]; }
 
     // ── personagens: avatar low-poly com acessorio por persona ─────────────
@@ -1265,6 +1269,8 @@ const CAMPUS_HTML = `<!doctype html>
       var desk = room.desks[used % room.desks.length];
       deskUse[squad] = used + 1;
       var group = new THREE.Group();
+      // MON-011: avatar visivel na isometrica — escala maior e cor viva.
+      group.scale.set(1.7, 1.7, 1.7);
       var baseColor = personaColor(e.persona);
       var mat = new THREE.MeshStandardMaterial({ color: baseColor.getHex(), roughness: 0.5, metalness: 0.15 });
       var accentMat = new THREE.MeshStandardMaterial({ color: baseColor.getHex(), emissive: baseColor.getHex(), emissiveIntensity: 0.35, roughness: 0.4 });
