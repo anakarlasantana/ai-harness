@@ -26,6 +26,8 @@ export interface AutonomousSnapshot {
   executed: number;
   awaitingRetest: number;
   laudoFresh: boolean;
+  packageRequired: boolean;
+  packageFresh: boolean;
   gateOk: boolean;
   published: boolean;
   verdict: VerdictResult;
@@ -46,6 +48,9 @@ export interface SnapshotInput {
   blockedPriorities?: string[];
   unverifiedBlocksApproval?: boolean;
   maxRounds?: number;
+  /** Pacote de QA: exigido pelo alvo e em dia? (calculado por quem conhece o layout). */
+  packageRequired?: boolean;
+  packageFresh?: boolean;
 }
 
 /** Comprime "pass"/"fail"/"inconclusivo" num balanço de bugs aguardando reteste. */
@@ -123,6 +128,8 @@ export function evaluateAutonomous(input: SnapshotInput): AutonomousSnapshot {
     executed,
     awaitingRetest: awaiting,
     laudoFresh,
+    packageRequired: input.packageRequired ?? false,
+    packageFresh: input.packageFresh ?? true,
     gateOk,
     published,
     state: verdict.state,
@@ -141,6 +148,8 @@ export function evaluateAutonomous(input: SnapshotInput): AutonomousSnapshot {
     executed,
     awaitingRetest: awaiting,
     laudoFresh,
+    packageRequired: input.packageRequired ?? false,
+    packageFresh: input.packageFresh ?? true,
     gateOk,
     published,
     verdict,

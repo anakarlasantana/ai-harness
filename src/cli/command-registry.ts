@@ -53,7 +53,7 @@ import { registerUmbrellaCommands } from './umbrella-commands.js';
 import { registerHookCommands } from './hook-commands.js';
 import { registerFixCommand } from './fix-commands.js';
 import { registerProofsCommand } from './verify-proofs-commands.js';
-import { registerApiCommand, registerE2ECommand, runE2ECommand } from './verify-commands.js';
+import { registerApiCommand, registerDocsCommand, registerE2ECommand, runE2ECommand } from './verify-commands.js';
 import { registerAuditCommand } from './audit-commands.js';
 import { registerPlanCommand } from './plan-commands.js';
 import { checkCodeGates } from '../spec/CodeGateCheck.js';
@@ -63,6 +63,8 @@ import { findSpec, readDemandSpec, readSpecDocument } from '../spec/SpecDocument
 import { buildChangePacket, repoDirOf } from '../context/ChangePacket.js';
 import { resolveDemandRepo } from '../audit/RepoResolver.js';
 import { registerSpecCommand } from './spec-commands.js';
+import { runFastCheck, renderFastCheck, type FastCheckPolicy } from '../verify/FastCheck.js';
+import { resolveAuditContract } from '../audit/AuditContract.js';
 
 export interface CommonFlags {
   provider?: ProviderKind;
@@ -635,6 +637,28 @@ export function registerCommands(program: Command, env: AppEnv): void {
       userText: instrucao,
       ensureTask: () => memory.require(taskId),
     });
+
+    // Keep quality left: o defeito barato aparece aqui, não na auditoria (0 crédito).
+    const cfgLocal = LocalContextLoader.load(env.cwd).config as {
+      verification?: { fastCheck?: FastCheckPolicy };
+      audit?: unknown;
+    };
+    const rapido = cfgLocal.verification?.fastCheck;
+    if (rapido?.enabled && !opts.dryRun) {
+      const auditoria = resolveAuditContract(cfgLocal.audit);
+      const resultado = await runFastCheck({
+        root: env.cwd,
+        policy: rapido,
+        baseBranches: auditoria.baseBranches ?? ['develop'],
+        weakened: auditoria.weakened,
+        only: opts.repo ? [opts.repo] : undefined,
+      });
+      console.log(renderFastCheck(resultado));
+      await memory.appendQaFeedback(taskId, renderFastCheck(resultado).slice(0, 2000));
+      if (!resultado.ok) {
+        throw new Error(`etapa code não fechou: ${resultado.problems.length} problema(s) no check rápido (corrija e rode de novo)`);
+      }
+    }
   };
 
   const hRework = async (taskId: string, feedback: string, opts: CommonFlags): Promise<void> => {
@@ -960,6 +984,7 @@ ${session.assembler.buildSpecialistPrompt(agentPath)}`,
 
   registerE2ECommand(verify, env);
   registerApiCommand(verify, env);
+  registerDocsCommand(verify, env);
   registerAuditCommand(verify);
   registerProofsCommand(verify, env);
   registerFixCommand(program, env);

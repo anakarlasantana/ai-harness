@@ -163,8 +163,12 @@ const comInconclusivo = deriveStateDecision({ cases: [{ ct: 'CT-001', status: 'i
 ok('inconclusivo não é aprovado pleno', comInconclusivo.decision !== 'approved', comInconclusivo.decision);
 ok('inconclusivo vira approved_with_restrictions', comInconclusivo.decision === 'approved_with_restrictions', comInconclusivo.decision);
 ok(
-  'alvo pode tratar inconclusivo como bloqueio',
-  deriveStateDecision({ cases: [{ ct: 'CT-001', status: 'inconclusivo' }], unverifiedBlocksApproval: true }).decision === 'changes_required',
+  'política ligada: inconclusivo é ressalva, não changes_required (mesma leitura do laudo)',
+  deriveStateDecision({ cases: [{ ct: 'CT-001', status: 'inconclusivo' }], unverifiedBlocksApproval: true }).decision === 'approved_with_restrictions',
+);
+ok(
+  'política desligada: inconclusivo não impede aprovação',
+  deriveStateDecision({ cases: [{ ct: 'CT-001', status: 'inconclusivo' }], unverifiedBlocksApproval: false }).decision === 'approved',
 );
 
 const todosPass = deriveStateDecision({ cases: [{ ct: 'CT-001', status: 'pass' }] });

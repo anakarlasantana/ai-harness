@@ -11,6 +11,7 @@ import { buildDigest, causaDoFalha } from '../engine/e2e/EvidenceDigest.js';
 import { E2EDeclarationSchema, type E2EDeclaration, type E2EStep } from '../engine/e2e/types.js';
 import { ExecutionMemory } from '../memory/ExecutionMemory.js';
 import { describeHits, scanConflictMarkers } from '../verify/ConflictMarkerScan.js';
+import { evaluateDocLinks, renderDocLinks } from '../verify/DocLinks.js';
 import { emitStageEvent, nextStageTransition, rememberStage } from '../core/AgentEvent.js';
 
 /**
@@ -154,6 +155,24 @@ async function runReadiness(args: RunReadinessArgs): Promise<void> {
   const { cwd, local, memory, taskId, run, commit } = args;
   const stack = detectStack(cwd, local.config);
   const command = stack.readinessCmd ?? stack.testCmd;
+
+  // Portão barato: regra que cita caminho/agente inexistente (doc-gardening, 0 crédito).
+  const docLinks = (local.config as { verification?: { docLinks?: { enabled?: boolean } } }).verification?.docLinks;
+  if (docLinks?.enabled) {
+    const quebrados = evaluateDocLinks(cwd, docLinks as Parameters<typeof evaluateDocLinks>[1]);
+    if (quebrados.length > 0) {
+      await memory.upsertTestRun(taskId, {
+        ...run,
+        command: 'doc-links',
+        status: 'failed',
+        finishedAt: new Date().toISOString(),
+        steps: [{ name: 'doc-links', status: 'failed', durationMs: 0, detail: `${quebrados.length} referência(s) quebrada(s)` }],
+        headline: `documentação com ${quebrados.length} referência(s) quebrada(s)`,
+      });
+      await memory.setStatus(taskId, 'qa-failed');
+      throw new Error(renderDocLinks(quebrados));
+    }
+  }
 
   // Portão barato antes do comando do alvo: marcador de conflito em arquivo
   // alterado é falha objetiva (achado na US 70691: stash pop aninhado staged).
@@ -436,6 +455,29 @@ function verdict(args: VerdictArgs): void {
 }
 
 /** `ai verify api` — persona de API (L1): roda o comando que o alvo declarou. */
+/** `ai verify docs`: regra que cita caminho ou agente inexistente (doc-gardening, 0 crédito). */
+export function registerDocsCommand(parent: Command, env: AppEnv): void {
+  parent
+    .command('docs')
+    .description('Confere se as regras citam só caminhos e agentes que existem (verification.docLinks)')
+    .option('--dir <path>', 'diretório do alvo (default: cwd)')
+    .option('--json', 'saída em JSON')
+    .action((opts: { dir?: string; json?: boolean }) => {
+      const cwd = opts.dir ? path.resolve(opts.dir) : env.cwd;
+      const cfg = (LocalContextLoader.load(cwd).config as { verification?: { docLinks?: Record<string, unknown> } }).verification?.docLinks;
+      const politica = {
+        scan: ['AGENTS.md'],
+        ignore: [],
+        ignorePrefixes: ['~/', '/tmp/', 'http://', 'https://'],
+        ...(cfg ?? {}),
+      } as Parameters<typeof evaluateDocLinks>[1];
+      const gaps = evaluateDocLinks(cwd, politica);
+      if (opts.json) console.log(JSON.stringify(gaps, null, 2));
+      else console.log(renderDocLinks(gaps));
+      if (gaps.length > 0) process.exitCode = 1;
+    });
+}
+
 export function registerApiCommand(parent: Command, env: AppEnv): void {
   parent
     .command('api')

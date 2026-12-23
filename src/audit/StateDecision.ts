@@ -121,12 +121,13 @@ export function deriveStateDecision(input: StateDecisionInput): StateDecisionRes
   // `bloqueado-por-dado` também não é aprovação: falta massa, não passou.
   const inconclusivos = cases.filter((c) => c.status === 'inconclusivo' || c.status === 'bloqueado-por-dado');
   if (inconclusivos.length > 0) {
-    // Inconclusivo não é aprovação: é aprovação com ressalva, salvo se o alvo
-    // declarar que inconclusivo bloqueia tudo.
-    const bloqueia = input.unverifiedBlocksApproval ?? false;
+    // Mesma leitura de `decideAudit` (o laudo): a política impede aprovação PLENA, então
+    // inconclusivo é ressalva; `false` declara que não impede. Nunca vira changes_required:
+    // isso é para falha confirmada (antes cada motor lia a política de um jeito — HU 70691).
+    const naoImpede = input.unverifiedBlocksApproval === false;
     return {
       ...base,
-      decision: bloqueia ? 'changes_required' : 'approved_with_restrictions',
+      decision: naoImpede ? 'approved' : 'approved_with_restrictions',
       hasEvidence: true,
       missing: [],
       reason: `${inconclusivos.length} caso(s) sem verificação conclusiva: ${inconclusivos.map((c) => c.ct).join(', ')}`,

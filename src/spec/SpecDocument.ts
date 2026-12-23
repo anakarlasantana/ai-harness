@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { listKiroSpecs, parseHeader, readKiroSpec, reposDaLinha, type KiroDemandType, type KiroSpecDocument } from './KiroSpec.js';
+import { harnessSpecDir, harnessSpecDirRel, KIRO_SPEC_DIR } from './SpecPaths.js';
 
 /**
  * Spec de uma feature: `spec/<ID>-<slug>/requisito.md`.
@@ -202,8 +203,8 @@ export function appendHistory(spec: SpecDocument, linha: string): void {
 }
 
 /** Specs do alvo, ordenadas por id. Inclui `spec/` (harness) e `.kiro/specs` (Kiro). */
-export function listSpecs(cwd: string): { id: string; estado: string; slug: string; source: SpecSource }[] {
-  const out: { id: string; estado: string; slug: string; source: SpecSource }[] = [];
+export function listSpecs(cwd: string): { id: string; estado: string; slug: string; source: SpecSource; dir?: string }[] {
+  const out: { id: string; estado: string; slug: string; source: SpecSource; dir?: string }[] = [];
 
   for (const kiro of listKiroSpecs(cwd)) {
     const header = readKiroSpec(kiro.dir).header;
@@ -212,10 +213,11 @@ export function listSpecs(cwd: string): { id: string; estado: string; slug: stri
       estado: 'em-revisao',
       slug: kiro.slug,
       source: 'kiro',
+      dir: kiro.dir,
     });
   }
 
-  const dir = path.join(cwd, 'spec');
+  const dir = harnessSpecDir(cwd);
   let entradas: fs.Dirent[] = [];
 
   try {
@@ -229,6 +231,8 @@ export function listSpecs(cwd: string): { id: string; estado: string; slug: stri
 
     const arquivo = path.join(dir, entrada.name, 'requisito.md');
     if (!fs.existsSync(arquivo)) continue;
+    // Pasta com os dois formatos: vale o do Kiro, já listado acima (openSpec também o prefere).
+    if (out.some((o) => o.source === 'kiro' && o.slug === entrada.name)) continue;
 
     const front = readSpecDocument(path.join(dir, entrada.name)).front;
 
@@ -251,12 +255,11 @@ export function findSpec(cwd: string, id: string): SpecDocument {
 
   if (!alvo) {
     throw new Error(
-      `spec ${id} não encontrada em spec/ ou .kiro/specs/. Disponíveis: ${disponiveis.map((s) => s.id).join(', ') || '(nenhuma)'}`,
+      `spec ${id} não encontrada em ${harnessSpecDirRel(cwd)}/ ou ${KIRO_SPEC_DIR}/. Disponíveis: ${disponiveis.map((s) => s.id).join(', ') || '(nenhuma)'}`,
     );
   }
 
-  const base = alvo.source === 'kiro' ? path.join(cwd, '.kiro', 'specs') : path.join(cwd, 'spec');
-  return openSpec(cwd, path.join(base, alvo.slug));
+  return openSpec(cwd, alvo.dir ?? path.join(harnessSpecDir(cwd), alvo.slug));
 }
 
 

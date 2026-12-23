@@ -7,7 +7,7 @@
  *     execução 100%, aprovação 90%, REPROVADA (nunca "100% verde com falha");
  *  2. CT obrigatório não executado → PENDENTE (não é pass nem ressalva);
  *  3. achado P0/P1 → REPROVADA mesmo com todos os CTs pass;
- *  4. inconclusivo → PENDENTE; com `unverifiedBlocksApproval` → REPROVADA;
+ *  4. inconclusivo → PENDENTE (nunca REPROVADA: isso é falha confirmada); `false` aprova;
  *  5. requisito sem cenário → bloqueio;
  *  6. mutação negativa: um único `pass` sem executar todos → não aprova.
  */
@@ -64,7 +64,17 @@ const inconclusivoStrict = evaluateAuditVerdict({
   planCases: [{ ct: 'CT-001', status: 'pass' }, { ct: 'CT-002', status: 'inconclusivo' }],
   unverifiedBlocksApproval: true,
 });
-ok('unverifiedBlocksApproval => inconclusivo vira REPROVADA', inconclusivoStrict.state === 'REPROVADA', inconclusivoStrict.state);
+ok('unverifiedBlocksApproval => inconclusivo fica PENDENTE (não REPROVADA)', inconclusivoStrict.state === 'PENDENTE', inconclusivoStrict.state);
+const inconclusivoLivre = evaluateAuditVerdict({
+  planCases: [{ ct: 'CT-001', status: 'pass' }, { ct: 'CT-002', status: 'inconclusivo' }],
+  unverifiedBlocksApproval: false,
+});
+ok('unverifiedBlocksApproval:false => inconclusivo não impede aprovação', inconclusivoLivre.state === 'APROVADA', inconclusivoLivre.state);
+const falhaComInconclusivo = evaluateAuditVerdict({
+  planCases: [{ ct: 'CT-001', status: 'fail' }, { ct: 'CT-002', status: 'inconclusivo' }],
+  unverifiedBlocksApproval: false,
+});
+ok('mutação: falha confirmada continua REPROVADA mesmo com a política desligada', falhaComInconclusivo.state === 'REPROVADA', falhaComInconclusivo.state);
 
 // ── 5. requisito sem cenário => bloqueio ───────────────────────────────────
 const req = evaluateAuditVerdict({

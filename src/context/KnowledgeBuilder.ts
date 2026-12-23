@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { log } from '../core/logger.js';
 import type { KnowledgeConfig, KnowledgeEntry } from './KnowledgeRouter.js';
+import { harnessSpecDir } from '../spec/SpecPaths.js';
 
 /**
  * KnowledgeBuilder — gera o `knowledge/` do alvo a partir do grafo (AST) e
@@ -270,8 +271,8 @@ interface VocabularioItem {
 function coletarVocabulario(cwd: string): VocabularioItem[] {
   const itens: VocabularioItem[] = [];
 
-  // Specs: .kiro/specs/<id-slug>/requisito.md → `titulo:` + arquivos citados.
-  const specsDir = path.join(cwd, '.kiro', 'specs');
+  // Specs: <specDir>/<id-slug>/requisito.md → `titulo:` + arquivos citados.
+  const specsDir = harnessSpecDir(cwd);
   try {
     for (const d of fs.readdirSync(specsDir)) {
       const req = path.join(specsDir, d, 'requisito.md');

@@ -75,6 +75,11 @@ writeFileSync(
 );
 const comRessalva = readCaseResults(dirRessalva);
 ok('A: pass com ressalva é REBAIXADO para inconclusivo', resultFor('CT-001', comRessalva).status === 'inconclusivo', resultFor('CT-001', comRessalva).status);
+const { ressalvaNaNota } = await import(path.join(RAIZ, 'dist', 'audit', 'CaseResults.js'));
+ok('A2: "sem instrumentação" não é ressalva (negação declarada)', ressalvaNaNota('Reteste sem instrumentação: Voltar do navegador') === false);
+ok('A2: "nenhum mock" não é ressalva', ressalvaNaNota('nenhum mock, banco real') === false);
+ok('A2 mutação: instrumentação afirmada continua ressalva', ressalvaNaNota('provado com instrumentação I-1') === true);
+ok('A2 mutação: negação de uma não esconde outra ressalva', ressalvaNaNota('sem instrumentação, mas ⚠️ não verificado no escuro') === true);
 ok('A: pass sem ressalva continua pass', resultFor('CT-002', comRessalva).status === 'pass');
 rmSync(dirRessalva, { recursive: true, force: true });
 

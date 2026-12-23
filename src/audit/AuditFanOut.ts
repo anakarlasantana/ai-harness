@@ -111,7 +111,48 @@ export function renderAgentReport(outcome: AuditAgentOutcome, id: string): strin
   return `${cabecalho}${outcome.texto ?? ''}\n`;
 }
 
-/** Grava um `<persona>.md` por especialista e devolve os arquivos escritos. */
+/**
+ * Instrução anexada à tarefa de cada especialista: o relatório termina com os achados em JSON.
+ * Prosa não entra no portão; o bloco estruturado entra (pirâmide de Tan: o que se mede é dado).
+ */
+export const FINDINGS_BLOCK_INSTRUCTION = [
+  'Ao final, OBRIGATORIAMENTE, inclua um bloco de código com a linguagem `achados` contendo um array JSON.',
+  'Cada item: {"prioridade":"P0|P1|P2|P3","arquivo":"caminho","linha":123,"descricao":"..."}.',
+  'P0 = crítico (quebra, segurança, perda de dado); P1 = importante; P2 = melhoria; P3 = sugestão.',
+  'Sem achados: o bloco com `[]`. Nada depois do bloco.',
+].join(' ');
+
+export interface ReviewFinding {
+  prioridade: string;
+  arquivo?: string;
+  linha?: number;
+  descricao: string;
+}
+
+/** Extrai o ÚLTIMO bloco ```achados``` (ou ```json``` com array) do texto do especialista. */
+export function extractFindingsBlock(texto: string): { ok: true; findings: ReviewFinding[] } | { ok: false; error: string } {
+  const blocos = [...texto.matchAll(/```(achados|json)\s*\n([\s\S]*?)```/g)];
+  const ultimo = blocos.filter((b) => b[1] === 'achados').at(-1) ?? blocos.at(-1);
+  if (!ultimo) return { ok: false, error: 'relatório sem bloco ```achados``` (JSON)' };
+
+  try {
+    const dado: unknown = JSON.parse(ultimo[2]!.trim());
+    if (!Array.isArray(dado)) return { ok: false, error: 'bloco ```achados``` não é um array JSON' };
+    const findings = dado
+      .filter((x): x is Record<string, unknown> => typeof x === 'object' && x !== null)
+      .map((x) => ({
+        prioridade: String(x.prioridade ?? x.priority ?? '').toUpperCase(),
+        arquivo: typeof x.arquivo === 'string' ? x.arquivo : typeof x.file === 'string' ? x.file : undefined,
+        linha: typeof x.linha === 'number' ? x.linha : typeof x.line === 'number' ? x.line : undefined,
+        descricao: String(x.descricao ?? x.description ?? ''),
+      }));
+    return { ok: true, findings };
+  } catch (e) {
+    return { ok: false, error: `bloco de achados com JSON inválido: ${(e as Error).message}` };
+  }
+}
+
+/** Grava um `<persona>.md` (e o `<persona>.achados.json` extraído) por especialista. */
 export function writeAgentReports(dir: string, id: string, outcomes: AuditAgentOutcome[]): string[] {
   fs.mkdirSync(dir, { recursive: true });
   const escritos: string[] = [];
@@ -119,8 +160,85 @@ export function writeAgentReports(dir: string, id: string, outcomes: AuditAgentO
     const arquivo = path.join(dir, `${o.persona}.md`);
     fs.writeFileSync(arquivo, renderAgentReport(o, id), 'utf8');
     escritos.push(arquivo);
+    if (o.status === 'ok') {
+      const extraido = extractFindingsBlock(o.texto ?? '');
+      fs.writeFileSync(path.join(dir, `${o.persona}.achados.json`), `${JSON.stringify(extraido, null, 2)}\n`, 'utf8');
+    }
   }
   return escritos;
+}
+
+/** Pasta de relatórios mais recente da demanda (`<ID>-agentes-<data>`), ou null. */
+export function latestAgentReportsDir(root: string, id: string): string | null {
+  const base = path.dirname(agentReportsDir(root, id));
+  let nomes: string[] = [];
+  try {
+    nomes = fs.readdirSync(base).filter((n) => n.startsWith(`${id}-agentes-`) && fs.statSync(path.join(base, n)).isDirectory());
+  } catch {
+    return null;
+  }
+  const ultimo = nomes.sort().at(-1);
+  return ultimo ? path.join(base, ultimo) : null;
+}
+
+export interface ReviewPolicy {
+  required: string[];
+  blockingPriorities: string[];
+  maxAgeHours: number;
+}
+
+/**
+ * Pendências da revisão inferencial para o portão. Cada persona exigida precisa de relatório
+ * `status: ok` (o fallback silencioso de agente inexistente já gerou relatório de outra persona),
+ * recente e com bloco de achados; achado de prioridade bloqueante vira pendência.
+ */
+export function evaluateReview(
+  dir: string | null,
+  policy: ReviewPolicy,
+  agora = Date.now(),
+): { subject: string; detail: string; fix?: string }[] {
+  const gaps: { subject: string; detail: string; fix?: string }[] = [];
+  if (policy.required.length === 0) return gaps;
+
+  for (const persona of policy.required) {
+    const subject = `review:${persona}`;
+    const md = dir ? path.join(dir, `${persona}.md`) : null;
+    if (!md || !fs.existsSync(md)) {
+      gaps.push({ subject, detail: `relatório de ${persona} não encontrado` });
+      continue;
+    }
+
+    const texto = fs.readFileSync(md, 'utf8');
+    if (!/^- status: ok\b/m.test(texto)) {
+      gaps.push({ subject, detail: `relatório de ${persona} sem \`status: ok\` (erro ou agente substituído)` });
+      continue;
+    }
+
+    const idadeH = (agora - fs.statSync(md).mtimeMs) / 3_600_000;
+    if (policy.maxAgeHours > 0 && idadeH > policy.maxAgeHours) {
+      gaps.push({ subject, detail: `relatório de ${persona} com ${Math.round(idadeH)}h (máximo ${policy.maxAgeHours}h)` });
+      continue;
+    }
+
+    const jsonPath = path.join(dir!, `${persona}.achados.json`);
+    const extraido = fs.existsSync(jsonPath)
+      ? (JSON.parse(fs.readFileSync(jsonPath, 'utf8')) as ReturnType<typeof extractFindingsBlock>)
+      : extractFindingsBlock(texto);
+    if (!extraido.ok) {
+      gaps.push({ subject, detail: `${persona}: ${extraido.error}`, fix: 'rode `ai verify audit <ID> --agentes` de novo (o relatório precisa do bloco de achados)' });
+      continue;
+    }
+
+    for (const f of extraido.findings.filter((x) => policy.blockingPriorities.includes(x.prioridade))) {
+      const onde = f.arquivo ? ` (${f.arquivo}${f.linha ? `:${f.linha}` : ''})` : '';
+      gaps.push({
+        subject,
+        detail: `${persona} ${f.prioridade}${onde}: ${f.descricao.slice(0, 160)}`,
+        fix: 'corrija e rode `ai verify audit <ID> --agentes` de novo, ou `n/a review:<persona>: <motivo>` se o achado não procede',
+      });
+    }
+  }
+  return gaps;
 }
 
 /** Janela de execução — o que o `KiroUsage.atribuirEtapa` lê para atribuir o custo. */

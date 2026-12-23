@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { CARD_FIELDS, hasPullRequestLink } from './CardFields.js';
 
 /**
  * AzureCards — publica a auditoria no card do Azure DevOps (via MCP), de forma
@@ -59,6 +60,8 @@ export interface PublishInput {
   contentHash: string;
   /** Autorizado a escrever no remoto? */
   authorized: boolean;
+  /** Exige o link do PR no campo de evidências (default `true`: regra do time). */
+  requirePullRequest?: boolean;
 }
 
 export interface PublishResult {
@@ -127,6 +130,12 @@ export async function publishToCard(
   }
 
   const server = 'azure-devops';
+
+  // Card sem o link do PR da branch não é publicado: o QA chegaria ao card sem o código.
+  if (input.requirePullRequest !== false && !hasPullRequestLink(input.fields[CARD_FIELDS.evidencias])) {
+    result.problems.push('campo de evidências sem o link do PR da branch: nada foi publicado (crie o PR e registre em pull-request.json)');
+    return result;
+  }
 
   // 1. campos do card (um único update, o payload do CardFields)
   try {

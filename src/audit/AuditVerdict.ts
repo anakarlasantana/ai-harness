@@ -160,9 +160,15 @@ export function evaluateAuditVerdict(input: VerdictInput): VerdictResult {
         : pending.length > 0
           ? `${pending.length} cenário(s) sem verificação conclusiva`
           : `requisito(s) sem cenário: ${requirementsWithoutCase.join(', ')}`;
-    if (input.unverifiedBlocksApproval && pending.length > 0 && notExecuted === 0) {
-      state = 'REPROVADA';
-      reason = `política do alvo: inconclusivo bloqueia aprovação (${pending.length})`;
+    // `unverifiedBlocksApproval: false` é o alvo dizendo que inconclusivo não impede
+    // aprovação. Com a política ligada (default), inconclusivo fica PENDENTE e NUNCA vira
+    // REPROVADA: reprovar é para falha confirmada. Antes os três motores liam a mesma
+    // política de três jeitos (laudo: ressalva; estado: changes_required; veredito:
+    // REPROVADA) e o mesmo caso saía com dois vereditos (HU 70691).
+    const soInconclusivo = notExecuted === 0 && cases.length > 0 && requirementsWithoutCase.length === 0;
+    if (input.unverifiedBlocksApproval === false && pending.length > 0 && soInconclusivo) {
+      state = 'APROVADA';
+      reason = `política do alvo: inconclusivo não impede aprovação (${pending.length})`;
     }
   } else {
     state = 'APROVADA';
@@ -188,4 +194,31 @@ export function renderVerdict(result: VerdictResult): string {
     for (const b of result.blockers) l.push(`    - ${b}`);
   }
   return l.join('\n');
+}
+
+/** Decisão do laudo (motor `decideAudit`). */
+export type LaudoDecision = 'approved' | 'approved_with_restrictions' | 'changes_required';
+
+/**
+ * Tabela de concordância entre a decisão do laudo e o veredito de 3 estados.
+ *
+ * É algoritmo, não política: o significado de cada estado é o mesmo em qualquer alvo.
+ * `approved_with_restrictions` aceita PENDENTE porque ressalva é justamente "não pleno".
+ */
+export const VERDICT_AGREEMENT: Record<LaudoDecision, AuditState[]> = {
+  approved: ['APROVADA'],
+  approved_with_restrictions: ['APROVADA', 'PENDENTE'],
+  changes_required: ['REPROVADA', 'PENDENTE'],
+};
+
+export function verdictAgrees(decision: LaudoDecision, state: AuditState): boolean {
+  return VERDICT_AGREEMENT[decision].includes(state);
+}
+
+/** Lê a decisão declarada num laudo (`` `approved…` `` na seção Decisão ou no cabeçalho). */
+export function readLaudoDecision(laudo: string): LaudoDecision | null {
+  const trecho = /## Decisão([\s\S]*?)(?:\n## |$)/i.exec(laudo)?.[1] ?? laudo.slice(0, 2000);
+  const m = /\b(approved_with_restrictions|changes_required|approved)\b/.exec(trecho)
+    ?? /\*\*Decisão:\*\*\s*`?(approved_with_restrictions|changes_required|approved)/.exec(laudo);
+  return (m?.[1] as LaudoDecision | undefined) ?? null;
 }

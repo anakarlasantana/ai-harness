@@ -184,6 +184,50 @@ const LocalConfigSchema = z.object({
           timeoutMs: z.number().int().positive().optional(),
         })
         .optional(),
+      /**
+       * Check rápido ao fim da etapa `code` (keep quality left): tipo, lint e teste relacionado
+       * SÓ nos arquivos do diff, mais os portões baratos. `{files}` é substituído pela lista.
+       * Erro que já existe na base (`KNOWN-BASELINE.md`) não reprova: só erro em arquivo do diff.
+       */
+      fastCheck: z
+        .object({
+          enabled: z.boolean().default(false),
+          repos: z
+            .record(
+              z.string(),
+              z.object({
+                typecheck: z.string().min(1).optional(),
+                lint: z.string().min(1).optional(),
+                test: z.string().min(1).optional(),
+                /** Extensões que contam como código (default: todas do diff). */
+                extensions: z.array(z.string().min(1)).optional(),
+              }),
+            )
+            .default({}),
+          maxSeconds: z.number().int().positive().default(120),
+          /** Portões baratos rodados junto (hoje: `weakened`). */
+          gates: z.array(z.enum(['weakened'])).default([]),
+        })
+        .optional(),
+      /**
+       * Sensor de documentação quebrada (doc-gardening): caminho ou agente citado em regra que
+       * não existe mais reprova. Roda em `ai verify docs` e antes do `ai verify ready`.
+       */
+      docLinks: z
+        .object({
+          enabled: z.boolean().default(false),
+          scan: z.array(z.string().min(1)).default(['AGENTS.md']),
+          ignore: z.array(z.string().min(1)).default([]),
+          /** Pasta de agentes: nome de agente citado como `` `nome` `` precisa existir aqui. */
+          agentsDir: z.string().optional(),
+          /** Prefixos de caminho que não são do workspace (ex.: `~/`, `/tmp/`). */
+          ignorePrefixes: z.array(z.string().min(1)).default(['~/', '/tmp/', 'http://', 'https://']),
+          /** Outras raízes onde o caminho citado pode existir (repos, o próprio harness). */
+          alsoResolveIn: z.array(z.string().min(1)).default([]),
+          /** Globs de caminho que um comando CRIA e por isso não precisam existir. */
+          ignoreRefs: z.array(z.string().min(1)).default([]),
+        })
+        .optional(),
       /** Persona de API (L1): o comando que roda os testes de integração do alvo. */
       api: z
         .object({

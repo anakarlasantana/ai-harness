@@ -22,6 +22,7 @@ export type AutonomyAction =
   | 'run'         // há CT obrigatório sem execução
   | 'retest'      // há bug aguardando reteste
   | 'laudo'       // execução existe mas o laudo está velho/ausente
+  | 'package'     // o alvo exige o pacote de QA e ele falta ou está velho
   | 'gate'        // portão precisa reavaliar
   | 'publish'     // APROVADA e ainda não publicado no card
   | 'done';       // nada a fazer
@@ -53,6 +54,10 @@ export interface AutonomyInput {
   awaitingRetest: number;
   /** Existe `laudo.md` e ele está mais novo que o último resultado? */
   laudoFresh: boolean;
+  /** O alvo exige o pacote de QA (`audit.package.required`)? */
+  packageRequired?: boolean;
+  /** O pacote existe e está em dia com as evidências? */
+  packageFresh?: boolean;
   /** Portão já avaliado e ok (sem pendência)? */
   gateOk: boolean;
   /** Já publicado no card? */
@@ -117,6 +122,9 @@ export function nextAction(input: AutonomyInput): AutonomyDecision {
   }
   if (!input.laudoFresh) {
     return { action: 'laudo', why: 'laudo ausente ou anterior à última execução' };
+  }
+  if (input.packageRequired && !input.packageFresh) {
+    return { action: 'package', why: 'pacote de QA ausente ou anterior às evidências' };
   }
   if (!input.gateOk) {
     return { action: 'gate', why: 'portão ainda com pendência' };

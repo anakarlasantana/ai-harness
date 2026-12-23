@@ -63,7 +63,11 @@ const dir = mkdtempSync(path.join(tmpdir(), 'harness-audit-fanout-'));
 const escritos = writeAgentReports(dir, '70691', outcomes);
 ok('writeAgentReports grava 4 arquivos', escritos.length === 4, String(escritos.length));
 const arquivos = readdirSync(dir).sort();
-ok('1 arquivo por persona', arquivos.length === 4 && arquivos.includes('code-reviewer.md'), arquivos.join(', '));
+const relatorios = arquivos.filter((f) => f.endsWith('.md'));
+ok('1 relatório .md por persona', relatorios.length === 4 && relatorios.includes('code-reviewer.md'), arquivos.join(', '));
+// Revisão no portão: achados estruturados só de quem rodou (status ok), nunca do que falhou.
+const achadosJson = arquivos.filter((f) => f.endsWith('.achados.json'));
+ok('achados.json só das personas ok', achadosJson.length === 3 && !achadosJson.includes('security-auditor.achados.json'), achadosJson.join(', '));
 const secMd = readFileSync(path.join(dir, 'security-auditor.md'), 'utf8');
 ok('relatório do erro tem status erro', /status: erro/.test(secMd), secMd.split('\n').slice(0, 5).join(' | '));
 ok('relatório ok tem o texto do especialista', /achado de code-reviewer/.test(readFileSync(path.join(dir, 'code-reviewer.md'), 'utf8')));

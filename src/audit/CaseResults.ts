@@ -151,5 +151,8 @@ export function summarizeResults(results: ResultsRead): string {
 /** `pass` com nota de ressalva (instrumentação, mock, "não verificado"). */
 export function ressalvaNaNota(note: unknown): boolean {
   if (typeof note !== 'string' || note.trim().length === 0) return false;
-  return /(^|[^a-z])(⚠|⚠️)|comprovado-com-instrumenta|instrumenta[çc][ãa]o|mockad|simulad|n[ãa]o verificado|ressalva/i.test(note);
+  // Negação declarada não é ressalva: "sem instrumentação", "sem mock" é justamente a prova limpa.
+  // Antes, a palavra bastava e o reteste limpo do CT-038 (HU 70691) era rebaixado para inconclusivo.
+  const semNegacao = note.replace(/\b(sem|nenhum[a]?|n[ãa]o usou|n[ãa]o usa|retirad[ao])\s+(a\s+|o\s+)?(instrumenta[çc][ãa]o|mock\w*|stub\w*|simula[çc][ãa]o)/gi, '');
+  return /(^|[^a-z])(⚠|⚠️)|comprovado-com-instrumenta|instrumenta[çc][ãa]o|mockad|simulad|n[ãa]o verificado|ressalva/i.test(semNegacao);
 }

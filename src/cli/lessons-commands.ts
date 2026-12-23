@@ -28,6 +28,7 @@ import { homedir } from 'node:os';
 import type { KiroDemandType } from '../spec/KiroSpec.js';
 import fs from 'node:fs';
 import path from 'node:path';
+import { harnessSpecDirRel } from '../spec/SpecPaths.js';
 
 /**
  * Comandos da memória de erros (`ai ops lessons`).
@@ -242,7 +243,7 @@ export function registerLessonsCommands(ops: Command): void {
   demand
     .command('briefing <id>')
     .description('Monta o briefing: tipo, filhas→repo, critérios e prova exigida')
-    .option('--spec <path>', 'caminho da spec (default: procura em .kiro/specs)')
+    .option('--spec <path>', 'caminho da spec (default: procura em demands.specDir e em .kiro/specs)')
     .option('--json', 'saída em JSON')
     .action((id: string, opts: { spec?: string; json?: boolean }) => {
       const local = LocalContextLoader.load(process.cwd());
@@ -264,7 +265,7 @@ export function registerLessonsCommands(ops: Command): void {
       });
 
       if (!spec) {
-        log.warn(`Nenhuma spec encontrada para ${id} em .kiro/specs — briefing parcial.`);
+        log.warn(`Nenhuma spec encontrada para ${id} em ${harnessSpecDirRel(raiz)}/ ou .kiro/specs — briefing parcial.`);
       }
 
       const briefing = buildDemandBriefing({ demand: ctx, criterios: spec?.criterios ?? [], specPath: specPath ?? undefined });

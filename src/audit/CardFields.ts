@@ -48,6 +48,19 @@ export interface CardInput {
   dataNeeds?: string[];
   /** Links de dependência (tasks/HUs predecessoras). */
   dependencies?: { id: string; title: string }[];
+  /**
+   * PR(s) criados da branch da demanda. O QA chega ao código pelo card: card sem o link do PR
+   * obriga a procurar a branch à mão (regra do time, 22/12/2026). Lido de `pull-request.json`.
+   */
+  pullRequests?: { repo: string; id: number | string; url: string; target?: string }[];
+}
+
+/** Link web de PR do Azure DevOps, GitHub ou GitLab (`/pullrequest/N`, `/pull/N`, `/merge_requests/N`). */
+export const PR_LINK_PATTERN = /https?:\/\/\S+\/(pullrequest|pull|merge_requests)\/\d+/i;
+
+/** O campo de evidências traz o link do PR? (sensor da regra "card sempre com o PR da branch"). */
+export function hasPullRequestLink(html: unknown): boolean {
+  return typeof html === 'string' && PR_LINK_PATTERN.test(html);
 }
 
 /** Escapa texto para HTML — o conteúdo vem de arquivos, nunca é confiável. */
@@ -121,6 +134,17 @@ export function renderSteps(input: CardInput): string {
 /** `Custom.2f4ff029-…` — evidências e observações. */
 export function renderEvidencias(input: CardInput): string {
   const l: string[] = ['<ul>'];
+
+  // Primeiro item: o PR da branch. Sem ele, o card sai com o aviso e o publish recusa.
+  const prs = input.pullRequests ?? [];
+  if (prs.length > 0) {
+    for (const pr of prs) {
+      const alvo = pr.target ? ` → <code>${esc(pr.target)}</code>` : '';
+      l.push(`<li><b>Pull Request (${esc(pr.repo)}):</b> <a href="${esc(pr.url)}">#${esc(String(pr.id))}</a>${alvo}</li>`);
+    }
+  } else {
+    l.push('<li><b>Pull Request:</b> ⚠️ não informado — crie o PR da branch e registre em <code>pull-request.json</code></li>');
+  }
 
   const pass = input.results.filter((r) => r.result === 'pass').length;
   l.push(`<li><b>Testes:</b> ${pass}/${input.results.length} caso(s) com resultado registrado</li>`);

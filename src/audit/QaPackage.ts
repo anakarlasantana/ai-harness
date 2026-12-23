@@ -375,3 +375,33 @@ export function buildQaPackage(input: PackageInput): PackageResult {
   return { dir: layout.dir, html: layout.html, readme, prints, documents: copiados, missing: faltando };
 }
 
+
+export type PackageStateKind = 'ok' | 'missing' | 'stale';
+
+export interface PackageState {
+  state: PackageStateKind;
+  detail: string;
+}
+
+/**
+ * O pacote existe e está em dia com as evidências?
+ *
+ * "Em dia" = o HTML é mais novo que cada fonte (`resultado-ct.json`, plano, achados).
+ * O laudo fica de fora de propósito: ele é regravado a cada `--laudo`, e usá-lo como
+ * referência faria o pacote ficar velho a cada regeneração (ciclo sem fim). A cópia
+ * do laudo dentro do pacote é renovada por quem grava o laudo.
+ */
+export function evaluatePackageState(htmlFile: string, sources: string[]): PackageState {
+  if (!fs.existsSync(htmlFile)) {
+    return { state: 'missing', detail: `pacote não gerado (${path.basename(htmlFile)} não existe); rode \`ai verify audit <ID> --pacote\`` };
+  }
+
+  const gerado = fs.statSync(htmlFile).mtimeMs;
+  const maisNovas = sources.filter((f) => fs.existsSync(f) && fs.statSync(f).mtimeMs > gerado).map((f) => path.basename(f));
+
+  if (maisNovas.length > 0) {
+    return { state: 'stale', detail: `pacote anterior a ${maisNovas.join(', ')}; rode \`ai verify audit <ID> --pacote\`` };
+  }
+
+  return { state: 'ok', detail: 'pacote em dia' };
+}

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { harnessSpecDir } from './SpecPaths.js';
 
 /**
  * Autonomy — o harness decide sozinho (sem pausa humana) quando o alvo autoriza.
@@ -31,7 +32,7 @@ export interface AutonomyConfig {
  * em auto.
  */
 export function specApproved(cwd: string, specId?: string): boolean {
-  const dir = path.join(cwd, 'spec');
+  const dir = harnessSpecDir(cwd);
   try {
     if (!fs.existsSync(dir)) return false;
     const pastas = fs

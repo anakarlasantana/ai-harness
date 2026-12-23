@@ -53,6 +53,7 @@ ausente do CLI).
 | `ai verify ready` | roda o “definition of done” declarado | veredito | implementado |
 | `ai verify e2e` | roda as jornadas declaradas (+ digest) | `testRuns[]` | implementado |
 | `ai verify api` | persona de API (L1) | veredito | implementado |
+| `ai verify docs` | regra que cita caminho ou agente inexistente (`verification.docLinks`, 0 crédito) | lista de referências quebradas | implementado |
 | `ai verify audit` | auditoria da demanda: testes × base, lint e tipos no diff, base da branch, sondas | laudo | implementado |
 | `ai verify audit --impact` | mapa de impacto: diff → símbolo (call-site) → controller → rota → tela; ruído agrupado | `qa-harness/auditorias/<ID>/impacto.md` | implementado |
 | `ai verify audit --plan` | valida o plano de testes: CT sem requisito, matriz vazia, impacto não citado | relatório | implementado |

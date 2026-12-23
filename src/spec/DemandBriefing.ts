@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { DemandContext } from '../spec/DemandContext.js';
 import type { KiroCriterion } from '../spec/KiroSpec.js';
+import { harnessSpecDirRel, KIRO_SPEC_DIR } from './SpecPaths.js';
 
 /**
  * DemandBriefing — o que o agente precisa saber ANTES de validar uma demanda.
@@ -155,7 +156,7 @@ export function buildDemandBriefing(input: DemandBriefingInput): DemandBriefing 
 }
 
 /**
- * Procura a spec da demanda em `.kiro/specs` ou `spec/`.
+ * Procura a spec da demanda na pasta do Kiro (`.kiro/specs`) e na do harness (`demands.specDir`, padrão `spec/`).
  *
  * DOIS FORMATOS, de propósito: o Kiro escreve `requirements.md`; o
  * `ai spec new` do harness escreve `requisito.md`. Aceitar só o primeiro fazia
@@ -166,7 +167,7 @@ export function buildDemandBriefing(input: DemandBriefingInput): DemandBriefing 
 export function findSpecPath(root: string, workItemId: string): string | null {
   const arquivos = ['requirements.md', 'requisito.md'];
 
-  for (const base of ['.kiro/specs', 'spec']) {
+  for (const base of [KIRO_SPEC_DIR, harnessSpecDirRel(root)]) {
     const dir = path.join(root, base);
     if (!fs.existsSync(dir)) continue;
 

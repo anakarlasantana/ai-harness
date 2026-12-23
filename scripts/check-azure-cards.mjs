@@ -38,7 +38,7 @@ const stub = async (server, tool, args) => {
 const baseInput = {
   workItemId: '70154',
   comment: 'Auditoria APROVADA: 16/16 cenários',
-  fields: { 'Custom.PreRequisitos': '<ul></ul>' },
+  fields: { 'Custom.PreRequisitos': '<ul></ul>', 'Custom.2f4ff029-8d8a-46f6-bced-3f977f43fae2': '<a href="https://dev.azure.com/o/p/_git/r/pullrequest/1">#1</a>' },
   attachments: [{ path: '/tmp/laudo.md', name: 'laudo.md' }],
   contentHash: A.contentHash('laudo v1', 1),
   authorized: true,

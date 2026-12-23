@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseTaskPlan, evaluatePlanRisk } from './TaskPlan.js';
 import { readSpecDocument, type SpecDocument } from './SpecDocument.js';
+import { harnessSpecDir, harnessSpecDirRel } from './SpecPaths.js';
 
 /**
  * O que precisa estar aprovado para o código começar.
@@ -18,14 +19,14 @@ export interface CodeGateResult {
 
 export function checkCodeGates(cwd: string, specId: string): CodeGateResult {
   const motivos: string[] = [];
-  const dir = path.join(cwd, 'spec');
+  const dir = harnessSpecDir(cwd);
 
   let pastas: string[] = [];
 
   try {
     pastas = fs.readdirSync(dir).filter((nome) => fs.existsSync(path.join(dir, nome, 'requisito.md')));
   } catch {
-    return { ok: false, motivos: [`spec/ não existe em ${cwd}`] };
+    return { ok: false, motivos: [`${harnessSpecDirRel(cwd)}/ não existe em ${cwd}`] };
   }
 
   const pasta = pastas.find((nome) => nome === specId || nome.startsWith(`${specId}-`));

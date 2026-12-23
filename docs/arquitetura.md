@@ -206,13 +206,20 @@ centraliza, conferindo a contagem de arquivos e preservando o legado com
 | `ResponseCoverage` | plano só cobriu a resposta **base**: o rework 72439 (HU 70154) achou 5 classes de resposta que nenhum CT tocou (partição de equivalência / valor limite / combinação) |
 | `FanOutPlan` | o `--dry-run`/`alloc` não mostrava o fan-out (quais agentes, paralelo/sequencial, modelo): `buildFanOutPlan` + `renderFanOutLine` |
 | `CaseVerdicts` | veredito do CT montado em duas passagens descartava a nota do executor (cobertura indireta) e gerava "dívida" falso: agora é passagem única |
-| `QaPackage` | pacote de QA montado **à mão** por HU (`documentos/`, `prints/`, HTML) — agora derivado, 0 crédito |
+| `QaPackage` | pacote de QA montado **à mão** por HU (`documentos/`, `prints/`, HTML) — agora derivado, 0 crédito | O portão cobra o pacote presente e em dia (`audit.package.required`, HU 70691) |
+| `WeakenedBar` | o diff **desligava o que reprova** (`it.skip`, `eslint-disable`, teste apagado, threshold, CT sumido do plano) e o portão não via: família `weakened` |
+| `AuditVerdict` (concordância) | o mesmo `unverifiedBlocksApproval` lido de três jeitos: laudo `approved_with_restrictions` e `--autonomous` REPROVADA na HU 70691. Leitura única + família `verdict` |
+| `AuditFanOut` (revisão no portão) | relatório dos especialistas que **o portão não lia** (e um gerado por agente substituto em silêncio): bloco `achados` em JSON + família `review` |
+| `AuditGate` (`GATE_FIX`) | pendência sem "como corrigir": toda família tem correção (`Record<GateKind, …>`, não compila sem ela) |
 | `RepoResolver` | auditoria escolhendo repo **em ordem alfabética** (o repo de infra vinha primeiro) e concluindo "não implementado" com o código no repo da demanda |
 | `PackageRounds` | pacote que contava **só a última rodada**: correção escondia o passado e regressão passava invisível |
 | `LaudoPath` | **dois laudos** para a mesma demanda, em pastas diferentes, com vereditos distintos |
 | `AuditReadme` | auditoria que só quem a escreveu entendia: sem guia de "o que era, o que foi feito, como testar" |
 | `CardFields` | campos de QA do card (`Steps`, `PreRequisitos`, `Evidências`) preenchidos à mão, sem anexar as evidências |
 | `RunBudget` | orçamento esgotado deixou **6 casos INCONCLUSIVO** |
+| `verify/DiffSource` | diff só por nome de arquivo e só do que tem commit: a demanda em stage ficava invisível; base escolhida pela mais próxima (cascata épico → feature → HU) |
+| `verify/DocLinks` | regra citando caminho ou agente **que não existe mais** (link `.kiro/skills` quebrado, agentes apagados): `ai verify docs` e antes do `ai verify ready` |
+| `verify/FastCheck` | defeito barato só aparecia na auditoria: check rápido do diff ao fim do `ai build code`, sem reprovar erro antigo da base |
 | `EvidenceMatrix` | captura sem par claro/escuro, sem 1366, não inspecionada |
 | `PngReader` + `PixelInspector` | captura trocada, tema não aplicado, região clara no escuro — **medido sem ver** |
 | `CaseResults` | `pass` inferido por **citar o id no texto** (o defeito mais grave) |

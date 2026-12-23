@@ -36,7 +36,11 @@ export type GateKind =
   | 'pixel'
   | 'card'
   | 'path'
-  | 'response';
+  | 'response'
+  | 'package'
+  | 'weakened'
+  | 'verdict'
+  | 'review';
 
 
 export interface GateGap {
@@ -44,7 +48,38 @@ export interface GateGap {
   /** Item citado (`CT-007`, `GET /x`, `captura.png`, `## Portão`). */
   subject: string;
   detail: string;
+  /**
+   * Como corrigir: comando ou ação concreta. Sempre preenchido na saída do portão (quem
+   * não trouxer o seu recebe o da família, em `GATE_FIX`). Mensagem de sensor com instrução
+   * de correção é o que deixa o agente se corrigir sem humano (Böckeler, harness engineering).
+   */
+  fix?: string;
 }
+
+/**
+ * Correção padrão de cada família. `Record<GateKind, …>`: família nova sem correção não
+ * compila — é a trava, não uma lista que alguém precisa lembrar de atualizar.
+ */
+export const GATE_FIX: Record<GateKind, string> = {
+  impact: 'rode `ai verify audit <ID> --impact` e cubra a área com CT, ou `n/a <área>: <motivo>` em Limitações',
+  adjacent: 'acrescente CT de fluxo vizinho (feliz e triste) para o consumidor, ou `n/a <símbolo>: <motivo>`',
+  result: 'execute o caso e registre o resultado em `resultado-ct.json` (`ai verify audit <ID> --run`)',
+  inspection: 'descreva a captura em `evidencias/inspecao.md` (o que se vê e qual critério ela prova)',
+  theme: 'capture o par claro/escuro do caso (`ai verify audit <ID> --visual-matrix`)',
+  width: 'capture na largura exigida pelo alvo (`audit.visual.widths`)',
+  execution: 'rode o plano (`ai verify audit <ID> --run`); sem execução registrada nada é prova',
+  section: 'acrescente a seção ao laudo (`ai verify audit <ID> --laudo` gera todas as declaradas)',
+  'ends-with-question': 'conclua o laudo: registre a decisão ou o bloqueio em vez de terminar com pergunta',
+  prose: 'transforme a regra em check (`ai ops lessons capture … --prevencao-tipo teste|lint|guard`)',
+  pixel: 'recapture com o tema certo aplicado e confira a região apontada na medição',
+  card: 'acrescente CT para o critério do card, ou `n/a <critério>: <motivo>`',
+  path: 'acrescente o caso triste da categoria ao plano, ou `n/a caminho:<categoria>: <motivo>`',
+  response: 'acrescente CT com a variante na coluna `Resposta`, ou `n/a resposta:<variante>: <motivo>`',
+  package: 'rode `ai verify audit <ID> --pacote` (0 crédito)',
+  weakened: 'corrija a causa em vez de desligar a verificação, ou `n/a weakened:<item>: <motivo>`',
+  verdict: 'reveja o laudo: a decisão tem de concordar com o veredito dos artefatos (`ai verify audit <ID> --laudo` regenera)',
+  review: 'rode `ai verify audit <ID> --agentes` e trate os achados bloqueantes, ou `n/a review:<persona>: <motivo>`',
+};
 
 export interface GateInput {
   plan: ParsedPlan | null;
@@ -99,6 +134,17 @@ export interface GateInput {
    * outras famílias, para o `n/a` não virar tapume.
    */
   pathGaps?: { subject: string; detail: string }[];
+  /**
+   * Pacote de QA exigido pelo alvo (`audit.package.required`). O pacote é o que o QA
+   * anexa ao card; auditoria que passa sem ele não entregou. Dispensa: `n/a pacote: <motivo>`.
+   */
+  packageGate?: { required: boolean; state: 'ok' | 'missing' | 'stale'; detail: string };
+  /** Barra afrouxada pelo diff (`audit.weakened`). Cada item já traz `subject` dispensável. */
+  weakenedGaps?: { subject: string; detail: string; fix?: string }[];
+  /** Decisão do laudo × veredito derivado (`audit.decide.requireVerdictAgreement`). */
+  verdictGate?: { required: boolean; agrees: boolean; detail: string };
+  /** Revisão inferencial (`audit.review`): relatório ausente/velho/sem achados ou achado bloqueante. */
+  reviewGaps?: { subject: string; detail: string; fix?: string }[];
 }
 
 
@@ -326,6 +372,32 @@ export function evaluateGate(input: GateInput): GateReport {
     gaps.push({ kind: 'response', subject: r.subject, detail: r.detail });
   }
 
+  // 13. pacote de QA: presente e em dia com as evidências, quando o alvo exige.
+  const pacote = input.packageGate;
+  if (pacote?.required && pacote.state !== 'ok' && !waivedItem('pacote', input.waived)) {
+    gaps.push({ kind: 'package', subject: 'pacote de QA', detail: pacote.detail });
+  }
+
+  // 14. barra afrouxada: o diff não pode desligar o que reprova.
+  for (const w of input.weakenedGaps ?? []) {
+    if (waivedItem(w.subject, input.waived)) continue;
+    gaps.push({ kind: 'weakened', subject: w.subject, detail: w.detail, fix: w.fix });
+  }
+
+  // 15. veredito: o laudo não pode dizer uma coisa e os artefatos outra.
+  const veredito = input.verdictGate;
+  if (veredito?.required && !veredito.agrees && !waivedItem('veredito', input.waived)) {
+    gaps.push({ kind: 'verdict', subject: 'veredito', detail: veredito.detail });
+  }
+
+  // 16. revisão inferencial: só prioridade bloqueante; não substitui os computacionais.
+  for (const r of input.reviewGaps ?? []) {
+    if (waivedItem(r.subject, input.waived)) continue;
+    gaps.push({ kind: 'review', subject: r.subject, detail: r.detail, fix: r.fix });
+  }
+
+  for (const g of gaps) g.fix ??= GATE_FIX[g.kind];
+
   return {
     ok: gaps.length === 0,
     gaps,
@@ -341,7 +413,10 @@ export function evaluateGate(input: GateInput): GateReport {
 export function renderGate(report: GateReport): string {
   const l: string[] = [];
   l.push(report.ok ? `✅ auditoria: ${report.summary}` : `⛔ auditoria: ${report.summary}`);
-  for (const g of report.gaps) l.push(`  - [${g.kind}] ${g.subject}: ${g.detail}`);
+  for (const g of report.gaps) {
+    l.push(`  - [${g.kind}] ${g.subject}: ${g.detail}`);
+    l.push(`      → como corrigir: ${g.fix ?? GATE_FIX[g.kind]}`);
+  }
   if (report.waived.length > 0) {
     l.push('');
     l.push(`  ${report.waived.length} item(ns) dispensado(s) com motivo (n/a):`);

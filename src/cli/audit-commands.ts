@@ -36,8 +36,8 @@ import {
 import { classifyFinding, decideAudit, type RawFinding } from '../audit/FindingClassifier.js';
 import { buildCaseVerdicts } from '../audit/CaseVerdicts.js';
 import { evaluateGate, parseWaivers, renderGate } from '../audit/AuditGate.js';
-import { buildAuditLaudo, buildCardSummary, buildStateLines } from '../audit/AuditLaudo.js';
-import { buildQaPackage } from '../audit/QaPackage.js';
+import { buildAuditLaudo, buildCardSummary, buildStateLines, MARCA_LAUDO_HARNESS } from '../audit/AuditLaudo.js';
+import { buildQaPackage, evaluatePackageState, type PackageState } from '../audit/QaPackage.js';
 import { laudoPath } from '../audit/LaudoPath.js';
 import { manualTestingFromTemplate, renderAuditReadme } from '../audit/AuditReadme.js';
 import { renderCardComment, renderCardPayload, renderEvidencias, renderPrerequisitos, renderSteps } from '../audit/CardFields.js';
@@ -85,8 +85,14 @@ import {
   appendAuditWindow,
   agentReportsDir,
   buildAuditSpecialists,
+  evaluateReview,
+  FINDINGS_BLOCK_INSTRUCTION,
+  latestAgentReportsDir,
   writeAgentReports,
 } from '../audit/AuditFanOut.js';
+import { evaluateAuditVerdict, readLaudoDecision, verdictAgrees, VERDICT_AGREEMENT } from '../audit/AuditVerdict.js';
+import { evaluateWeakened } from '../audit/WeakenedBar.js';
+import { diffAgainstNearestBase, type DiffFile } from '../verify/DiffSource.js';
 import { buildDemandContext } from '../spec/DemandContext.js';
 import { readKiroSpec } from '../spec/KiroSpec.js';
 import { findSpecPath } from '../spec/DemandBriefing.js';
@@ -102,6 +108,7 @@ import {
   type CriterionVerdict,
   type MissingArtifact,
 } from '../spec/LaudoReport.js';
+import { harnessSpecDir } from '../spec/SpecPaths.js';
 
 const run = promisify(execFile);
 
@@ -697,7 +704,7 @@ async function runImpact(
  * editável à mão quando a de `spec/` existe: duas verdades divergem em silêncio.
  */
 function localizarPlano(root: string, auditDir: string, id: string): { arquivo: string; origem: 'spec' | 'audit' } | null {
-  const dirSpec = path.join(root, 'spec');
+  const dirSpec = harnessSpecDir(root);
   let candidatos: string[] = [];
 
   try {
@@ -884,7 +891,7 @@ function runPlan(
 
 /** Critérios (`CA-n`) do `requisito.md` da spec, com o texto (para negativos). */
 function readCriteriaDeSpec(root: string, id: string): { id: string; texto: string }[] {
-  const dirSpec = path.join(root, 'spec');
+  const dirSpec = harnessSpecDir(root);
 
   try {
     const pasta = fs
@@ -1153,7 +1160,17 @@ function runLaudoGate(
   opts: AuditFlags,
   auditCfg: AuditCfg,
   titulo?: string,
+  /** `so-resumo`: grava só o `resumo-card.md` (usado pelo `--pacote`); não toca no laudo nem exige o pacote. */
+  modo: 'normal' | 'so-resumo' = 'normal',
 ): void {
+  // Pacote exigido pelo alvo: com `--laudo`, monta antes de medir o portão (senão o próprio
+  // laudo nasceria com a pendência "pacote ausente"); sem `--laudo`, só mede.
+  const exigePacote = auditCfg.package.required && modo === 'normal';
+  if (exigePacote && opts.laudo && estadoDoPacote(root, auditDir, id, auditCfg).state !== 'ok') {
+    log.info('pacote de QA exigido pelo alvo: montando antes do portão (0 crédito)...');
+    runPacote(id, root, auditDir, auditCfg, titulo, undefined, true);
+  }
+
   const art = coletarArtefatos(root, auditDir, auditCfg, {}, id);
 
   // ── P2: resultado REAL por CT (nunca inferido do texto do laudo) ──────────
@@ -1206,8 +1223,20 @@ function runLaudoGate(
       })
     : { gaps: [] };
 
+  const medição = findingsFromMeasurements({ pixelGaps: pixel.gaps, matrixGaps: art.matrix.gaps });
+  const achados = mergeFindings(achadosArquivo.findings, medição);
+
+  // Veredito de cada CT em passagem única: achados ligados ao caso (por menção
+  // do id) + a nota do executor como cobertura indireta. Duas passagens
+  // descartavam a nota do executor (v.notes vazio) e geravam "dívida" falso.
+  const veredictosComAchado = buildCaseVerdicts(art.plano?.cases ?? [], resultados.byCase, achados);
+  const decisaoBase = decideAudit(veredictosComAchado, achados, auditCfg.decide);
+
   const portao = evaluateGate({
     plan: art.plano,
+    weakenedGaps: barraAfrouxada(root, auditDir, id, auditCfg, opts, art.plano?.cases.map((c) => c.id) ?? []),
+    verdictGate: concordanciaDoVeredito(auditCfg, art.plano?.cases ?? [], resultados.byCase, achados, opts.laudo ? decisaoBase.decision : readLaudoDecision(art.laudoExistente)),
+    reviewGaps: evaluateReview(latestAgentReportsDir(root, id), auditCfg.review),
     laudo: art.laudoExistente,
     matrix: art.matrix,
     reportedCases: idsDoPlano.filter((ct) => resultados.byCase.has(ct)),
@@ -1219,6 +1248,7 @@ function runLaudoGate(
     cardGaps: copiaDoCard.gaps,
     impactRequired: auditCfg.impact.required,
     impactGenerated: fs.existsSync(path.join(auditDir, 'impacto.md')),
+    packageGate: { required: exigePacote, ...estadoDoPacote(root, auditDir, id, auditCfg) },
     pathGaps: coberturaCaminho.gaps,
     responseGaps: coberturaResposta.gaps,
     measuredWidths: pixel.measured
@@ -1227,18 +1257,9 @@ function runLaudoGate(
   });
 
 
-  const medição = findingsFromMeasurements({ pixelGaps: pixel.gaps, matrixGaps: art.matrix.gaps });
-  const achados = mergeFindings(achadosArquivo.findings, medição);
-
-  // Veredito de cada CT em passagem única: achados ligados ao caso (por menção
-  // do id) + a nota do executor como cobertura indireta. Duas passagens
-  // descartavam a nota do executor (v.notes vazio) e geravam "dívida" falso.
-  const veredictosComAchado = buildCaseVerdicts(art.plano?.cases ?? [], resultados.byCase, achados);
-
   // ORDEM IMPORTA: a decisão incorpora o portão. Laudo que diz "approved" com
   // 28 pendências abertas é o defeito que este projeto existe para impedir —
   // o veredito não pode passar por cima da verificação.
-  const decisaoBase = decideAudit(veredictosComAchado, achados, auditCfg.decide);
   const decisao = portao.ok
     ? decisaoBase
     : {
@@ -1273,11 +1294,141 @@ function runLaudoGate(
     };
     fs.mkdirSync(auditDir, { recursive: true });
     const destinoLaudo = path.join(auditDir, 'laudo.md');
+    if (modo === 'so-resumo') {
+      fs.writeFileSync(path.join(auditDir, 'resumo-card.md'), buildCardSummary(entrada), 'utf8');
+      log.ok(`resumo para o card em ${path.relative(root, path.join(auditDir, 'resumo-card.md'))} (laudo existente preservado)`);
+      return;
+    }
+    preservarLaudoManual(auditDir, destinoLaudo);
     fs.writeFileSync(destinoLaudo, buildAuditLaudo(entrada), 'utf8');
     fs.writeFileSync(path.join(auditDir, 'resumo-card.md'), buildCardSummary(entrada), 'utf8');
     log.ok(`laudo em ${path.relative(root, destinoLaudo)}`);
     log.info(`decisão: ${decisao.decision} (${decisao.reason})`);
+
+    // O pacote copia o laudo: com o laudo recém-gravado, renova a cópia (0 crédito).
+    if (exigePacote) runPacote(id, root, auditDir, auditCfg, titulo, undefined, true);
   }
+}
+
+/**
+ * Laudo que o harness não escreveu (feito à mão ou por outra ferramenta) nunca é perdido em silêncio.
+ *
+ * Origem: na HU 70691 o `--autonomous` regenerou o `laudo.md` por cima do laudo da auditoria. Antes de
+ * gravar, se o arquivo existe e não traz a marca do harness, a cópia vai para `laudo.manual.md` (uma só,
+ * a primeira: regenerações seguintes não apagam o original humano).
+ */
+function preservarLaudoManual(auditDir: string, destinoLaudo: string): void {
+  if (!fs.existsSync(destinoLaudo)) return;
+
+  const atual = fs.readFileSync(destinoLaudo, 'utf8');
+  if (atual.includes(MARCA_LAUDO_HARNESS)) return;
+
+  const copia = path.join(auditDir, 'laudo.manual.md');
+  if (fs.existsSync(copia)) return;
+
+  fs.copyFileSync(destinoLaudo, copia);
+  log.warn(`laudo existente não é do harness: cópia preservada em ${path.relative(path.dirname(auditDir), copia)}`);
+}
+
+/**
+ * Barra afrouxada (`audit.weakened`): lê o diff de cada repo contra a base mais próxima
+ * (árvore de trabalho incluída) e mede o que a demanda desligou.
+ */
+function barraAfrouxada(
+  root: string,
+  auditDir: string,
+  id: string,
+  auditCfg: AuditCfg,
+  opts: AuditFlags,
+  casosAtuais: string[],
+): { subject: string; detail: string; fix?: string }[] {
+  if (!auditCfg.weakened.enabled) return [];
+
+  const repos = opts.repo?.length ? opts.repo : Object.keys(auditCfg.repos ?? {});
+  const arquivos: DiffFile[] = [];
+  for (const repo of repos) {
+    const repoPath = path.isAbsolute(repo) ? repo : path.join(root, repo);
+    if (!fs.existsSync(path.join(repoPath, '.git'))) continue;
+    const { files } = diffAgainstNearestBase(repoPath, auditCfg.baseBranches ?? ['develop']);
+    const nome = path.relative(root, repoPath) || path.basename(repoPath);
+    arquivos.push(...files.map((f) => ({ ...f, path: `${nome}/${f.path}` })));
+  }
+
+  const ultima = readRounds(auditDir, id).rounds.at(-1);
+  return evaluateWeakened({
+    files: arquivos,
+    policy: auditCfg.weakened,
+    plan: ultima ? { previous: ultima.cases.map((c) => c.id), current: casosAtuais } : undefined,
+  });
+}
+
+/** Decisão do laudo × veredito de 3 estados dos artefatos (`audit.decide.requireVerdictAgreement`). */
+function concordanciaDoVeredito(
+  auditCfg: AuditCfg,
+  casos: { id: string }[],
+  resultados: Map<string, { status: string }>,
+  achados: { priority: string }[],
+  decisao: ReturnType<typeof readLaudoDecision>,
+): { required: boolean; agrees: boolean; detail: string } {
+  if (!auditCfg.decide.requireVerdictAgreement) return { required: false, agrees: true, detail: '' };
+  if (!decisao) return { required: true, agrees: false, detail: 'o laudo não declara a decisão (`approved`, `approved_with_restrictions` ou `changes_required`)' };
+
+  const veredito = evaluateAuditVerdict({
+    planCases: casos.map((c) => ({ ct: c.id, status: (resultados.get(c.id)?.status ?? null) as never })),
+    findingPriorities: achados.map((a) => a.priority),
+    blockedPriorities: auditCfg.decide.blockedPriorities,
+    unverifiedBlocksApproval: auditCfg.decide.unverifiedBlocksApproval,
+  });
+  const concorda = verdictAgrees(decisao, veredito.state);
+
+  return {
+    required: true,
+    agrees: concorda,
+    detail: concorda
+      ? ''
+      : `laudo diz \`${decisao}\` (aceita ${VERDICT_AGREEMENT[decisao].join('/')}), artefatos dizem ${veredito.state}: ${veredito.reason}`,
+  };
+}
+
+/**
+ * PR(s) da branch da demanda, registrados por quem abriu o PR: `pull-request.json` na pasta da
+ * auditoria, objeto ou array `{ repo, id, url, target? }`. Ausente = lista vazia (o card avisa).
+ */
+function lerPullRequests(auditDir: string): { repo: string; id: number | string; url: string; target?: string }[] {
+  const arquivo = path.join(auditDir, 'pull-request.json');
+  if (!fs.existsSync(arquivo)) return [];
+  try {
+    const bruto = JSON.parse(fs.readFileSync(arquivo, 'utf8')) as unknown;
+    const lista = Array.isArray(bruto) ? bruto : [bruto];
+    return lista.filter(
+      (p): p is { repo: string; id: number | string; url: string; target?: string } =>
+        typeof p === 'object' && p !== null && typeof (p as { url?: unknown }).url === 'string' && typeof (p as { repo?: unknown }).repo === 'string',
+    );
+  } catch {
+    log.warn('pull-request.json inválido: o card sairá sem o link do PR');
+    return [];
+  }
+}
+
+/** Onde o pacote de QA mora e como se chama o HTML (uma conta só, para gerar e para medir). */
+function destinosDoPacote(root: string, auditDir: string, id: string, auditCfg: AuditCfg): { dir: string; html: string } {
+  const cfg = auditCfg.package;
+  const dir = path.resolve(root, cfg.dir.replace(/\{audit\}/g, path.relative(root, auditDir)).replace(/\{id\}/g, id));
+
+  return { dir, html: cfg.html.replace(/\{id\}/g, id) };
+}
+
+/** O pacote existe e está em dia com as evidências (resultado, achados, plano)? */
+function estadoDoPacote(root: string, auditDir: string, id: string, auditCfg: AuditCfg): PackageState {
+  const { dir, html } = destinosDoPacote(root, auditDir, id, auditCfg);
+  const plano = localizarPlano(root, auditDir, id);
+  const fontes = [
+    path.join(auditDir, auditCfg.run?.resultsFile ?? 'resultado-ct.json'),
+    path.join(auditDir, auditCfg.run?.findingsFile ?? 'achados.json'),
+    ...(plano ? [plano.arquivo] : []),
+  ];
+
+  return evaluatePackageState(path.join(dir, html), fontes);
 }
 
 /**
@@ -1690,8 +1841,13 @@ function runPacote(
   const cfg = auditCfg.package;
   // `{audit}` é a pasta da auditoria (um lugar só); `{id}` continua aceito
   // para o alvo que preferir um caminho fixo.
-  const dir = path.resolve(root, cfg.dir.replace(/\{audit\}/g, path.relative(root, auditDir)).replace(/\{id\}/g, id));
-  const html = cfg.html.replace(/\{id\}/g, id);
+  const { dir, html } = destinosDoPacote(root, auditDir, id, auditCfg);
+
+  // O rascunho do comentário do card vem do `resumo-card.md`, que só o `--laudo` gravava.
+  // Auditoria com laudo escrito à mão ficava sem ele. Gera só o resumo, sem tocar no laudo.
+  if (!fs.existsSync(path.join(auditDir, 'resumo-card.md')) && fs.existsSync(path.join(auditDir, 'laudo.md'))) {
+    runLaudoGate(id, root, auditDir, { laudo: true } as AuditFlags, auditCfg, titulo, 'so-resumo');
+  }
 
   const resultado = buildQaPackage({
     id,
@@ -1918,7 +2074,7 @@ async function runAgentes(
   const runOpts = {
     provider,
     systemPrompt,
-    userTask: `Auditoria da demanda ${id}. Repo: ${repoPath}. Responda em pt-BR com achados Crítico/Importante/Sugestão e arquivo:linha.`,
+    userTask: `Auditoria da demanda ${id}. Repo: ${repoPath}. Responda em pt-BR com achados Crítico/Importante/Sugestão e arquivo:linha. ${FINDINGS_BLOCK_INSTRUCTION}`,
     persona: 'audit',
     stage: 'audit' as const,
     taskMemory: memory,
@@ -2139,8 +2295,17 @@ async function runAutonomous(
       findingPriorities,
       blockedPriorities: auditCfg.decide.blockedPriorities,
       unverifiedBlocksApproval: auditCfg.decide.unverifiedBlocksApproval,
+      packageRequired: auditCfg.package.required,
+      packageFresh: estadoDoPacote(root, auditDir, id, auditCfg).state === 'ok',
     });
   let snap = avaliar();
+
+  // 5.0 Ação `package`: o alvo exige o pacote de QA e ele falta ou está velho. Monta (0 crédito).
+  if (snap.decision.action === 'package') {
+    log.info('montando o pacote de QA exigido pelo alvo (0 crédito)...');
+    runPacote(id, root, auditDir, auditCfg, undefined, undefined, true);
+    snap = avaliar();
+  }
 
   // 5.1 Ação `laudo`: gera o laudo (veredito de 3 estados + matriz + bugs) a
   // partir dos artefatos e reavalia — o `--autonomous` não fica só apontando
@@ -2214,6 +2379,7 @@ async function runAutonomous(
     gaps: snap.verdict.blockers,
     dataNeeds: [],
     dependencies: [],
+    pullRequests: lerPullRequests(auditDir),
   };
   const dirCardAuto = path.join(auditDir, 'card');
   fs.mkdirSync(dirCardAuto, { recursive: true });

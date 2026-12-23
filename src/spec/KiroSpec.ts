@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { harnessSpecDir, KIRO_SPEC_DIR } from './SpecPaths.js';
 
 /**
  * Parser das specs escritas pelo Kiro (`.kiro/specs/<slug>/requirements.md`).
@@ -200,22 +201,39 @@ function firstMatch(texto: string, regex: RegExp): string | null {
   return m?.[1]?.trim() ?? null;
 }
 
-/** Pastas de spec do Kiro no workspace (`<root>/.kiro/specs`). */
+/** Pasta de spec do Kiro IDE no workspace (`<root>/.kiro/specs`). */
 export function kiroSpecsDir(root: string): string {
-  return path.join(root, '.kiro', 'specs');
+  return path.join(root, KIRO_SPEC_DIR);
 }
 
-/** Lista specs do Kiro (pastas que contêm `requirements.md`). */
-export function listKiroSpecs(root: string): { slug: string; dir: string }[] {
-  const base = kiroSpecsDir(root);
+/**
+ * Pastas onde procurar spec no formato do Kiro (`requirements.md`): primeiro a pasta única do
+ * harness (`demands.specDir`), depois `.kiro/specs`. O Kiro IDE e o harness podem escrever na
+ * mesma pasta; `.kiro/specs` continua lida para quem ainda não migrou.
+ */
+export function kiroSpecSearchDirs(root: string): string[] {
+  return [harnessSpecDir(root), kiroSpecsDir(root)];
+}
 
-  try {
-    return fs
-      .readdirSync(base, { withFileTypes: true })
-      .filter((e) => e.isDirectory() && fs.existsSync(path.join(base, e.name, 'requirements.md')))
-      .map((e) => ({ slug: e.name, dir: path.join(base, e.name) }))
-      .sort((a, b) => a.slug.localeCompare(b.slug));
-  } catch {
-    return [];
+/** Lista specs do Kiro (pastas que contêm `requirements.md`), sem repetir o mesmo slug. */
+export function listKiroSpecs(root: string): { slug: string; dir: string }[] {
+  const vistos = new Map<string, { slug: string; dir: string }>();
+
+  for (const base of kiroSpecSearchDirs(root)) {
+    let entradas: fs.Dirent[] = [];
+
+    try {
+      entradas = fs.readdirSync(base, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+
+    for (const e of entradas) {
+      if (!e.isDirectory() || vistos.has(e.name)) continue;
+      if (!fs.existsSync(path.join(base, e.name, 'requirements.md'))) continue;
+      vistos.set(e.name, { slug: e.name, dir: path.join(base, e.name) });
+    }
   }
+
+  return [...vistos.values()].sort((a, b) => a.slug.localeCompare(b.slug));
 }

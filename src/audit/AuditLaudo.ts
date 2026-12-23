@@ -6,6 +6,10 @@ import { summarizeFindings } from './FindingClassifier.js';
 import { renderGate } from './AuditGate.js';
 import { renderMatrix, summarizeMatrix } from './EvidenceMatrix.js';
 
+/** Marca que o harness grava no laudo que ele gera; sem ela o laudo é de outra mão e não pode ser sobrescrito em silêncio. */
+export const MARCA_CONDUZIDO_POR = '`ai verify audit`';
+export const MARCA_LAUDO_HARNESS = `**Conduzido por:** ${MARCA_CONDUZIDO_POR}`;
+
 /**
  * AuditLaudo — o laudo é do ALVO, a medição é do harness.
  *
@@ -103,7 +107,7 @@ export function buildAuditLaudo(input: LaudoInput): string {
   l.push(`**Decisão:** \`${input.decision}\``);
   l.push(`**Motivo:** ${input.decisionReason}`);
   l.push(`**Data:** ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`);
-  l.push('**Conduzido por:** `ai verify audit`');
+  l.push(`**Conduzido por:** ${MARCA_CONDUZIDO_POR}`);
   l.push('');
 
   l.push('## Decisão');

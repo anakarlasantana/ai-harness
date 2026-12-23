@@ -278,8 +278,54 @@ export const PackageRuleSchema = z.object({
    * spec não implementada produz dossiê de capturas que não existem.
    */
   requireImplementation: z.boolean().default(true),
+  /**
+   * O portão exige o pacote de QA: presente e não mais velho que as evidências
+   * (`resultado-ct.json`, plano, achados). Sem isto, a auditoria passava no
+   * `--gate` sem entregar o que o QA anexa ao card (HU 70691). Dispensa:
+   * `n/a pacote: <motivo>` na seção Limitações. Default `false`: a política é do alvo.
+   */
+  required: z.boolean().default(false),
 });
 
+
+/**
+ * Barra afrouxada: o diff da demanda não pode DESLIGAR o que reprova.
+ *
+ * Fundamento: o agente "passa" pulando teste, suprimindo lint/tipo, apagando arquivo de teste,
+ * mexendo em threshold ou tirando CT do plano. O harness lê só as linhas adicionadas/removidas;
+ * os padrões são do alvo (cada linguagem tem os seus). Default desligado: a política é do alvo.
+ * Dispensa: `n/a weakened:<arquivo>: <motivo>` (ou `n/a weakened:<CT>: <motivo>` para o plano).
+ */
+export const WeakenedRuleSchema = z.object({
+  enabled: z.boolean().default(false),
+  /** Rótulo → regex (JS) aplicada a cada linha ADICIONADA de arquivo do diff. */
+  addedPatterns: z.record(z.string(), z.array(z.string().min(1))).default({}),
+  /** Globs de arquivo de teste: apagar um deles reprova. */
+  removedTestFiles: z.array(z.string().min(1)).default([]),
+  /** Globs de configuração de barra (threshold, lint): qualquer mudança exige `n/a` com motivo. */
+  thresholdFiles: z.array(z.string().min(1)).default([]),
+  /** Globs fora da medição (fixture, snapshot, o próprio arquivo de política). */
+  ignore: z.array(z.string().min(1)).default([]),
+  /** CT presente na última rodada registrada não pode sumir do plano atual. */
+  planShrink: z.boolean().default(true),
+});
+
+/**
+ * Revisão inferencial (especialistas do `--agentes`) entrando no portão.
+ *
+ * O fan-out gravava relatórios que o portão não lia: achado crítico do revisor de segurança
+ * não impedia a auditoria de passar. Cada persona exigida precisa de relatório `ok`, recente e
+ * com o bloco de achados estruturado; achado de prioridade bloqueante reprova. Sensor
+ * inferencial: só bloqueia prioridade alta e não substitui os computacionais.
+ */
+export const ReviewRuleSchema = z.object({
+  /** Personas cujo relatório é obrigatório (vazio = não cobra). */
+  required: z.array(z.string().min(1)).default([]),
+  /** Prioridades que reprovam (P0..P3). */
+  blockingPriorities: z.array(z.string().min(1)).default(['P0', 'P1']),
+  /** Idade máxima do relatório em horas (0 = sem limite). */
+  maxAgeHours: z.number().int().nonnegative().default(72),
+});
 
 /** Formato do laudo: o harness preenche o template do alvo, não o dele. */
 export const LaudoRuleSchema = z.object({
@@ -313,6 +359,13 @@ export const DecideRuleSchema = z.object({
   unverifiedBlocksApproval: z.boolean().default(true),
   /** Exige cobertura indireta declarada quando um CT ficou inconclusivo. */
   requireIndirectCoverage: z.boolean().default(true),
+  /**
+   * O portão exige que a decisão do laudo concorde com o veredito de 3 estados derivado dos
+   * artefatos (`approved` ↔ APROVADA; `approved_with_restrictions` ↔ APROVADA|PENDENTE;
+   * `changes_required` ↔ REPROVADA|PENDENTE). Laudo e veredito divergentes deixavam o QA
+   * sem saber qual valia (HU 70691).
+   */
+  requireVerdictAgreement: z.boolean().default(false),
 });
 
 /** Expectativas de comportamento do agente (o hook do alvo verifica). */
@@ -433,6 +486,8 @@ export const AuditContractSchema = z
     run: RunRuleSchema.optional(),
     expectations: ExpectationsRuleSchema.optional(),
     state: StateRuleSchema.optional(),
+    weakened: WeakenedRuleSchema.optional(),
+    review: ReviewRuleSchema.optional(),
   })
   .strict();
 
@@ -454,6 +509,8 @@ export type ResolvedAuditContract = AuditContract & {
   run: z.infer<typeof RunRuleSchema>;
   expectations: z.infer<typeof ExpectationsRuleSchema>;
   state: z.infer<typeof StateRuleSchema>;
+  weakened: z.infer<typeof WeakenedRuleSchema>;
+  review: z.infer<typeof ReviewRuleSchema>;
 };
 
 /**
@@ -484,6 +541,8 @@ export function resolveAuditContract(raw: unknown): ResolvedAuditContract {
     run: RunRuleSchema.parse(base.run ?? {}),
     expectations: ExpectationsRuleSchema.parse(base.expectations ?? {}),
     state: StateRuleSchema.parse(base.state ?? {}),
+    weakened: WeakenedRuleSchema.parse(base.weakened ?? {}),
+    review: ReviewRuleSchema.parse(base.review ?? {}),
   };
 }
 

@@ -19,6 +19,7 @@ import { renderTestPlan } from '../spec/TestPlanScaffold.js';
 import { SAD_CATEGORIES, type SadCategory } from '../audit/PathCoverage.js';
 import { autoAllowed } from '../spec/Autonomy.js';
 import { emitStageEvent } from '../core/AgentEvent.js';
+import { harnessSpecDir } from '../spec/SpecPaths.js';
 
 
 /**
@@ -68,7 +69,7 @@ export function registerSpecCommand(parent: Command, env: AppEnv): Command {
     .command('new')
     .argument('<id>', 'id da spec (ex.: RV-042, FEAT-001)')
     .argument('<titulo...>', 'título da feature')
-    .description('Abre uma spec em skeleton (spec/<ID>-<slug>/requisito.md + plano-de-teste.md)')
+    .description('Abre uma spec em skeleton (<specDir>/<ID>-<slug>/requisito.md + plano-de-teste.md; padrão spec/)')
     .option('--dir <path>', 'diretório do repositório (default: cwd)')
     .option('--tipo <tipo>', 'tipo da demanda (Improvement, User Story, Ticket…)')
     .option(
@@ -79,7 +80,7 @@ export function registerSpecCommand(parent: Command, env: AppEnv): Command {
     .action((id: string, titulo: string[], opts: SpecFlags) => {
       const cwd = resolveDir(opts, env);
       const nome = titulo.join(' ');
-      const pasta = path.join(cwd, 'spec', `${id}-${slugify(nome)}`);
+      const pasta = path.join(harnessSpecDir(cwd), `${id}-${slugify(nome)}`);
 
       if (fs.existsSync(path.join(pasta, 'requisito.md'))) {
         throw new Error(`spec ${id} já existe em ${path.relative(cwd, pasta)}`);
