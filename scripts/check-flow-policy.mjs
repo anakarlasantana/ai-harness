@@ -117,6 +117,18 @@ ok('CA-7: o arquivo OBSERVADO (src/a.ts) não é apontado', !/src\/a\.ts/.test(f
 ok('CA-7: arquivo já alterado ANTES da sessão não é atribuído a ela', !/preexistente/.test(fim.stderr.toString()), fim.stderr.toString().slice(0, 200));
 ok('CA-7: productChanges lista os de produto e ignora .harness/', productChanges(ws, ['**/*', '!**/*.spec.*']).includes('src/b.ts') && !productChanges(ws, ['**/*']).some((f) => f.startsWith('.harness/')));
 ok('CA-7: glob `**/*.spec.*` casa teste e não source', globRegex('**/*.spec.*').test('src/a.spec.ts') && !globRegex('**/*.spec.*').test('src/a.ts'));
+// CA-7 multi-repo: a raiz NAO e git, os repos sao subpastas (ex.: sin.frontend) sem falso-positivo
+const multi = mkdtempSync(path.join(tmpdir(), 'harness-flow-multi-'));
+mkdirSync(path.join(multi, 'repo-a', '.git'), { recursive: true });
+mkdirSync(path.join(multi, 'repo-a', 'src'), { recursive: true });
+const g2 = (...args) => execFileSync('git', ['-C', path.join(multi, 'repo-a'), ...args], { encoding: 'utf8' });
+g2('init', '-q'); g2('config', 'user.email', 't@example.com'); g2('config', 'user.name', 'T');
+writeFileSync(path.join(multi, 'repo-a', 'src', 'base.ts'), 'export const b = 1;\n', 'utf8');
+g2('add', '-A'); g2('commit', '-q', '-m', 'base');
+writeFileSync(path.join(multi, 'repo-a', 'src', 'novo.ts'), 'export const n = 1;\n', 'utf8');
+const pc = spawnSync(process.execPath, ['-e', `import(${JSON.stringify(path.join(RAIZ, 'dist', 'hooks', 'FlowPolicy.js'))}).then(m=>console.log(JSON.stringify(m.productChanges(${JSON.stringify(multi)}, ['**/*', '!**/*.spec.*']))))`], { encoding: 'utf8' });
+ok('CA-7 multi-repo: raiz sem git resolve os repos filhos, com prefixo e sem stderr', JSON.parse(pc.stdout.trim()).includes('repo-a/src/novo.ts') && pc.stderr === '', `${pc.stdout.trim()} | ${pc.stderr.slice(0, 80)}`);
+rmSync(multi, { recursive: true, force: true });
 
 rmSync(ws, { recursive: true, force: true });
 rmSync(process.env.HARNESS_HOME, { recursive: true, force: true });

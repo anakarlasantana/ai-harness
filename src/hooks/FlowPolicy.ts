@@ -156,26 +156,55 @@ export function writeFlowState(cwd: string, session: string, st: FlowSessionStat
 }
 
 /**
- * Arquivos de produto alterados agora no git (staged, unstaged e não rastreados),
- * relativo à raiz do alvo. [] quando não é repo git ou git falha.
+ * Arquivos de produto alterados agora no git (staged, unstaged e não rastreados).
+ * Um alvo multi-repo (a raiz não é git, os repos são subpasta — ex.: `sin.frontend`)
+ * devolve caminhos prefixados pelo repo (`sin.frontend/src/x.ts`). [] quando não
+ * há git ou git falha; nunca escreve no stderr (o hook é silencioso).
  */
 export function productChanges(cwd: string, productPaths: string[]): string[] {
+  const incluem = productPaths.filter((g) => !g.startsWith('!')).map(globRegex);
+  const excluem = productPaths.filter((g) => g.startsWith('!')).map((g) => globRegex(g.slice(1)));
+  const ehProduto = (f: string): boolean => !f.startsWith('.harness/') && incluem.some((r) => r.test(f)) && !excluem.some((r) => r.test(f));
+
+  const status = (dir: string): string[] | null => {
+    try {
+      const out = execFileSync('git', ['-C', dir, 'status', '--porcelain=v1', '--untracked-files=all'], {
+        encoding: 'utf8',
+        timeout: 5000,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+      return out
+        .split('\n')
+        .filter(Boolean)
+        .map((l) => l.slice(3).trim())
+        .filter(Boolean);
+    } catch {
+      return null;
+    }
+  };
+
+  const raiz = status(cwd);
+  if (raiz !== null) return raiz.filter(ehProduto);
+
+  // raiz não é repo: cada subpasta git imediata é um repo (multi-repo)
+  const out: string[] = [];
+  let filhos: string[] = [];
   try {
-    const out = execFileSync('git', ['-C', cwd, 'status', '--porcelain=v1', '--untracked-files=all'], {
-      encoding: 'utf8',
-      timeout: 5000,
-    });
-    const incluem = productPaths.filter((g) => !g.startsWith('!')).map(globRegex);
-    const excluem = productPaths.filter((g) => g.startsWith('!')).map((g) => globRegex(g.slice(1)));
-    const arquivos = out
-      .split('\n')
-      .filter(Boolean)
-      .map((l) => l.slice(3).trim())
-      .filter((f) => f && !f.startsWith('.harness/'));
-    return arquivos.filter((f) => incluem.some((r) => r.test(f)) && !excluem.some((r) => r.test(f)));
+    filhos = fs.readdirSync(cwd, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
   } catch {
     return [];
   }
+  for (const nome of filhos) {
+    if (nome === 'node_modules' || nome.startsWith('.')) continue;
+    const dir = path.join(cwd, nome);
+    if (!fs.existsSync(path.join(dir, '.git'))) continue;
+    const arquivos = status(dir) ?? [];
+    for (const f of arquivos) {
+      const comRepo = `${nome}/${f}`;
+      if (ehProduto(comRepo)) out.push(comRepo);
+    }
+  }
+  return out;
 }
 
 /** glob → regex (o mesmo conceito do DiffSource, sem importar o módulo de verify). */
