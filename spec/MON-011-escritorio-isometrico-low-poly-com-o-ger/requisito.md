@@ -4,8 +4,29 @@ titulo: Escritório isométrico low-poly com o gerente que delega
 tipo: Improvement
 persona: Quem acompanha demandas conduzidas pelo chat (gerente + agentes)
 prioridade: ALTA
-origem: validação do monitor em 23/12/2026 (escritório 3D sem leitura clara; gerente fazendo o trabalho de outros)
-estado: skeleton
+origem: validação do monitor em 23/12/2026 (escritório 3D sem leitura clara; gerente fazendo o
+  trabalho de outros)
+estado: aprovado
+aprovado_por: Ana Karla Santana
+aprovado_conta: ""
+aprovado_em: 2026-12-23T17:58:42.335Z
+aprovado_sha: ff0fd29b9473b78cddbab6d0362d3ed7a23dc23be57e741a2458a9ddb05b1a11
+avisos_aceitos: "CA-1: prova será conferida em ai verify proofs (após a implementação) | CA-2: prova
+  será conferida em ai verify proofs (após a implementação) | CA-3: prova será conferida em ai
+  verify proofs (após a implementação) | CA-4: prova será conferida em ai verify proofs (após a
+  implementação) | CA-5: prova será conferida em ai verify proofs (após a implementação) | CA-6:
+  prova será conferida em ai verify proofs (após a implementação) | CA-7: prova será conferida em ai
+  verify proofs (após a implementação) | CA-8: prova será conferida em ai verify proofs (após a
+  implementação) | CA-9: prova será conferida em ai verify proofs (após a implementação) | CA-10:
+  prova será conferida em ai verify proofs (após a implementação)"
+aprovado_terminal: "false"
+aprovado_origem: declarado
+plano_aprovado_por: Ana Karla Santana
+plano_aprovado_conta: ""
+plano_aprovado_em: 2026-12-23T17:58:43.027Z
+plano_sha: bc555f9b2b48ea602378b46a12933a8feecf0db9f676d3194ad8c65312d48b7b
+plano_risco: 4 tarefas (limite 3 sem G2)
+plano_terminal: "false"
 ---
 
 ## História
@@ -91,3 +112,7 @@ em segundos, quem está fazendo o quê — sem ler log nem texto técnico.
 - Alterar `AgentEvent` v1, `RunResult`, `executionTrace` ou custo.
 - Controlar o agente pela tela (pausar/aprovar/mandar mensagem).
 - Reescrever a visão técnica; ela continua como fallback.
+
+## Histórico
+
+- 2026-12-23T17:58:42.335Z — aprovado por Ana Karla Santana <sem conta> (Notebook, origem declarado); sha ff0fd29b9473; avisos aceitos: 10

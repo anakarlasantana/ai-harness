@@ -319,7 +319,7 @@ export class KiroAgentSync {
       '',
       '## Regras',
       '',
-      '1. Tarefa pequena e delimitada: resolva direto, sem delegar. Delegue só quando especialização, isolamento ou verificação independente melhora o resultado.',
+      '1. Demanda vinculada (`traceId` = spec) tem `code` e `review` DELEGADOS ao agente da etapa (`subagent`): o gerente planeja, distribui e consolida — não faz o código sozinho. Só pergunta, leitura e ajuste sem spec pode ser resolvido direto no chat.',
       '2. Etapa de julgamento (spec, plan, review, rework, ship) nunca vai para o agente de execução (code, sync, simplify).',
       '3. Aprovação de spec e de plan é humana. Pare, apresente o artefato e peça a decisão. Nunca aprove por conta própria.',
       '4. Antes de ler arquivos: `ai ops knowledge show "<termo>"` (mapa direcional, 0 crédito) e depois `graphify query "<pergunta>"`. Leia as lições (LESSONS.md); lição `incompleta` relacionada à tarefa impede delegar `code` ao modelo barato.',

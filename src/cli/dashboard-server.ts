@@ -961,10 +961,12 @@ const CAMPUS_HTML = `<!doctype html>
 
   function initOffice(THREE, OrbitControls){
     var scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x060912);
-    scene.fog = new THREE.FogExp2(0x060912, 0.011);
-    var camera = new THREE.PerspectiveCamera(42, 1, 0.1, 260);
-    var HOME = new THREE.Vector3(0, 26, 32);
+    // MON-011: paleta clara low-poly e camera isometrica (o escritorio 'de jogo').
+    scene.background = new THREE.Color(0xdcecff);
+    scene.fog = new THREE.Fog(0xdcecff, 90, 190);
+    var camSize = 34;
+    var camera = new THREE.OrthographicCamera(-camSize, camSize, camSize, -camSize, 0.1, 400);
+    var HOME = new THREE.Vector3(30, 34, 30); // isometrico: 45 graus, olhando o centro
     camera.position.copy(HOME); camera.lookAt(0, 0, 0);
 
     var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
@@ -976,17 +978,19 @@ const CAMPUS_HTML = `<!doctype html>
     controls.enableDamping = !reduced; controls.dampingFactor = 0.08;
     controls.maxPolarAngle = Math.PI / 2.2; controls.minDistance = 9; controls.maxDistance = 62;
 
-    // luz: ambiente frio + key quente + rim ciano (estetica noturna)
-    scene.add(new THREE.HemisphereLight(0x8fd5ff, 0x050813, 0.95));
-    var key = new THREE.DirectionalLight(0xffe3c0, 1.05); key.position.set(18, 36, 14); scene.add(key);
-    var rim = new THREE.DirectionalLight(0x5eead4, 0.55); rim.position.set(-24, 18, -20); scene.add(rim);
+    // MON-011: luz suave de dia (hemisferio ceu/piso + key quente + fill)
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xbfd4ee, 1.15));
+    var key = new THREE.DirectionalLight(0xfff4e0, 1.25); key.position.set(24, 40, 18); scene.add(key);
+    var fill = new THREE.DirectionalLight(0xbfe6ff, 0.5); fill.position.set(-20, 16, -18); scene.add(fill);
 
     // piso + grid glow
     var floor = new THREE.Mesh(new THREE.PlaneGeometry(140, 140),
-      new THREE.MeshStandardMaterial({ color: 0x080d1a, roughness: 1, metalness: 0.05 }));
+      new THREE.MeshStandardMaterial({ color: 0xeaf1fb, roughness: 1, metalness: 0.0 }));
     floor.rotation.x = -Math.PI / 2; scene.add(floor);
-    var grid = new THREE.GridHelper(120, 60, 0x1b2a4a, 0x101a30);
-    grid.material.transparent = true; grid.material.opacity = 0.55; scene.add(grid);
+    // tapete/laje central do chao (isometrico) — sem grid noturno
+    var grid = new THREE.Mesh(new THREE.PlaneGeometry(120, 120),
+      new THREE.MeshStandardMaterial({ color: 0xdfe9f7, roughness: 1 }));
+    grid.rotation.x = -Math.PI / 2; grid.position.y = 0.01; scene.add(grid);
 
     // estrelas/particulas de fundo
     var starsGeo = new THREE.BufferGeometry();
@@ -997,20 +1001,20 @@ const CAMPUS_HTML = `<!doctype html>
       starPos[si*3+2] = (Math.random() - 0.5) * 180 - 20;
     }
     starsGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-    var stars = new THREE.Points(starsGeo, new THREE.PointsMaterial({ color: 0x9fd8ff, size: 0.35, transparent: true, opacity: 0.65, depthWrite: false }));
-    scene.add(stars);
+    // MON-011: sem estrelas (escritorio de dia); o fundo e o ceu claro.
 
     // ── salas tematicas (5 fixas + dinamicas) ──────────────────────────────
     var ROOM_COLS = 3, roomSize = 15;
     var ROOM_STYLE = {
-      spec:   { accent: 0xa78bfa, floor: 0x101528, prop: 'board' },
-      plan:   { accent: 0xf0b35c, floor: 0x12172a, prop: 'blueprint' },
-      code:   { accent: 0x5eead4, floor: 0x0c1626, prop: 'monitors' },
-      qa:     { accent: 0x86efac, floor: 0x0d1a22, prop: 'bench' },
-      audit:  { accent: 0xfb7185, floor: 0x161226, prop: 'laudo' },
-      review: { accent: 0xfde68a, floor: 0x12182a, prop: 'monitors' },
-      ship:   { accent: 0x34d399, floor: 0x0e1a22, prop: 'board' },
-      chat:   { accent: 0x38bdf8, floor: 0x0e1729, prop: 'desk' }
+      // MON-011: paleta clara low-poly (piso colorido suave, accent alegre)
+      spec:   { accent: 0x9b7bff, floor: 0xe6e0ff, prop: 'board' },
+      plan:   { accent: 0xf5b04a, floor: 0xfff0d8, prop: 'blueprint' },
+      code:   { accent: 0x34d1c0, floor: 0xdff8f4, prop: 'monitors' },
+      qa:     { accent: 0x5fd08a, floor: 0xe2f8e8, prop: 'bench' },
+      audit:  { accent: 0xf47a8f, floor: 0xffe1e6, prop: 'laudo' },
+      review: { accent: 0xf5d34a, floor: 0xfff7d8, prop: 'monitors' },
+      ship:   { accent: 0x2fbf8e, floor: 0xdcf5ec, prop: 'board' },
+      chat:   { accent: 0x4aa8f0, floor: 0xddeeff, prop: 'desk' },
     };
     var rooms = {};
     function styleFor(squad){ return ROOM_STYLE[squad] || { accent: 0x7dd3fc, floor: 0x101828, prop: 'desk' }; }
@@ -1390,6 +1394,30 @@ const CAMPUS_HTML = `<!doctype html>
       }
     }
 
+    // MON-011 CA-2/CA-3: o GERENTE (harness-orchestrator@*) fica na sala central; quando
+    // delega a um agente de etapa, caminha até a mesa dele (handoff) e sinaliza;
+    // quando faz o trabalho sem delegar, so fica na sala central com o aviso.
+    function isGerente(id){ return /orchestrator@/.test(String(id || '')); }
+    var gerenteAlvo = null; // { id, ate, fase }
+    function gerenteCaminhaPara(agentId){
+      var g = Object.keys(agents).filter(isGerente)[0];
+      var alvo = agents[agentId];
+      if (!g || !alvo || agentId === g.group.userData.agentId) return;
+      gerenteAlvo = { id: agentId, ate: Date.now() + 2600 };
+      g.target.copy(alvo.base).add(new THREE.Vector3(0, 0, 1.2)); // fica ao lado da mesa do agente
+    }
+    function gerenteSemDelegar(agentId){
+      var a = agents[agentId]; if (!a) return;
+      if (a.semDelegar) return;
+      a.semDelegar = textSprite('fez sem delegar', '#c2410c', 3.0, 0.5);
+      a.semDelegar.position.set(0, 2.5, 0); a.group.add(a.semDelegar);
+    }
+    function gerenteVolta(){
+      var g = Object.keys(agents).filter(isGerente)[0];
+      if (g && agents[g].target) agents[g].target.copy(agents[g].base);
+      gerenteAlvo = null;
+    }
+
     function onEvent(e){
       if (!e || !e.agentId) return;
       if (e.stage) { onStage(e); if (reduced) renderOnce(); return; }
@@ -1399,6 +1427,11 @@ const CAMPUS_HTML = `<!doctype html>
       applyPhase(e.agentId, e);
       if (e.handoff && e.handoff.from && e.handoff.to) handoffLine(e.handoff.from, e.handoff.to);
       else if (e.parentId && agents[e.parentId]) handoffLine(e.parentId, e.agentId);
+      // MON-011 CA-2: delegacao (handoff do gerente a um agente de etapa) -> ele caminha ate a mesa
+      if (e.handoff && e.handoff.from && e.handoff.to && isGerente(e.handoff.from)) gerenteCaminhaPara(e.handoff.to);
+      if (e.parentId && isGerente(e.parentId)) gerenteCaminhaPara(e.agentId);
+      // MON-011 CA-3: o gerente agiu (escreveu/inferida) sem delegar -> aviso na sala central
+      if (isGerente(e.agentId) && e.stageOrigin === 'inferida' && !e.handoff) gerenteSemDelegar(e.agentId);
       if (reduced) renderOnce();
     }
     // MON-005: poda — remove o avatar do agente encerrado há tempo.
@@ -1422,8 +1455,12 @@ const CAMPUS_HTML = `<!doctype html>
       var w = canvas.clientWidth || canvas.parentElement.clientWidth || 800;
       var h = canvas.clientHeight || canvas.parentElement.clientHeight || 520;
       renderer.setSize(w, h, false);
-      camera.aspect = w / Math.max(1, h);
-      camera.updateProjectionMatrix();
+      // MON-011: camera ortografica — frustum mantem a proporcao da tela
+      var aspect = w / Math.max(1, h);
+      if (camera.isOrthographicCamera) {
+        camera.left = -camSize * aspect; camera.right = camSize * aspect;
+        camera.top = camSize; camera.bottom = -camSize; camera.updateProjectionMatrix();
+      }
       renderOnce();
     }
     window.addEventListener('resize', resize);
@@ -1431,6 +1468,8 @@ const CAMPUS_HTML = `<!doctype html>
     function step(){
       var dt = Math.min(clock.getDelta(), 0.05);
       tAcc += dt;
+      // MON-011 CA-2: passado o tempo do handoff, o gerente volta a sala central.
+      if (gerenteAlvo && Date.now() > gerenteAlvo.ate) gerenteVolta();
       Object.keys(agents).forEach(function(id){
         var a = agents[id];
         if (reduced || !a.animated) { a.group.position.lerp(a.target, 1); a.group.position.y = 0; return; }
