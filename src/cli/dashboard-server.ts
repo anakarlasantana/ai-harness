@@ -207,6 +207,31 @@ export function startDashboard(opts: DashboardOptions): Promise<http.Server> {
       return;
     }
 
+    // MON-013: modelos GLTF CC0 servidos LOCAL (vendor/models/<modelo>/...) — sem CDN
+    if (url.startsWith('/vendor/models/')) {
+      const rel = decodeURIComponent(url.split('?')[0]!.slice('/vendor/models/'.length));
+      const base = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'vendor', 'models');
+      const alvo = path.resolve(base, rel);
+      const seguro = alvo.startsWith(base + path.sep) && !rel.includes('..');
+      if (seguro && fs.existsSync(alvo) && fs.statSync(alvo).isFile()) {
+        const ct = /\.gltf$/.test(alvo)
+          ? 'model/gltf+json; charset=utf-8'
+          : /\.bin$/.test(alvo)
+            ? 'application/octet-stream'
+            : /\.jpe?g$/.test(alvo)
+              ? 'image/jpeg'
+              : /\.png$/.test(alvo)
+                ? 'image/png'
+                : 'application/octet-stream';
+        res.writeHead(200, { 'Content-Type': ct });
+        res.end(fs.readFileSync(alvo));
+        return;
+      }
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('Not found');
+      return;
+    }
+
     if (url === '/api/traces') {
       const tasks = await memory.listAll();
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -994,11 +1019,17 @@ const CAMPUS_HTML = `<!doctype html>
   var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function fail(){ document.body.classList.add('no-webgl'); }
   if (!canvas || !campus || typeof WebGLRenderingContext === 'undefined') { fail(); return; }
-  Promise.all([import('three'), import('three/addons/controls/OrbitControls.js')]).then(function(mods){
-    try { initOffice(mods[0], mods[1].OrbitControls); } catch (e) { fail(); }
+  Promise.all([
+    import('three'),
+    import('three/addons/controls/OrbitControls.js'),
+    import('three/addons/loaders/GLTFLoader.js'),
+    import('three/addons/environments/RoomEnvironment.js')
+  ]).then(function(mods){
+    try { initOffice(mods[0], mods[1].OrbitControls, mods[2].GLTFLoader, mods[3].RoomEnvironment); } catch (e) { fail(); }
   }).catch(function(){ fail(); });
 
-  function initOffice(THREE, OrbitControls){
+  function initOffice(THREE, OrbitControls, GLTFLoader, RoomEnvironment){
+    // MON-013: cena detalhada — GLTF CC0, sombra, ambiente, piso com textura.
     var scene = new THREE.Scene();
     // MON-011: paleta clara low-poly e camera isometrica (o escritorio 'de jogo').
     scene.background = new THREE.Color(0xdcecff);
@@ -1010,7 +1041,32 @@ const CAMPUS_HTML = `<!doctype html>
 
     var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.shadowMap.enabled = false;
+    // MON-013: oclusao de ambiente (SSAO) opcional — so sem reduced-motion e com WebGL2
+    var composer = null;
+    function ligarSSAO(){
+      // MON-013: SSAO desligado por padrao (EffectComposer altera a exposicao clara);
+      // o alvo liga opt-in com window.__officeSSAO = true (ver docs/hooks-de-sessao.md).
+      if (reduced || !renderer.capabilities.isWebGL2 || !window.__officeSSAO) return;
+      Promise.all([
+        import('three/addons/postprocessing/EffectComposer.js'),
+        import('three/addons/postprocessing/RenderPass.js'),
+        import('three/addons/postprocessing/SSAOPass.js'),
+        import('three/addons/postprocessing/OutputPass.js')
+      ]).then(function(m){
+        try {
+          var comp = new m[0].EffectComposer(renderer);
+          comp.addPass(new m[1].RenderPass(scene, camera));
+          var ssao = new m[2].SSAOPass(scene, camera, 1024, 1024); ssao.kernelRadius = 8; ssao.minDistance = 0.002; ssao.maxDistance = 0.08;
+          comp.addPass(ssao); comp.addPass(new m[3].OutputPass());
+          composer = comp;
+        } catch (e) { composer = null; }
+      }).catch(function(){ composer = null; });
+    }
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
 
     var controls = new OrbitControls(camera, canvas);
     controls.target.set(0, 0, 0);
@@ -1019,17 +1075,85 @@ const CAMPUS_HTML = `<!doctype html>
 
     // MON-011: luz suave de dia (hemisferio ceu/piso + key quente + fill)
     scene.add(new THREE.HemisphereLight(0xffffff, 0xbfd4ee, 1.15));
-    var key = new THREE.DirectionalLight(0xfff4e0, 1.25); key.position.set(24, 40, 18); scene.add(key);
+    var key = new THREE.DirectionalLight(0xfff4e0, 1.6); key.position.set(24, 40, 18); key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024); key.shadow.camera.left = -40; key.shadow.camera.right = 40;
+    key.shadow.camera.top = 40; key.shadow.camera.bottom = -40; key.shadow.bias = -0.0008;
+    key.shadow.radius = 3; scene.add(key);
     var fill = new THREE.DirectionalLight(0xbfe6ff, 0.5); fill.position.set(-20, 16, -18); scene.add(fill);
 
-    // piso + grid glow
+    // MON-013: ambiente de imagem (RoomEnvironment) — reflexo/difusa realistas sem HDRI
+    try {
+      var pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = 0.55; pmrem.dispose();
+    } catch (e) { /* ambiente opcional */ }
+
+    // MON-013: piso com textura (madeira clara gerada em canvas) + plataforma com espessura
+    function woodTexture(){
+      var c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      var g = c.getContext('2d');
+      g.fillStyle = '#e9dcc3'; g.fillRect(0, 0, 256, 256);
+      for (var i = 0; i < 16; i++) {
+        g.fillStyle = i % 2 ? 'rgba(160,130,90,.10)' : 'rgba(255,255,255,.08)';
+        g.fillRect(0, i * 16, 256, 16);
+      }
+      for (var j = 0; j < 24; j++) {
+        g.strokeStyle = 'rgba(120,95,60,.18)'; g.beginPath();
+        var y = 8 + j * 11 + (j % 3) * 2; g.moveTo(0, y); g.lineTo(256, y + (j % 5 - 2)); g.stroke();
+      }
+      var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(14, 14);
+      t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace; return t;
+    }
     var floor = new THREE.Mesh(new THREE.PlaneGeometry(140, 140),
-      new THREE.MeshStandardMaterial({ color: 0xeaf1fb, roughness: 1, metalness: 0.0 }));
-    floor.rotation.x = -Math.PI / 2; scene.add(floor);
-    // tapete/laje central do chao (isometrico) — sem grid noturno
-    var grid = new THREE.Mesh(new THREE.PlaneGeometry(120, 120),
-      new THREE.MeshStandardMaterial({ color: 0xdfe9f7, roughness: 1 }));
-    grid.rotation.x = -Math.PI / 2; grid.position.y = 0.01; scene.add(grid);
+      new THREE.MeshStandardMaterial({ color: 0xf2eee6, roughness: 0.95, metalness: 0.0 }));
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+    // laje do escritorio (plataforma com espessura) + piso de madeira clara
+    var slabMat = new THREE.MeshStandardMaterial({ color: 0xcbbfa9, roughness: 0.9 });
+    var slab = new THREE.Mesh(new THREE.BoxGeometry(62, 0.5, 62), slabMat); slab.position.y = -0.26; slab.receiveShadow = true; scene.add(slab);
+    var grid = new THREE.Mesh(new THREE.PlaneGeometry(60, 60),
+      new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.9 }));
+    grid.rotation.x = -Math.PI / 2; grid.position.y = 0.005; grid.receiveShadow = true; scene.add(grid);
+
+    // MON-013: modelos GLTF CC0 (vendor/models) — tabela por papel; fallback = primitiva
+    var MODEL_FILES = {
+      desk: 'metal_office_desk/metal_office_desk_1k.gltf',
+      lamp: 'desk_lamp_arm_01/desk_lamp_arm_01_1k.gltf',
+      laptop: 'classic_laptop/classic_laptop_1k.gltf',
+      shelf: 'Shelf_01/Shelf_01_1k.gltf',
+      sofa: 'Sofa_01/Sofa_01_1k.gltf',
+      armchair: 'ArmChair_01/ArmChair_01_1k.gltf',
+      officechair: 'modern_arm_chair_01/modern_arm_chair_01_1k.gltf',
+      plant: 'potted_plant_02/potted_plant_02_1k.gltf',
+      plant2: 'potted_plant_04/potted_plant_04_1k.gltf',
+      notepads: 'office_notepads/office_notepads_1k.gltf',
+      clock: 'wall_clock/wall_clock_1k.gltf',
+      coffee: 'CoffeeCart_01/CoffeeCart_01_1k.gltf',
+      table: 'WoodenTable_01/WoodenTable_01_1k.gltf',
+      cabinet: 'drawer_cabinet/drawer_cabinet_1k.gltf'
+    };
+    var gltfLoader = new GLTFLoader();
+    var models = {}; // papel → Promise<template Object3D>
+    function loadModel(role){
+      if (!models[role]) {
+        models[role] = new Promise(function(resolve){
+          gltfLoader.load('/vendor/models/' + MODEL_FILES[role], function(g){ resolve(g.scene); }, undefined, function(){ resolve(null); });
+        });
+      }
+      return models[role];
+    }
+    // clone com sombra e escala para caber no slot
+    function placeModel(role, parent, x, y, z, size, rotY){
+      loadModel(role).then(function(src){
+        if (!src) return;
+        var c = THREE.SkeletonUtils ? THREE.SkeletonUtils.clone(src) : src.clone(true);
+        c.traverse(function(o){ if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        var box = new THREE.Box3().setFromObject(c); var sz = box.getSize(new THREE.Vector3());
+        var maior = Math.max(sz.x, sz.y, sz.z) || 1;
+        var k = size / maior; c.scale.setScalar(k);
+        c.position.set(x, y, z); if (rotY) c.rotation.y = rotY;
+        parent.add(c);
+      });
+    }
 
     // estrelas/particulas de fundo
     var starsGeo = new THREE.BufferGeometry();
@@ -1108,6 +1232,12 @@ const CAMPUS_HTML = `<!doctype html>
         kbd.position.set(0, 0.79, 0.18); desk.add(kbd);
         var chair = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.1, 12), metal); chair.position.set(0, 0.42, 0.85); desk.add(chair);
         var backRest = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.08), metal); backRest.position.set(0, 0.72, 1.15); desk.add(backRest);
+        // MON-013: GLTF CC0 sobre a mesa (notebook, luminaria, papéis) e cadeira de escritorio;
+        // a primitiva fica como fallback se o GLTF faltar.
+        placeModel('laptop', desk, 0.05, 0.78, -0.05, 0.8, -0.2);
+        if (i % 2 === 0) placeModel('lamp', desk, -0.5, 0.78, -0.2, 0.9, 0.3);
+        if (i === 1) placeModel('notepads', desk, 0.35, 0.78, 0.2, 0.45, 0.4);
+        placeModel('officechair', desk, 0, 0, 1.0, 1.2, Math.PI);
         desk.position.set(dx, 0, dz); g.add(desk);
         desks.push({ x: dx, z: dz + 0.9, monitor: mon, keyboard: kbd, lamp: mon });
       }
@@ -1115,6 +1245,12 @@ const CAMPUS_HTML = `<!doctype html>
     }
 
     function addProp(g, x, z, prop, accent){
+      // MON-013: moveria do GLTF CC0 no canto da sala (estante, sofa, mesa, copa, planta, relogio)
+      var glif = { board: 'shelf', blueprint: 'table', monitors: 'shelf', bench: 'table', laudo: 'sofa', desk: 'coffee' }[prop] || 'shelf';
+      placeModel(glif, g, x - roomSize/2 + 2.4, 0, z - roomSize/2 + 2.6, 4.2, 0.5);
+      placeModel('plant', g, x + roomSize/2 - 1.2, 0, z + roomSize/2 - 1.2, 2.2, 0);
+      if (prop === 'laudo') placeModel('armchair', g, x + 1.6, 0, z - roomSize/2 + 3.6, 2.0, 0.2);
+      if (prop === 'desk') placeModel('clock', g, x + roomSize/2 - 2.4, 1.6, z - roomSize/2 + 0.6, 1.1, 0);
       var mat = new THREE.MeshStandardMaterial({ color: 0x18233c, roughness: 0.8 });
       var glow = new THREE.MeshBasicMaterial({ color: accent });
       if (prop === 'board') {
@@ -1274,17 +1410,20 @@ const CAMPUS_HTML = `<!doctype html>
       var baseColor = personaColor(e.persona);
       var mat = new THREE.MeshStandardMaterial({ color: baseColor.getHex(), roughness: 0.5, metalness: 0.15 });
       var accentMat = new THREE.MeshStandardMaterial({ color: baseColor.getHex(), emissive: baseColor.getHex(), emissiveIntensity: 0.35, roughness: 0.4 });
-      var torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.7, 12), mat); torso.position.y = 0.85; group.add(torso);
+      var torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.7, 12), mat); torso.position.y = 0.85; torso.castShadow = true; group.add(torso);
       var legs = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.45, 10), new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.8 }));
       legs.position.y = 0.35; group.add(legs);
-      var head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), mat); head.position.y = 1.4; group.add(head);
+      var head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), mat); head.position.y = 1.4; head.castShadow = true; group.add(head);
+      // MON-013: bracos para a animacao de digitar
+      var armL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.12), mat); armL.position.set(-0.3, 1.05, 0.18); armL.castShadow = true; group.add(armL);
+      var armR = armL.clone(); armR.position.x = 0.3; group.add(armR);
       var visor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.07, 0.04), accentMat); visor.position.set(0, 1.42, 0.22); group.add(visor);
       addAccessory(e.persona, group, accentMat);
       var ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 28),
         new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75, side: THREE.DoubleSide }));
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; group.add(ring);
       var simulado = e.source && e.source !== 'real';
-      var label = textSprite((e.persona || e.agentId) + (simulado ? (e.source === 'test' ? ' · teste' : ' · simulação') : ''), simulado ? '#fde68a' : '#e8eefb', 2.6, 0.5); label.position.set(0, 2.08, 0); group.add(label);
+      var label = textSprite((e.persona || e.agentId) + (simulado ? (e.source === 'test' ? ' · teste' : ' · simulação') : ''), simulado ? '#b45309' : '#334155', 2.6, 0.5); label.position.set(0, 2.08, 0); label.visible = false; group.add(label); // MON-013: nome so ao focar
       var plabel = textSprite('', '#7dd3fc', 1.5, 0.42); plabel.position.set(0, 1.78, 0); group.add(plabel);
 
       var offX = (used % 5 - 2) * 0.28;
@@ -1294,7 +1433,7 @@ const CAMPUS_HTML = `<!doctype html>
       scene.add(group);
       agents[e.agentId] = {
         group: group, mat: mat, accentMat: accentMat, ring: ring, torso: torso, head: head, visor: visor,
-        label: label, plabel: plabel, phase: 'idle', baseColor: baseColor,
+        label: label, plabel: plabel, armL: armL, armR: armR, phase: 'idle', baseColor: baseColor,
         base: base, target: base.clone(), lamp: desk.lamp, monitor: desk.monitor, keyboard: desk.keyboard,
         animated: agentsCreated < MAX_ANIMATED, plus: null
       };
@@ -1509,6 +1648,7 @@ const CAMPUS_HTML = `<!doctype html>
       renderOnce();
     }
     window.addEventListener('resize', resize);
+    resize(); ligarSSAO();
 
     function step(){
       var dt = Math.min(clock.getDelta(), 0.05);
@@ -1524,6 +1664,12 @@ const CAMPUS_HTML = `<!doctype html>
         else a.group.position.y = 0;
         if (a.phase === 'error') a.mat.emissiveIntensity = 0.45 + Math.abs(Math.sin(tAcc * 5)) * 0.6;
         if (a.plus) { a.plus.rotation.z += dt * 2.4; }
+        // MON-013: bracos digitando quando o agente esta writing/testing
+        if (a.armL && a.armR) {
+          var typing = a.phase === 'writing' || a.phase === 'testing';
+          a.armL.rotation.x = typing ? Math.sin(tAcc * 12) * 0.45 : 0;
+          a.armR.rotation.x = typing ? Math.sin(tAcc * 12 + 1.6) * 0.45 : 0;
+        }
         if (a.ring) { var s = 1 + Math.sin(tAcc * 2 + id.length) * 0.05; a.ring.scale.set(s, s, s); }
         // olha para a mesa (virado para -Z) quando sentado
         if (a.group.rotation.y !== 0 && a.phase !== 'waiting') a.group.rotation.y = 0;
@@ -1564,10 +1710,10 @@ const CAMPUS_HTML = `<!doctype html>
         if (kc >= 1) camMove = null;
       }
       controls.update();
-      renderer.render(scene, camera);
+      if (composer) composer.render(); else renderer.render(scene, camera);
     }
     function startLoop(){ if (!loopOn) { loopOn = true; renderer.setAnimationLoop(function(){ if (!hidden) step(); }); } }
-    function renderOnce(){ renderer.render(scene, camera); }
+    function renderOnce(){ if (composer) composer.render(); else renderer.render(scene, camera); }
     if (reduced) renderOnce(); else startLoop();
 
     function moveCam(toPos, toLook, dur){
@@ -1605,6 +1751,7 @@ const CAMPUS_HTML = `<!doctype html>
       });
       return raycaster.intersectObjects(meshes, false)[0];
     }
+    function mostrarLabel(id){ Object.keys(agents).forEach(function(k){ var a = agents[k]; if (a && a.label) a.label.visible = (k === id); }); }
     var lastHit = null;
     canvas.addEventListener('pointermove', function(ev){
       var r = canvas.getBoundingClientRect();
@@ -1612,6 +1759,8 @@ const CAMPUS_HTML = `<!doctype html>
       if (hit) {
         var id = hit.object.userData.__agentId || hit.object.parent.userData.agentId;
         lastHit = id;
+        // MON-013: nome so no foco (hover/clique)
+        mostrarLabel(id);
         var e = campus.getById()[id] || {};
         var idade = '';
         if (e.at) {
@@ -1624,11 +1773,11 @@ const CAMPUS_HTML = `<!doctype html>
         tip.style.top = (ev.clientY - r.top + 14) + 'px';
         destacarSala((campus.getById()[id] || {}).squad);
       } else {
-        lastHit = null; tip.style.display = 'none';
+        lastHit = null; tip.style.display = 'none'; mostrarLabel(null);
         destacarSala(salaNoPonto(ev));
       }
     });
-    canvas.addEventListener('pointerleave', function(){ tip.style.display = 'none'; destacarSala(null); });
+    canvas.addEventListener('pointerleave', function(){ tip.style.display = 'none'; destacarSala(null); mostrarLabel(null); });
     // Sala sob o ponteiro: o piso de cada sala é um quadrado de lado roomSize.
     function salaNoPonto(ev){
       var r = canvas.getBoundingClientRect();
@@ -1647,6 +1796,7 @@ const CAMPUS_HTML = `<!doctype html>
         if (campus.focus) campus.focus(id);
         var a = agents[id];
         if (a) {
+          mostrarLabel(id);
           var p = a.group.position;
           moveCam(new THREE.Vector3(p.x + 3, 6.5, p.z + 7), new THREE.Vector3(p.x, 1.0, p.z), 0.7);
         }
