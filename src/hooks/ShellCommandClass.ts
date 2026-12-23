@@ -22,7 +22,7 @@ export interface ShellClassPolicy {
   test?: string[];
 }
 
-const RE_ESCRITA = /(^|\s)(sed\s+-i|tee\s|mv\s|cp\s|rm\s|chmod\s|chown\s|mkdir\s|touch\s)|(\s>\s|\s>>\s)|-i\s+-e|python[0-9.]*\s+-|\bnode\s+-e\b|\bnpx\s/;
+const RE_ESCRITA = /(^|\s)(sed\s+-i|tee\s|mv\s|cp\s|rm\s|chmod\s|chown\s|mkdir\s|touch\s)|(\s>\s|\s>>\s)|-i\s+-e|python[0-9.]*\s+-|\bnode\s+-e\b/;
 const RE_LEITURA = /^(cat|head|tail|less|more|grep|rg|ls|find|stat|file|wc|sed\s+-n|awk|git\s+(status|diff|log|show|branch|blame|ls-files|rev-parse)|pwd|tree|du|df|which|type)\b/;
 const RE_TESTE = /(^|\s)(npm\s+(run\s+)?(test|check|lint)|npm\s+run\s+check:|npx\s+(vitest|jest|playwright|tsc|eslint)|vitest|jest|pytest|go\s+test|cargo\s+test|make\s+(test|check|ready|e2e)|node\s+--test|playwright|cypress|mvn\s+test|gradle\s+test)\b/;
 

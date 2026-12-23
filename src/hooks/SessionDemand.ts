@@ -45,9 +45,13 @@ export function knownSpecIds(cwd: string): Set<string> {
       const temHarness = fs.existsSync(path.join(dir, 'requisito.md'));
       const temKiro = fs.existsSync(path.join(dir, 'requirements.md'));
       if (!temHarness && !temKiro) continue;
-      // `<ID>-<slug>`: o id é o que vem antes do segmento que começa em minúscula.
-      const m = /^([A-Za-z][A-Za-z0-9_.]*(?:[-.][A-Za-z0-9]+)*?)-[a-z]/.exec(e.name);
-      ids.add(m?.[1] ?? e.name);
+      // `<ID>-<slug>`: o id são os segmentos iniciais que NÃO começam em letra
+      // minúscula (números/MAIÚSCULA, ex.: `DEM-042`, `73737`); o slug começa no
+      // primeiro segmento em minúscula (`o`, `esc`...). Medido: id só com número.
+      const segs = e.name.split('-');
+      let n = 0;
+      while (n < segs.length && !/^[a-z]/.test(segs[n]!)) n++;
+      ids.add(n > 0 ? segs.slice(0, n).join('-') : e.name);
     }
   }
   return ids;
@@ -190,11 +194,16 @@ export function demandFromCommand(command: string, known: Set<string>): string[]
       break;
     }
     if (!sub || SUBCOMANDOS_LEITURA.has(sub)) continue;
-    // Candidatos a id: todo argumento que não é flag nem valor de flag.
+    // Candidatos a id: todo argumento que não é flag nem valor de flag; MAIS o
+    // valor de `--spec` (medido: `ai build review … --spec 73737` vincula).
     for (let i = 0; i < args.length; i++) {
       const a = args[i]!;
       if (a.startsWith('-')) {
-        if (FLAGS_COM_VALOR.has(a)) i++;
+        if (FLAGS_COM_VALOR.has(a)) {
+          const valor = args[i + 1];
+          if (a === '--spec' && valor && known.has(valor) && !ids.includes(valor)) ids.push(valor);
+          i++;
+        }
         continue;
       }
       if (a === sub) continue;

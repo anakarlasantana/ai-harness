@@ -5,6 +5,25 @@ tipo: Improvement
 persona: Desenvolvedor que usa o chat com hooks
 prioridade: ALTA
 origem: sessão 73737 de 23/12/2026 (40 alertas revisao-propria falsos)
+estado: aprovado
+aprovado_por: Ana Karla Santana
+aprovado_conta: ""
+aprovado_em: 2026-12-23T17:49:40.378Z
+aprovado_sha: 40766d7d195a5d171dcd15b122197ab689fa38a36437060880aae797c5ad44ab
+avisos_aceitos: "CA-1: prova será conferida em ai verify proofs (após a implementação) | CA-2: prova
+  será conferida em ai verify proofs (após a implementação) | CA-3: prova será conferida em ai
+  verify proofs (após a implementação) | CA-4: prova será conferida em ai verify proofs (após a
+  implementação) | CA-5: prova será conferida em ai verify proofs (após a implementação) | CA-6:
+  prova será conferida em ai verify proofs (após a implementação) | CA-7: prova será conferida em ai
+  verify proofs (após a implementação)"
+aprovado_terminal: "false"
+aprovado_origem: declarado
+plano_aprovado_por: harness:auto
+plano_aprovado_conta: ""
+plano_aprovado_em: 2026-12-23T17:49:44.238Z
+plano_sha: cc48893eee2bf84dfc49669b24165df42faf51433f63f8e72233cea4e4945110
+plano_risco: 8 tarefas (limite 3 sem G2)
+plano_terminal: "false"
 ---
 
 ## História
@@ -59,3 +78,7 @@ tempo acusando quem delegou ou quem só leu.
 
 - Mudar o modo (`warn` → `block`); fica para depois de medido em `warn`.
 - Controlar o agente pela tela.
+
+## Histórico
+
+- 2026-12-23T17:49:40.378Z — aprovado por Ana Karla Santana <sem conta> (Notebook, origem declarado); sha 40766d7d195a; avisos aceitos: 7

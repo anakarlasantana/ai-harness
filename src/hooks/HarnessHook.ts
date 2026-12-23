@@ -26,6 +26,7 @@ import {
 import { classifyShellCommand, type ShellClass } from './ShellCommandClass.js';
 import type { StageOrigin } from '../core/AgentEvent.js';
 import {
+  alertKey,
   evaluateFlowPolicy,
   flowViolations,
   globRegex,
@@ -478,13 +479,18 @@ export function executarHook({
           agente,
           etapa: etapa.squad,
           origem: etapa.stageOrigin,
+          provedor,
           config: cfg.flow,
         });
         if (politico) {
           flowAction = politico.action;
           flowMessage = politico.message;
           if (politico.action !== 'ok') {
+            const emitidos = readFlowState(cwd, sessao)?.emitted ?? {};
             for (const v of politico.violations) {
+              const chave = alertKey(v.rule, etapa.squad);
+              if (emitidos[chave]) continue; // MON-010 CA-5: 1 alerta por ocorrência
+              emitidos[chave] = true;
               gravar({
                 v: 1,
                 traceId,
@@ -500,6 +506,8 @@ export function executarHook({
                 error: `${v.rule}: ${v.detail}`,
               });
             }
+            const st = readFlowState(cwd, sessao);
+            if (st) writeFlowState(cwd, sessao, { ...st, emitted: emitidos });
           }
         }
       }
@@ -716,6 +724,7 @@ function avaliarPoliticaDeFluxo(input: {
   agente?: string;
   etapa: string;
   origem?: StageOrigin;
+  provedor?: string;
   config?: { mode?: 'off' | 'warn' | 'block'; productPaths?: string[] };
 }): { action: 'ok' | 'warn' | 'block'; violations: FlowViolation[]; message: string } | null {
   const { cwd, sessao, demanda, normalizado, etapa, config } = input;
@@ -734,8 +743,20 @@ function avaliarPoliticaDeFluxo(input: {
       if (toca) atual.wroteProduct = true;
       if (alvos.length > 0) atual.written = [...new Set([...atual.written, ...alvos])];
     }
-    if (etapa === 'review' || etapa === 'rework') atual.ranReview = true;
+    // CA-3 (MON-010): só é revisão do PRÓPRIO agente quando o agente é de etapa
+    // `review`/`rework` (ele próprio revisou) — `ai build review` no chat delega
+    // aos revisores e NÃO é revisão própria (40 alertas falsos em 23/12).
+    if ((input.papel?.stage === 'review' || input.papel?.stage === 'rework') && !isDelegationTool(input.provedor, input.ferramenta)) {
+      atual.ranReview = true;
+    }
+    // CA-4 (MON-010): delegação a agente de ETAPA (subagent/use_subagent/Task com
+    // `harness-*`) liga `delegatedStage`: o agente certo fez a etapa.
+    if (isDelegationTool(input.provedor, input.ferramenta)) {
+      const delegados = delegatedAgents(input.payload?.tool_input ?? input.payload?.toolInput);
+      if (delegados.some((d) => Boolean(papelDoAgente(cwd, d).stage))) atual.delegatedStage = true;
+    }
   }
+  if (normalizado === 'session_start' || normalizado === 'user_prompt_submit') atual.emitted = {};
   if (normalizado === 'session_start' || atual.turnBaseline === null) {
     atual.turnBaseline = productChanges(cwd, produto);
     atual.demand = demanda;
@@ -752,7 +773,7 @@ function avaliarPoliticaDeFluxo(input: {
       const alvos = caminhosEditados(input.payload);
       if (alvos.length === 0 || alvos.some((a) => productGlob(a, produto))) snapshot.wroteProduct = true;
     }
-    if (etapa === 'review' || etapa === 'rework') snapshot.ranReview = true;
+    // MON-010 CA-3: `ai build review` delega aos revisores; NÃO é revisão do chat.
     facts = {
       demand: demanda,
       specApproved: demanda ? specApproved(cwd, demanda) : false,

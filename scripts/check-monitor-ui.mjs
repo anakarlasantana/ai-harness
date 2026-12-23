@@ -50,6 +50,7 @@ const SIMULADOS = [
 ];
 escrever([...REAIS, ...SIMULADOS]);
 
+const { nowPanel, visibleEvents } = await import(path.join(RAIZ, 'dist', 'monitor', 'MonitorView.js'));
 const { startDashboard } = await import(path.join(RAIZ, 'dist', 'cli', 'dashboard-server.js'));
 const server = await startDashboard({ cwd: RAIZ, port: 0 });
 const porta = server.address().port;
@@ -103,6 +104,15 @@ try {
   ok('MON-009 CA-8: chat que agiu sem delegar aparece marcado (semDelegacao)', chat?.semDelegacao === true, JSON.stringify(chat));
   ok('MON-009 CA-8: o cartão desenha a origem e o aviso', html.includes('it.stageOrigin') && html.includes('sem delegação a agente de etapa'));
   ok('MON-009 CA-8: o detalhe mostra o portão e as provas (lidos da spec)', html.includes('próximo portão') && html.includes('provas que existem'));
+  // MON-010 CA-7: alerta de fluxo aparece UMA vez no painel Agora (regra+etapa), não por evento
+  const alertaA = { ...base, agentId: 'flow@D-A', traceId: 'D-A', squad: 'review', persona: 'alerta:revisao-propria', phase: 'error', at: em(1), error: 'revisao-propria: x' };
+  const alertaB = { ...alertaA, at: em(2) };
+  const alertaC = { ...alertaA, squad: 'code' };
+  const comAlerta = nowPanel(visibleEvents([...REAIS, alertaA, alertaB, alertaC]), { now: Date.now() });
+  const nReview = comAlerta.filter((i) => i.persona === 'alerta:revisao-propria' && i.stage === 'review').length;
+  const nCode = comAlerta.filter((i) => i.persona === 'alerta:revisao-propria' && i.stage === 'code').length;
+  ok('MON-010 CA-7: 2 eventos do mesmo alerta(regra+etapa) viram 1 item', nReview === 1, String(nReview));
+  ok('MON-010 CA-7: mesma regra em outra etapa é outro item', nCode === 1, String(nCode));
 
   // CA-3
   const linha = await json('/api/timeline?trace=D-9');

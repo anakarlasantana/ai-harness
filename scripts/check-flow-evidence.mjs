@@ -107,6 +107,25 @@ const linha = JSON.parse(readFileSync(path.join(process.env.HARNESS_HOME, 'logs'
 ok('CA-3: evento do shell traz shellClass', linha.shellClass === 'testing' && linha.tool === 'shell', JSON.stringify({ c: linha.shellClass, t: linha.tool }));
 ok('CA-3: o texto do comando NÃO vai ao evento', !JSON.stringify(linha).includes('segredo-unico'), JSON.stringify(linha).slice(0, 200));
 
+// ── MON-010 CA-1: id numérico (73737) e `--spec` no vínculo ─────────────────
+{
+  const wsNum = mkdtempSync(path.join(CACHE, 'alvo-num-'));
+  mkdirSync(path.join(wsNum, '.harness'), { recursive: true });
+  mkdirSync(path.join(wsNum, 'spec', '73737-esc-nos-modais'), { recursive: true });
+  writeFileSync(path.join(wsNum, 'spec', '73737-esc-nos-modais', 'requisito.md'), '---\nid: 73737\nestado: aprovado\n---\n', 'utf8');
+  const k = knownSpecIds(wsNum);
+  ok('MON-010 CA-1: id numérico 73737 reconhecido', k.has('73737'), [...k].join(','));
+  ok('MON-010 CA-1: `ai spec review 73737` vincula', demandFromCommand('ai spec review 73737', k).includes('73737'));
+  ok('MON-010 CA-2: `--spec 73737` vincula', demandFromCommand('ai build review T-1 --spec 73737 --repo x', k).includes('73737'));
+  ok('MON-010 CA-2: `--spec` inexistente não vincula', demandFromCommand('ai build review T-1 --spec NAO-1', k).length === 0);
+  rmSync(wsNum, { recursive: true, force: true });
+}
+
+// ── MON-010 CA-6: `npx` e `/tmp` não são escrita de produto ──────────────────
+ok('MON-010 CA-6: `npx prettier --check` não é writing', classifyShellCommand('npx prettier --check a.ts') !== 'writing');
+ok('MON-010 CA-6: `npx vitest run` continua testing', classifyShellCommand('npx vitest run') === 'testing');
+ok('MON-010 CA-6: `sed -i` continua writing', classifyShellCommand('sed -i s/a/b/ x.ts') === 'writing');
+
 rmSync(ws, { recursive: true, force: true });
 rmSync(process.env.HARNESS_HOME, { recursive: true, force: true });
 

@@ -103,9 +103,17 @@ export function nowPanel(events: ViewEvent[], opts: NowOptions = {}): NowItem[] 
   const ultimaFerramenta = new Map<string, string>();
   // MON-009: quem delega a um agente de etapa nesta janela (parentId de um evento delegado).
   const delegou = new Set<string>();
+  const alertas = new Map<string, ViewEvent>(); // MON-010 CA-7: alerta por regra|etapa
 
   for (const e of events) {
-    if (!e.agentId || isMetaAgent(e.agentId)) continue;
+    if (!e.agentId) continue;
+    // MON-010 CA-7: alerta de fluxo (flow@ com persona `alerta:<regra>`) é
+    // deduplicado por regra+etapa: a tela mostra UMA vez, não uma por evento.
+    if (isMetaAgent(e.agentId)) {
+      const m = /^alerta:(.+)$/.exec(String(e.persona ?? ''));
+      if (m) alertas.set(`${m[1]}|${e.squad}`, e);
+      continue;
+    }
     const anterior = ultimo.get(e.agentId);
     if (!anterior || TERMINAIS.has(anterior.phase)) inicio.set(e.agentId, e.at);
     if (e.tool) ultimaFerramenta.set(e.agentId, e.tool);
@@ -143,6 +151,29 @@ export function nowPanel(events: ViewEvent[], opts: NowOptions = {}): NowItem[] 
       ...(e.shellClass ? { shellClass: e.shellClass } : {}),
       // RN-8: o chat agiu numa etapa (inferida) e não delegou a um agente de etapa.
       ...(e.stageOrigin === 'inferida' && !delegou.has(agentId) ? { semDelegacao: true } : {}),
+    });
+  }
+  // MON-010 CA-7: um item por alerta distinto (regra|etapa), recente.
+  for (const e of alertas.values()) {
+    const t = Date.parse(e.at);
+    const idade = Number.isFinite(t) ? agora - t : Infinity;
+    if (idade > errorMs) continue;
+    itens.push({
+      agentId: e.agentId,
+      project: e.project ?? '',
+      provider: e.provider ?? '',
+      traceId: e.traceId,
+      stage: e.squad,
+      persona: e.persona,
+      model: e.model ?? '',
+      phase: e.phase,
+      tool: '',
+      startedAt: e.at,
+      lastAt: e.at,
+      elapsedMs: 0,
+      source: e.source,
+      parentId: e.parentId ?? null,
+      ...(e.error ? { error: e.error } : {}),
     });
   }
   // Falhas primeiro (pedem ação), depois o mais recente.

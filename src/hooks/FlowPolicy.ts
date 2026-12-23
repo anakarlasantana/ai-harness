@@ -135,6 +135,13 @@ export interface FlowSessionState {
   written: string[];
   /** snapshot do diff no começo do turno (`git diff --name-only`). */
   turnBaseline: string[] | null;
+  /** MON-010 CA-5: alertas já emitidos neste turno (chave `regra|etapa`). */
+  emitted?: Record<string, boolean>;
+}
+
+/** MON-010 CA-5: a chave do alerta (regra+etapa): um alerta por ocorrência no turno. */
+export function alertKey(rule: string, stage: string): string {
+  return `${rule}|${stage}`;
 }
 
 export function readFlowState(cwd: string, session: string): FlowSessionState | null {
@@ -164,7 +171,7 @@ export function writeFlowState(cwd: string, session: string, st: FlowSessionStat
 export function productChanges(cwd: string, productPaths: string[]): string[] {
   const incluem = productPaths.filter((g) => !g.startsWith('!')).map(globRegex);
   const excluem = productPaths.filter((g) => g.startsWith('!')).map((g) => globRegex(g.slice(1)));
-  const ehProduto = (f: string): boolean => !f.startsWith('.harness/') && incluem.some((r) => r.test(f)) && !excluem.some((r) => r.test(f));
+  const ehProduto = (f: string): boolean => !f.startsWith('.harness/') && !f.startsWith('/tmp/') && incluem.some((r) => r.test(f)) && !excluem.some((r) => r.test(f));
 
   const status = (dir: string): string[] | null => {
     try {
