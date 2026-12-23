@@ -87,10 +87,41 @@ repositório e provedor.
 
 ## Pendências antes do código
 
-- P-1: numa sessão descartável, confirmar se o subagente do Kiro dispara os hooks
-  do próprio agente, qual id de sessão ele recebe e se o evento do pai duplica o
-  do filho. O resultado define a deduplicação de CA-2.
-- P-2: confirmar a versão do Kiro usada no teste e registrar os payloads sem
+### P-1 (medido em 23/12/2026, Kiro CLI 2.16.2, workspace descartável em /tmp)
+
+- O subagente dispara os hooks **dele** (`agentSpawn`, `userPromptSubmit`,
+  `preToolUse`, `postToolUse`, `stop`) e recebe um `session_id` próprio
+  (`6d8902cc-…`), diferente do pai. Na sessão do harness, o `agentId` dele vira
+  `worker@kiro` pelo `--agent` do JSON de cada agente.
+- O pai **não duplica**: a chamada aparece só como `preToolUse`/`postToolUse`
+  do pai com `tool_name: use_subagent`; o trabalho do filho vem só pelos hooks
+  do filho.
+- **O nome da ferramenta real é `use_subagent`**, não `subagent`. O arquivo do
+  orquestrador tem `subagent` em `tools`, mas o hook recebe `use_subagent`.
+- **O payload de delegação não tem `agent_name` no nível esperado**: vem
+  `tool_input.command: "InvokeSubagents"` e
+  `tool_input.content.subagents[]` com `agent_name` e `query`. `delegatedAgents()`
+  acha o nome (percorre o objeto), e `isDelegationTool('kiro','use_subagent')` é
+  verdadeiro; o encadeamento do harness depende disso estar coberto por check.
+- **Sem `session_id` nos hooks do pai**: os payloads do agente raiz (`agenteSpawn`,
+  `userPromptSubmit`, `preToolUse`, `stop`) não trazem `session_id`; o id do pai
+  chega só via `KIRO_SESSION_ID` do ambiente. Nos hooks do filho o `session_id`
+  vem no payload. Sem `parent_session_id` no payload do filho: o vínculo pai →
+  filho tem de usar `parentId = agentId` do pai que delegou (o `agentId` derivado
+  do `--agent`), e o filho sabido pelo `session_id` da chamada.
+- O `postToolUse` do pai traz `tool_response: {success: true, result: [...]}` e
+  o `stop` traz `assistant_response`. O `preToolUse` do filho tem `tool_name:
+  read` e `summary`; o `postToolUse` tem `tool_response.items`.
+- A sessão do subagente **não aparece** como `.json` em `~/.kiro/sessions/cli`
+  neste ambiente (o arquivo não foi encontrado); o `session_id` do payload é
+  a fonte do filho. Conferir em outro alvo antes de cruzar com `KiroUsage`.
+- Consequência para CA-2: o evento `delegada` do filho não pode ser contado em
+  dobro pelo evento `use_subagent` do pai; o `tool_name` do matcher precisa
+  aceitar `use_subagent`; e a etapa vem do `agent_name` em `content.subagents[]`.
+
+### P-2 (pendente)
+
+- Confirmar a versão do Kiro usada no teste e registrar os payloads sem
   conteúdo de prompt.
 
 ## Não-objetivos
