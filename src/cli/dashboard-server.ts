@@ -1316,6 +1316,60 @@ const CAMPUS_HTML = `<!doctype html>
       rooms[squad] = { x: x, z: z, group: g, desks: desks, accent: st.accent, col: col, row: row, pad: pad, edge: edge, label: label, floor: st.floor };
       return rooms[squad];
     }
+    // MON-014: zona de VIDA — copa/cafeteria (conversa em grupo), banheiro, academia (esteira/halteres) e gato.
+    // Fica no vao central (fora das 8 salas); a paleta segue a do escritorio.
+    var LIVE = { points: {}, cat: null };
+    (function buildLifeZone(){
+      var g = new THREE.Group();
+      var wood = new THREE.MeshStandardMaterial({ color: 0xcbb48a, roughness: 0.9 });
+      var steel = new THREE.MeshStandardMaterial({ color: 0xcfd5dd, metalness: 0.3, roughness: 0.5 });
+      var dark = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
+      // copa/cafeteria: balcao + maquina de cafe + mesa de lanches (no vao do centro, z ~ 0)
+      var copa = new THREE.Group(); copa.position.set(0, 0, 0);
+      var balcao = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.9, 0.7), steel); balcao.position.set(0, 0.45, -1.0); balcao.castShadow = true; balcao.receiveShadow = true; copa.add(balcao);
+      var cafeM = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.4), dark); cafeM.position.set(-1.0, 1.2, -1.0); cafeM.castShadow = true; copa.add(cafeM);
+      var copo = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.16, 10), new THREE.MeshStandardMaterial({ color: 0xffffff })); copo.position.set(-1.0, 1.58, -1.0); copa.add(copo);
+      // mesa de lanches (redonda) + banquinhos
+      var mesa = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.08, 18), wood); mesa.position.set(0.2, 0.78, 0.6); mesa.castShadow = true; mesa.receiveShadow = true; copa.add(mesa);
+      var pe = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.78, 10), steel); pe.position.set(0.2, 0.39, 0.6); copa.add(pe);
+      for (var k = 0; k < 4; k++) { var ang = k * Math.PI / 2; var bn = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.05, 12), wood); bn.position.set(0.2 + Math.cos(ang) * 1.15, 0.45, 0.6 + Math.sin(ang) * 1.15); bn.castShadow = true; copa.add(bn); }
+      g.add(copa);
+      // academia: esteira + halteres (no vao, lado direito)
+      var acad = new THREE.Group(); acad.position.set(5.6, 0, 0);
+      var base = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.16, 1.8), dark); base.position.set(0, 0.1, 0); base.castShadow = true; acad.add(base);
+      var lona = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.04, 1.5), new THREE.MeshStandardMaterial({ color: 0x1f2937 })); lona.position.set(0, 0.2, 0); acad.add(lona);
+      var coluna = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.0, 0.1), steel); coluna.position.set(0, 0.6, -0.85); acad.add(coluna);
+      var painel = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.25, 0.06), dark); painel.position.set(0, 1.15, -0.85); acad.add(painel);
+      for (var d = 0; d < 2; d++) { var dumbb = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.3, 8), steel); dumbb.rotation.z = Math.PI / 2; dumbb.position.set(-0.8, 0.12, 0.6 + d * 0.4); acad.add(dumbb); }
+      g.add(acad);
+      // banheiro: cabine com porta e placa (lado esquerdo)
+      var ban = new THREE.Group(); ban.position.set(-5.6, 0, 0);
+      var parede = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.5, 0.12), new THREE.MeshStandardMaterial({ color: 0xeef2f6, roughness: 0.9 })); parede.position.set(0, 0.75, -0.7); parede.castShadow = true; ban.add(parede);
+      var porta = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.3, 0.08), new THREE.MeshStandardMaterial({ color: 0x94a3b8 })); porta.position.set(0, 0.65, -0.62); ban.add(porta);
+      var placa = textSprite('banheiro', '#334155', 1.6, 0.4); placa.position.set(0, 1.75, -0.66); ban.add(placa);
+      g.add(ban);
+      scene.add(g);
+      // pontos de atividade (x, z) — o agente ocioso anda ate aqui e fica
+      LIVE.points = {
+        copa: { x: 0.2, z: 1.5, face: 0, label: 'café' },
+        cafe: { x: -1.0, z: -0.4, face: 0, label: 'café' },
+        lanche: { x: 0.9, z: 1.0, face: 0, label: 'lanche' },
+        esteira: { x: 5.6, z: 0.4, face: 0, label: 'esteira' },
+        halteres: { x: 4.8, z: 0.6, face: 0, label: 'halteres' },
+        banheiro: { x: -5.6, z: -0.2, face: 0, label: 'banheiro' },
+      };
+      // gato: corpo, cabeca, cauda e patas (geometria simples, na paleta clara)
+      var cat = new THREE.Group();
+      var fur = new THREE.MeshStandardMaterial({ color: 0xf0b35c, roughness: 0.9 });
+      var cb = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.34, 4, 8), fur); cb.rotation.z = Math.PI / 2; cb.position.y = 0.18; cb.castShadow = true; cat.add(cb);
+      var ck = new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 1), fur); ck.position.set(0.3, 0.26, 0); ck.castShadow = true; cat.add(ck);
+      var cau = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.4, 6), fur); cau.position.set(-0.3, 0.3, 0); cau.rotation.z = 0.9; cat.add(cau);
+      for (var p4 = 0; p4 < 4; p4++) { var pata = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.06), fur); pata.position.set((p4 < 2 ? 0.18 : -0.18), 0.08, (p4 % 2 ? 0.1 : -0.1)); cat.add(pata); }
+      cat.position.set(2.4, 0, 2.0);
+      scene.add(cat);
+      LIVE.cat = { group: cat, x: 2.4, z: 2.0, target: { x: 2.4, z: 2.0 }, wait: 0 };
+    })();
+
     campus.getSquads().forEach(addRoom);
     // MON-008 CA-6: destaque da sala sob o mouse (piso + borda + rótulo).
     var salaDestacada = null;
@@ -1398,6 +1452,46 @@ const CAMPUS_HTML = `<!doctype html>
       return sp;
     }
 
+    // MON-014: personagem ARTICULADO (reimplementacao do conceito do agent-office-3d, MIT).
+    // Grupos: quadril > tronco > cabeca; bracos com cotovelo; pernas com joelho.
+    // Poses por atividade (working=digitar, idle=dormir/alongar/celular/janela...).
+    function makeCharacter(color, sharedMat){
+      var mat = sharedMat || new THREE.MeshStandardMaterial({ color: color, roughness: 0.55, metalness: 0.1 });
+      var dark = new THREE.MeshStandardMaterial({ color: 0x223047, roughness: 0.8 });
+      var skin = new THREE.MeshStandardMaterial({ color: 0xf1d8c0, roughness: 0.7 });
+      var root = new THREE.Group();
+      var hips = new THREE.Group(); hips.position.y = 0.62; root.add(hips);
+      var torso = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.5, 0.28), mat); torso.position.y = 0.28; torso.castShadow = true; hips.add(torso);
+      var head = new THREE.Group(); head.position.y = 0.72; hips.add(head);
+      var skull = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 1), skin); skull.castShadow = true; head.add(skull);
+      // braco: ombro(pivot) > braco > cotovelo > antebraco > mao
+      function arm(side){
+        var pivot = new THREE.Group(); pivot.position.set(0.26 * side, 0.5, 0); hips.add(pivot);
+        var upper = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.11), mat); upper.position.y = -0.14; upper.castShadow = true; pivot.add(upper);
+        var elbow = new THREE.Group(); elbow.position.y = -0.28; pivot.add(elbow);
+        var fore = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.26, 0.1), mat); fore.position.y = -0.13; fore.castShadow = true; elbow.add(fore);
+        var hand = new THREE.Group(); hand.position.y = -0.26; elbow.add(hand);
+        return { pivot: pivot, elbow: elbow, hand: hand };
+      }
+      var L = arm(-1), R = arm(1);
+      // perna: quadril(hip) > perna > joelho > canela > pe
+      function leg(side){
+        var hip = new THREE.Group(); hip.position.set(0.12 * side, 0.0, 0); hips.add(hip);
+        var thigh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.3, 0.14), dark); thigh.position.y = -0.15; thigh.castShadow = true; hip.add(thigh);
+        var knee = new THREE.Group(); knee.position.y = -0.3; hip.add(knee);
+        var shin = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.3, 0.13), dark); shin.position.y = -0.15; shin.castShadow = true; knee.add(shin);
+        var foot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.22), dark); foot.position.set(0, -0.32, 0.04); knee.add(foot);
+        return { hip: hip, knee: knee };
+      }
+      var LL = leg(-1), RL = leg(1);
+      // props: bandeira (bloqueado) e celular
+      var flag = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.3, 0.02), new THREE.MeshStandardMaterial({ color: 0xe5484d, emissive: 0x5a0d10 }));
+      flag.position.set(0, -0.34, 0); R.hand.add(flag); flag.visible = false;
+      var phone = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 0.02), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+      phone.position.set(0, -0.3, 0.04); phone.visible = false; R.hand.add(phone);
+      return { root: root, hips: hips, torso: torso, head: head, armL: L.pivot, armR: R.pivot, elbowL: L.elbow, elbowR: R.elbow, legL: LL.hip, legR: RL.hip, kneeL: LL.knee, kneeR: RL.knee, flag: flag, phone: phone, mat: mat };
+    }
+
     function makeAgent(e){
       var squad = e.squad || 'outros';
       var room = ensureRoom(squad);
@@ -1410,14 +1504,11 @@ const CAMPUS_HTML = `<!doctype html>
       var baseColor = personaColor(e.persona);
       var mat = new THREE.MeshStandardMaterial({ color: baseColor.getHex(), roughness: 0.5, metalness: 0.15 });
       var accentMat = new THREE.MeshStandardMaterial({ color: baseColor.getHex(), emissive: baseColor.getHex(), emissiveIntensity: 0.35, roughness: 0.4 });
-      var torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.7, 12), mat); torso.position.y = 0.85; torso.castShadow = true; group.add(torso);
-      var legs = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.45, 10), new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.8 }));
-      legs.position.y = 0.35; group.add(legs);
-      var head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), mat); head.position.y = 1.4; head.castShadow = true; group.add(head);
-      // MON-013: bracos para a animacao de digitar
-      var armL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.12), mat); armL.position.set(-0.3, 1.05, 0.18); armL.castShadow = true; group.add(armL);
-      var armR = armL.clone(); armR.position.x = 0.3; group.add(armR);
-      var visor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.07, 0.04), accentMat); visor.position.set(0, 1.42, 0.22); group.add(visor);
+      // MON-014: personagem articulado no lugar da capsula (quadril/tronco/cabeca/bracos/pernas)
+      var ch = makeCharacter(baseColor.getHex(), mat);
+      ch.root.traverse(function(o){ if (o.isMesh) { o.material.emissive = o.material.emissive || new THREE.Color(0); } });
+      group.add(ch.root);
+      var torso = ch.torso, head = ch.head, armL = ch.armL, armR = ch.armR, visor = ch.phone;
       addAccessory(e.persona, group, accentMat);
       var ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 28),
         new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75, side: THREE.DoubleSide }));
@@ -1433,9 +1524,10 @@ const CAMPUS_HTML = `<!doctype html>
       scene.add(group);
       agents[e.agentId] = {
         group: group, mat: mat, accentMat: accentMat, ring: ring, torso: torso, head: head, visor: visor,
-        label: label, plabel: plabel, armL: armL, armR: armR, phase: 'idle', baseColor: baseColor,
+        label: label, plabel: plabel, armL: armL, armR: armR, armLE: ch.elbowL, armRE: ch.elbowR, legL: ch.legL, legR: ch.legR, kneeL: ch.kneeL, kneeR: ch.kneeR, ch: ch, flag: ch.flag, phone: ch.phone, phase: 'idle', baseColor: baseColor,
         base: base, target: base.clone(), lamp: desk.lamp, monitor: desk.monitor, keyboard: desk.keyboard,
-        animated: agentsCreated < MAX_ANIMATED, plus: null
+        animated: agentsCreated < MAX_ANIMATED, plus: null,
+        walk: { mode: 'seated', activity: null, until: 0, carry: null, pose: 'sit' }
       };
       agentsCreated++;
       applyPhase(e.agentId, e);
@@ -1473,6 +1565,11 @@ const CAMPUS_HTML = `<!doctype html>
       var room = rooms[e.squad || 'outros'];
       if (room && ph === 'waiting') a.target.set(room.x, 0, room.z - 1.2);
       else a.target.copy(a.base);
+      // MON-014: ao entrar em ocioso (done/idle), agenda o primeiro passeio (se ainda nao tem atividade);
+      // ao voltar a trabalhar, a maquina de estados (idleTick) devolve correndo para a mesa.
+      if (a.walk && !isWorking(ph) && ph !== 'error' && !a.walk.activity && a.walk.until < Date.now() - 1000) {
+        a.walk.until = Date.now() + 1500 + Math.random() * 4000;
+      }
       // particula orbital de "thinking/reviewing" (anel inclinado)
       if ((ph === 'thinking' || ph === 'reviewing' || ph === 'reporting') && !a.plus) {
         var orb = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.02, 6, 24),
@@ -1650,31 +1747,191 @@ const CAMPUS_HTML = `<!doctype html>
     window.addEventListener('resize', resize);
     resize(); ligarSSAO();
 
+    // MON-014: vida OCIOSA — quando o agente nao trabalha, ele vive o escritorio.
+    // Estados: seated (na mesa) → going (anda ate o ponto) → activity (fica) → returning (volta).
+    // Trabalhando (phase ativa) = sentado na mesa; ocioso (idle/done) = escolhe atividade.
+    var IDLE_ACTS = [
+      { name: 'sleep',   where: 'seat',     chance: 12, secs: [25, 50], pose: 'sleep' },
+      { name: 'stretch', where: 'seat',     chance: 10, secs: [10, 16], pose: 'stretch' },
+      { name: 'phone',   where: 'seat',     chance: 10, secs: [15, 30], pose: 'phone' },
+      { name: 'window',  where: 'seat',     chance: 8,  secs: [15, 25], pose: 'window' },
+      { name: 'cafe',    where: 'cafe',     chance: 14, secs: [25, 40], pose: 'drink' },
+      { name: 'lanche',  where: 'lanche',   chance: 10, secs: [20, 35], pose: 'eat' },
+      { name: 'esteira', where: 'esteira',  chance: 10, secs: [30, 50], pose: 'walk' },
+      { name: 'halteres',where: 'halteres', chance: 8,  secs: [25, 40], pose: 'lift' },
+      { name: 'banheiro',where: 'banheiro', chance: 8,  secs: [20, 40], pose: 'sit' }
+    ];
+    var IDLE_SPOTS_BUSY = {};
+    function isWorking(ph){ return ph === 'thinking' || ph === 'reading' || ph === 'writing' || ph === 'testing' || ph === 'reviewing' || ph === 'reporting'; }
+    function pickIdleAct(agentId){
+      var a = agents[agentId]; if (!a) return null;
+      var entries = IDLE_ACTS.filter(function(x){ return x.where === 'seat' || !IDLE_SPOTS_BUSY[x.where]; });
+      var total = entries.reduce(function(s, x){ return s + x.chance; }, 0);
+      var r = Math.random() * total;
+      for (var i = 0; i < entries.length; i++) { r -= entries[i].chance; if (r <= 0) return entries[i]; }
+      return entries[entries.length - 1];
+    }
+    function idleStart(agentId, act, now){
+      var a = agents[agentId]; if (!a) return;
+      var w = a.walk;
+      w.activity = act.name; w.pose = act.pose; w.until = now + (act.secs[0] + Math.random() * (act.secs[1] - act.secs[0])) * 1000;
+      if (act.where === 'seat') {
+        w.mode = 'seated';
+        a.target.copy(a.base);
+      } else {
+        var pt = LIVE.points[act.where] || LIVE.points.cafe;
+        w.mode = 'going'; w.spot = act.where; w.from = a.group.position.clone();
+        w.to = new THREE.Vector3(pt.x, 0, pt.z); w.t0 = now; w.dur = Math.max(900, w.from.distanceTo(w.to) * 260);
+        IDLE_SPOTS_BUSY[act.where] = agentId;
+      }
+    }
+    function idleTick(agentId, a, now, dt){
+      var w = a.walk;
+      var working = isWorking(a.phase);
+      // trabalhando: garante que esta sentado na mesa; se estava fora volta correndo
+      if (working || a.phase === 'error') {
+        if (w.mode !== 'seated') {
+          if (w.spot) { delete IDLE_SPOTS_BUSY[w.spot]; }
+          w.mode = 'returning'; w.pose = working ? 'type' : 'flag'; w.from = a.group.position.clone(); w.to = a.base.clone(); w.t0 = now; w.dur = Math.max(500, w.from.distanceTo(w.to) * 140);
+          w.activity = null;
+        } else { w.pose = working ? 'type' : 'flag'; }
+        return;
+      }
+      if (w.mode === 'going' || w.mode === 'returning') {
+        var k = Math.min(1, (now - w.t0) / w.dur);
+        a.group.position.lerpVectors(w.from, w.to, k);
+        if (k >= 1) {
+          if (w.mode === 'going') { w.mode = 'activity'; }
+          else { w.mode = 'seated'; w.pose = 'sit'; }
+        }
+        return;
+      }
+      if (w.mode === 'activity') {
+        if (now >= w.until) {
+          if (w.spot) { delete IDLE_SPOTS_BUSY[w.spot]; }
+          w.mode = 'returning'; w.pose = 'walk'; w.from = a.group.position.clone(); w.to = a.base.clone(); w.t0 = now; w.dur = Math.max(600, w.from.distanceTo(w.to) * 220);
+          w.spot = null; w.activity = null;
+        }
+        return;
+      }
+      // seated ocioso: decide se ja comecou uma atividade
+      if (w.mode === 'seated' && !w.activity) {
+        w.pose = 'sit';
+        if (now >= w.until) {
+          var act = pickIdleAct(agentId);
+          if (act) idleStart(agentId, act, now);
+          else w.until = now + 8000;
+        }
+      }
+    }
+
+    // MON-014: poses do personagem (trabalha/vive) — gira bracos, cotovelos, pernas e cabeca.
+    function applyPose(a, t, dt, id){
+      if (!a.ch) return;
+      var w = a.walk; var pose = (w && w.pose) || (isWorking(a.phase) ? 'type' : 'sit');
+      var el = (t % 10);
+      // reset basico
+      a.armL.rotation.set(0, 0, 0); a.armR.rotation.set(0, 0, 0);
+      if (a.armLE) a.armLE.rotation.set(0, 0, 0); if (a.armRE) a.armRE.rotation.set(0, 0, 0);
+      if (a.legL) a.legL.rotation.set(0, 0, 0); if (a.legR) a.legR.rotation.set(0, 0, 0);
+      if (a.head) a.head.rotation.set(0, 0, 0);
+      if (a.flag) a.flag.visible = (a.phase === 'error');
+      if (a.phone) a.phone.visible = (pose === 'phone');
+      // pisca / respira
+      if (a.torso) a.torso.position.y = 0.28 + Math.sin(t * 1.7 + id.length) * 0.006;
+      switch (pose) {
+        case 'type':
+          a.armL.rotation.x = -1.15 + Math.sin(t * 12) * 0.22; a.armR.rotation.x = -1.15 + Math.sin(t * 12 + 1.6) * 0.22;
+          if (a.armLE) a.armLE.rotation.x = 1.25; if (a.armRE) a.armRE.rotation.x = 1.25;
+          a.head.rotation.x = -0.2;
+          break;
+        case 'sleep':
+          a.head.rotation.x = 0.5; a.armL.rotation.x = -0.7; a.armR.rotation.x = -0.7;
+          break;
+        case 'stretch': {
+          var kk = Math.sin(Math.min(1, el / 6) * Math.PI);
+          a.armL.rotation.x = -2.6 * kk; a.armR.rotation.x = -2.6 * kk;
+          if (a.torso) a.torso.rotation.x = 0.15 * kk; a.head.rotation.x = -0.25 * kk;
+          break;
+        }
+        case 'phone':
+          a.armR.rotation.x = -1.3; a.armR.rotation.z = 0.3; if (a.armRE) a.armRE.rotation.x = 1.5;
+          a.head.rotation.x = 0.35;
+          break;
+        case 'window':
+          a.armL.rotation.x = -2.4; a.armR.rotation.x = -2.4; a.head.rotation.x = -0.2;
+          break;
+        case 'drink':
+          a.armR.rotation.x = -1.1 + Math.sin(t * 2) * 0.15; if (a.armRE) a.armRE.rotation.x = 1.3; a.head.rotation.x = 0.1;
+          break;
+        case 'eat':
+          a.armL.rotation.x = -1.1 + Math.sin(t * 2.2) * 0.15; if (a.armLE) a.armLE.rotation.x = 1.3; a.head.rotation.x = 0.15;
+          break;
+        case 'walk':
+          a.legL.rotation.x = Math.sin(t * 9) * 0.5; a.legR.rotation.x = Math.sin(t * 9 + Math.PI) * 0.5;
+          a.armL.rotation.x = Math.sin(t * 9 + Math.PI) * 0.4; a.armR.rotation.x = Math.sin(t * 9) * 0.4;
+          break;
+        case 'lift':
+          a.armL.rotation.x = -1.6 + Math.sin(t * 3) * 0.5; a.armR.rotation.x = -1.6 + Math.sin(t * 3 + Math.PI) * 0.5;
+          break;
+        case 'flag':
+          if (a.armR) a.armR.rotation.x = -2.3;
+          break;
+        case 'sit':
+        default:
+          a.head.rotation.y = Math.sin(t * 0.5 + id.length) * 0.15; a.head.rotation.z = Math.sin(t * 0.7 + id.length) * 0.05;
+          break;
+      }
+    }
+
+    // MON-014: o gato anda ate um agente ocioso, espera, e vai para outro.
+    function catTick(dt){
+      var c = LIVE.cat; if (!c) return;
+      c.wait -= dt;
+      var tx = c.target.x, tz = c.target.z;
+      var dx = tx - c.x, dz = tz - c.z; var dist = Math.hypot(dx, dz);
+      if (dist > 0.08) {
+        c.x += (dx / dist) * dt * 1.1; c.z += (dz / dist) * dt * 1.1;
+        c.group.rotation.y = Math.atan2(dx, dz);
+        c.group.position.y = Math.abs(Math.sin(tAcc * 12)) * 0.03;
+      } else if (c.wait <= 0) {
+        c.wait = 6 + Math.random() * 8;
+        var idle = Object.keys(agents).filter(function(k){ var a = agents[k]; return a && a.walk && a.walk.mode === 'seated' && !isWorking(a.phase); });
+        if (idle.length) { var pick = agents[idle[Math.floor(Math.random() * idle.length)]]; c.target.x = pick.group.position.x + 0.6; c.target.z = pick.group.position.z + 0.6; }
+        else { c.target.x = (Math.random() - 0.5) * 6; c.target.z = (Math.random() - 0.5) * 6; }
+      }
+      c.group.position.x = c.x; c.group.position.z = c.z;
+    }
+
     function step(){
       var dt = Math.min(clock.getDelta(), 0.05);
       tAcc += dt;
       // MON-011 CA-2: passado o tempo do handoff, o gerente volta a sala central.
       if (gerenteAlvo && Date.now() > gerenteAlvo.ate) gerenteVolta();
+      var nowMs = Date.now();
       Object.keys(agents).forEach(function(id){
         var a = agents[id];
-        if (reduced || !a.animated) { a.group.position.lerp(a.target, 1); a.group.position.y = 0; return; }
-        a.group.position.lerp(a.target, Math.min(1, dt * 3.0));
+        // MON-014: vida idle (anda ate copa/banheiro/academia e volta; pose por atividade)
+        if (a.walk && a.animated) idleTick(id, a, nowMs, dt);
+        // MON-014: pose (trabalha vs vive). Aplica giro dos membros.
+        if (a.ch) applyPose(a, tAcc, dt, id);
+        if (reduced || !a.animated) { if (a.walk && a.walk.mode === 'seated') a.group.position.lerp(a.target, 1); return; }
+        if (!a.walk || a.walk.mode === 'seated') a.group.position.lerp(a.target, Math.min(1, dt * 3.0));
         if (a.phase === 'thinking' || a.phase === 'reviewing') a.group.position.y = Math.abs(Math.sin(tAcc * 2.2 + id.length)) * 0.05;
         else if (a.phase === 'done') a.group.position.y = Math.max(0, Math.sin(tAcc * 4 + id.length)) * 0.08;
         else a.group.position.y = 0;
         if (a.phase === 'error') a.mat.emissiveIntensity = 0.45 + Math.abs(Math.sin(tAcc * 5)) * 0.6;
         if (a.plus) { a.plus.rotation.z += dt * 2.4; }
-        // MON-013: bracos digitando quando o agente esta writing/testing
-        if (a.armL && a.armR) {
-          var typing = a.phase === 'writing' || a.phase === 'testing';
-          a.armL.rotation.x = typing ? Math.sin(tAcc * 12) * 0.45 : 0;
-          a.armR.rotation.x = typing ? Math.sin(tAcc * 12 + 1.6) * 0.45 : 0;
-        }
         if (a.ring) { var s = 1 + Math.sin(tAcc * 2 + id.length) * 0.05; a.ring.scale.set(s, s, s); }
-        // olha para a mesa (virado para -Z) quando sentado
-        if (a.group.rotation.y !== 0 && a.phase !== 'waiting') a.group.rotation.y = 0;
-        if (a.phase === 'waiting') a.group.rotation.y = Math.atan2(-a.group.position.x, -a.group.position.z);
+        // olha para a mesa (virado para -Z) quando sentado; quando anda, olha para onde vai
+        var w = a.walk;
+        if (w && (w.mode === 'going' || w.mode === 'returning') && w.to) {
+          a.group.rotation.y = Math.atan2(w.to.x - a.group.position.x, w.to.z - a.group.position.z);
+        } else if (a.phase === 'waiting') { a.group.rotation.y = Math.atan2(-a.group.position.x, -a.group.position.z); }
+        else if (a.group.rotation.y !== 0) a.group.rotation.y = 0;
       });
+      // MON-014: gato passeia entre ociosos
+      if (LIVE.cat && !reduced) catTick(dt);
       for (var i = beams.length - 1; i >= 0; i--) {
         var b = beams[i];
         b.t += dt;
