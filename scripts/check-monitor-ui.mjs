@@ -42,6 +42,8 @@ const REAIS = [
   { ...base, agentId: 'harness-code@kiro', traceId: 'D-9', squad: 'code', persona: 'harness-code', phase: 'thinking', at: em(3), model: 'm-exec' },
   { ...base, agentId: 'harness-code@kiro', traceId: 'D-9', squad: 'code', persona: 'harness-code', phase: 'writing', at: em(1), model: 'm-exec', tool: 'write' },
   { ...base, agentId: 'harness-review@kiro', traceId: 'D-9', squad: 'review', persona: 'harness-review', phase: 'error', at: em(2), error: 'lint falhou' },
+  // MON-009: o chat agiu (inferida) sem delegar -> a tela avisa
+  { ...base, agentId: 'harness-orchestrator@kiro', traceId: 'D-9', squad: 'code', persona: 'harness-orchestrator', phase: 'testing', at: em(4), model: 'auto', tool: 'shell', stageOrigin: 'inferida', stageWhy: 'escrita', shellClass: 'writing' },
 ];
 const SIMULADOS = [
   { v: 1, parentId: null, agentId: 'developer@HU-SIM-1.code', traceId: 'HU-SIM-1', squad: 'code', persona: 'developer', phase: 'thinking', at: em(1), model: 'fake-model', cwd: path.join(tmpdir(), 'harness-hu-x'), project: 'harness-hu-x' },
@@ -95,6 +97,12 @@ try {
   ok('CA-2: página tem o painel "Agora"', html.includes('id="now-panel"') && html.includes('/api/now'));
   ok('CA-5: falha no "Agora" com motivo e etapa, antes dos demais', agora.items[0]?.agentId === 'harness-review@kiro' && agora.items[0]?.error === 'lint falhou' && agora.items[0]?.stage === 'review');
   ok('CA-5: o cartão do "Agora" desenha o motivo da falha', html.includes("'<div class=\"why\">✗ '"));
+  // MON-009 CA-8: o painel traz origem da etapa, classe do shell e o aviso sem delegação
+  const chat = agora.items.find((i) => i.agentId === 'harness-orchestrator@kiro');
+  ok('MON-009 CA-8: /api/now traz a origem da etapa e a classe do shell', chat?.stageOrigin === 'inferida' && chat?.shellClass === 'writing', JSON.stringify(chat));
+  ok('MON-009 CA-8: chat que agiu sem delegar aparece marcado (semDelegacao)', chat?.semDelegacao === true, JSON.stringify(chat));
+  ok('MON-009 CA-8: o cartão desenha a origem e o aviso', html.includes('it.stageOrigin') && html.includes('sem delegação a agente de etapa'));
+  ok('MON-009 CA-8: o detalhe mostra o portão e as provas (lidos da spec)', html.includes('próximo portão') && html.includes('provas que existem'));
 
   // CA-3
   const linha = await json('/api/timeline?trace=D-9');

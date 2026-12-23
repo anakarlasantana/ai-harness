@@ -65,6 +65,35 @@ provedor (`TaskStart`, `prompt_submit`, `UserPromptSubmit`, `PreToolUse`,
 (opcional) vira `traceId`/`agentId` estável (`chat@<provedor>.<taskId>`) — uma
 conversa = um avatar, sem duplicata.
 
+## Demanda, etapa por evidência e política de fluxo (MON-009)
+
+**O chat vinculado a uma demanda.** O `traceId` é a **demanda** quando há
+vínculo; senão continua a sessão. O vínculo nasce só de evidência explícita:
+comando `ai` com o id de uma spec que existe (`ai spec review 73737`,
+`ai build code … --spec 73737`) ou escrita dentro de `spec/<ID>-*/`. Ler ou
+listar outra spec não vincula. O mapa `sessionId → demanda` fica em
+`.harness/state/session-demand.json` (fora do git).
+
+**A etapa exibida tem origem e motivo** (`stageOrigin` / `stageWhy` no evento):
+`declarada` (agente `<prefixo><etapa>` ou comando `ai`), `delegada` (subagente),
+`inferida` (ação observada: escrita/leitura/teste) ou `desconhecida`. O `auto`
+do orquestrador continua `chat`/`auto`: o modelo jamais é inferido.
+
+**Classe do `shell`.** O comando é classificado pelo efeito em `reading`,
+`writing`, `testing` ou `other` (composto: o de maior peso); o **texto do
+comando não é gravado** — vai só `shellClass`. Padrões de teste do alvo entram
+em `flow` no contrato.
+
+**Política de fluxo (`flow` no `.harness/context.json`).** `mode` `off`
+(default) | `warn` | `block`. Em `warn` o hook registra o alerta e **permite**;
+em `block` recusa antes da ação (exit 2 no `preToolUse`) com o motivo e a
+correção. Regras: escrita de
+produto sem spec aprovada; `code` de demanda com risco (G2) sem delegação a
+agente de etapa; revisão pelo próprio autor; e, no fim do turno, arquivo de
+produto alterado sem escrita observada (edição por script escapa do hook; o que
+já estava alterado antes da sessão não conta). Demanda pequena pode ser feita
+no chat.
+
 ## Comandos
 
 ```bash

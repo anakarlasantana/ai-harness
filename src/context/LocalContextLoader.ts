@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { log } from '../core/logger.js';
 import type { ProviderSelection } from '../config/env.js';
 import { AuditContractSchema, validateAuditContract } from '../audit/AuditContract.js';
+import { FlowConfigSchema } from '../hooks/FlowPolicy.js';
 
 /**
  * Local Context Folder (.harness/) loader.
@@ -268,6 +269,11 @@ const LocalConfigSchema = z.object({
    * é erro, porque ali costuma estar um gate que o alvo acredita ter declarado.
    */
   audit: AuditContractSchema.optional(),
+  /**
+   * MON-009: política de fluxo do chat (`off` default | `warn` | `block`).
+   * O harness avisa/recusa quando o chat sai do combinado. Ver `hooks/FlowPolicy`.
+   */
+  flow: FlowConfigSchema,
 });
 
 export type LocalContextConfig = z.infer<typeof LocalConfigSchema>;

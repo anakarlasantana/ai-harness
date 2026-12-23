@@ -126,6 +126,14 @@ ok('demandaDe: RW vence', demandaDe('fix RW-2026-001 no 71354') === 'RW-2026-001
 ok('demandaDe: sem id -> undefined', demandaDe('New Session') === undefined);
 ok('demandaDe: ano nao vira demanda', demandaDe('Revisão 2026') === undefined);
 
+// MON-009 CA-9: um turno dentro de DUAS janelas de etapa e `misto` (sem rateio).
+const dois = atribuirEtapa([{ ...turnos[0], fim: '2026-12-21T12:05:00.000Z' }], [
+  { etapa: 'spec', persona: 'project-manager', inicio: '2026-12-21T12:00:00.000Z', fim: '2026-12-21T12:10:00.000Z' },
+  { etapa: 'code', persona: 'developer', inicio: '2026-12-21T12:01:00.000Z', fim: '2026-12-21T12:10:00.000Z' },
+]);
+ok('MON-009 CA-9: turno em duas etapas e misto, sem rateio', dois[0]?.etapa === 'misto' && dois[0]?.creditos === turnos[0].creditos, JSON.stringify(dois[0]));
+ok('MON-009 CA-9: turno em UMA etapa continua a etapa (nao e misto)', comJanela[0]?.etapa === 'code', String(comJanela[0]?.etapa));
+
 rmSync(home, { recursive: true, force: true });
 
 if (falhas.length > 0) {

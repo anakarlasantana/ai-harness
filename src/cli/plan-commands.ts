@@ -12,6 +12,7 @@ import {
 import { findSpec, writeSpecDocument, listSpecs, type SpecDocument } from '../spec/SpecDocument.js';
 import { evaluatePlanRisk, parseTaskPlan, validateTaskPlan, type TaskPlanModel } from '../spec/TaskPlan.js';
 import { autoAllowed } from '../spec/Autonomy.js';
+import { emitStageEvent } from '../core/AgentEvent.js';
 
 /**
  * `ai plan` — desenho + tarefas (waves) e o **G2**, que só existe quando o
@@ -103,6 +104,7 @@ export function registerPlanCommand(parent: Command, env: AppEnv): Command {
           terminal: false,
         });
         log.ok(`${registro.front.id}: PLANO APROVADO (auto) · sha ${plano.sha.slice(0, 12)}`);
+        emitPlanStep(cwd, registro.front.id ?? id, 'harness', 'gate de máquina (--auto)');
         return;
       }
 
@@ -119,6 +121,7 @@ export function registerPlanCommand(parent: Command, env: AppEnv): Command {
           risco: 'sem-risco',
         });
         log.ok(`${registro.front.id}: G2 dispensado (${plano.tarefas.length} tarefa(s), sem contrato/migration)`);
+        emitPlanStep(cwd, registro.front.id ?? id, 'harness', 'G2 dispensado');
         return;
       }
 
@@ -163,6 +166,7 @@ export function registerPlanCommand(parent: Command, env: AppEnv): Command {
       }
 
       log.ok(`${registro.front.id}: PLANO APROVADO por ${quem.por} · sha ${plano.sha.slice(0, 12)}`);
+      emitPlanStep(cwd, registro.front.id ?? id, 'human', quem.por);
     });
 
   plan
@@ -196,6 +200,26 @@ export function registerPlanCommand(parent: Command, env: AppEnv): Command {
     });
 
   return plan;
+}
+
+/**
+ * MON-009 CA-4: o gate G2 aparece no fluxo da demanda, com quem aprovou (ou a
+ * dispensa). A MON-007 RN-6 já pedia o passo do plano e ele não existia: só a
+ * aprovação da spec emitia `approved`. 0 crédito.
+ */
+function emitPlanStep(cwd: string, traceId: string, actor: 'human' | 'harness', approvedBy: string): void {
+  try {
+    emitStageEvent(cwd, {
+      traceId,
+      from: 'plan',
+      to: 'plan',
+      state: 'approved',
+      actor,
+      approvedBy,
+    });
+  } catch {
+    // observabilidade nunca derruba a aprovação
+  }
 }
 
 function recordApproval(

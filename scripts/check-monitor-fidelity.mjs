@@ -185,7 +185,43 @@ ok('MON-008 CA-3: gate humano com quem aprovou', linha.steps[0]?.approvedBy === 
 ok('MON-008 CA-3: sem metrics.credits o custo é "sem medição" (null)', linha.credits === null);
 ok('MON-008 CA-3: com medição, soma só o medido', timelineOf(visibleEvents([...amostra, { ...amostra[0], metrics: { credits: 1.25 } }]), 'D-1').credits === 1.25);
 
-rmSync(ws, { recursive: true, force: true });
+// ── MON-009 CA-4: `ai plan approve` emite o passo do plano com quem aprovou ─
+{
+  const { demandGateOf } = await import(path.join(RAIZ, 'dist', 'monitor', 'DemandGate.js'));
+  const wsP = mkdtempSync(path.join(CACHE, 'alvo-plano-'));
+  mkdirSync(path.join(wsP, '.harness'), { recursive: true });
+  mkdirSync(path.join(wsP, 'spec', 'DEM-009-o-plano'), { recursive: true });
+  // plano com 1 tarefa: G2 dispensado (caminho sem TTY)
+  writeFileSync(
+    path.join(wsP, 'spec', 'DEM-009-o-plano', 'requisito.md'),
+    '---\nid: DEM-009\nestado: aprovado\n---\n\n## Critérios de aceite\n\n- **CA-1** — When algo, the system shall fazer.\n  prova: `unit:src/x.spec.ts`\n',
+    'utf8',
+  );
+  writeFileSync(
+    path.join(wsP, 'spec', 'DEM-009-o-plano', 'tarefas.md'),
+    '- **T-1** · escopo: `src/a.ts` · fronteira: produto · cobre: CA-1 · wave: 1\n',
+    'utf8',
+  );
+  const antes = central().length;
+  spawnSync(process.execPath, [CLI, 'plan', 'approve', 'DEM-009', '--dir', wsP], { cwd: wsP, encoding: 'utf8' });
+  const depois = central().slice(antes);
+  const passo = depois.find((e) => e.agentId === 'flow@DEM-009' && e.stage?.to === 'plan');
+  ok('MON-009 CA-4: `ai plan approve` emite o passo `plan`', !!passo && passo.stage?.state === 'approved', JSON.stringify(depois).slice(0, 300));
+  ok('MON-009 CA-4: a dispensa do G2 carrega quem dispensou', passo?.actor === 'harness' && /dispensado/i.test(passo?.approvedBy ?? ''), JSON.stringify(passo));
+
+  // MON-009 CA-8: portão e provas por critério lidos da spec (0 crédito)
+  mkdirSync(path.join(wsP, 'src'), { recursive: true });
+  writeFileSync(path.join(wsP, 'src', 'x.spec.ts'), '// existe\n', 'utf8');
+  const gate = demandGateOf(wsP, 'DEM-009');
+  ok('MON-009 CA-8: spec aprovada, sem próximo portão G1', gate.specApproved === true && gate.specState === 'aprovado', JSON.stringify(gate));
+  ok('MON-009 CA-8: critério com a prova declarada e existente', gate.criteria.length === 1 && gate.criteria[0]?.proof === 'unit:src/x.spec.ts' && gate.criteria[0]?.proofExists === true, JSON.stringify(gate.criteria));
+  const semSpec = demandGateOf(wsP, 'NAO-EXISTE');
+  ok('MON-009 CA-8: demanda sem spec no alvo → sem-spec (não quebra)', semSpec.specState === 'sem-spec' && semSpec.criteria.length === 0);
+  // CA-10: evento antigo (sem stageOrigin) continua visível e passa pelo painel
+  const antigoSo = { ...base, agentId: 'velho@kiro', traceId: 'D-OLD', squad: 'chat', persona: 'velho', phase: 'thinking', at: em(1) };
+  ok('MON-009 CA-10: evento antigo (sem stageOrigin) continua visível no painel', nowPanel(visibleEvents([antigoSo]), { now: agora }).some((i) => i.agentId === 'velho@kiro'));
+  rmSync(wsP, { recursive: true, force: true });
+}
 rmSync(process.env.HARNESS_HOME, { recursive: true, force: true });
 
 if (falhas.length === 0) {

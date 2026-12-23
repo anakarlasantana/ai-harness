@@ -34,7 +34,9 @@ export type EtapaFluxo =
   | 'rework'
   | 'sync'
   | 'debug'
-  | 'nao-atribuido';
+  | 'nao-atribuido'
+  /** MON-009 CA-9: um turno cobre mais de uma etapa — exibido como está, sem rateio. */
+  | 'misto';
 
 export interface TurnoKiro {
   /** id da sessao (nome do arquivo). */
@@ -384,8 +386,15 @@ export function atribuirEtapa(turnos: TurnoKiro[], janelas: JanelaExecucao[]): T
     const fim = t.fim ?? '';
 
     if (fim) {
-      const dentro = ordenadas.find((j) => fim >= j.inicio && fim <= j.fim);
-      if (dentro) return { ...t, etapa: dentro.etapa, persona: dentro.persona, atribuicao: 'execucao' };
+      // MON-009 CA-9: um turno que cobre MAIS de uma etapa e `misto` — o credito
+      // e exibido como está, sem rateio. O `find` antigo escolhia a primeira.
+      const dentro = ordenadas.filter((j) => fim >= j.inicio && fim <= j.fim);
+      const etapas = [...new Set(dentro.map((j) => j.etapa))];
+      if (etapas.length > 1) {
+        return { ...t, etapa: 'misto', persona: 'misto', atribuicao: 'execucao' };
+      }
+      const unica = dentro[0];
+      if (unica) return { ...t, etapa: unica.etapa, persona: unica.persona, atribuicao: 'execucao' };
     }
 
     const daPersona = personaDaSessao(t.sessao);

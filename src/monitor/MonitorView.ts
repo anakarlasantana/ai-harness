@@ -68,6 +68,16 @@ export interface NowItem {
   source: EventSource;
   parentId: string | null;
   error?: string;
+  /** MON-009: de onde veio a etapa (`declarada` | `delegada` | `inferida` | `desconhecida`). */
+  stageOrigin?: string;
+  /** MON-009: motivo curto da origem. */
+  stageWhy?: string;
+  /** MON-009: classe de efeito do último comando shell (sem o texto). */
+  shellClass?: string;
+  /** MON-009: o chat agiu na etapa sem delegar a um agente de etapa. */
+  semDelegacao?: boolean;
+  /** MON-009: contagem de arquivos escritos/observados na sessão, quando houver. */
+  toolCount?: number;
 }
 
 export interface NowOptions {
@@ -91,12 +101,15 @@ export function nowPanel(events: ViewEvent[], opts: NowOptions = {}): NowItem[] 
   const inicio = new Map<string, string>();
   const ultimo = new Map<string, ViewEvent>();
   const ultimaFerramenta = new Map<string, string>();
+  // MON-009: quem delega a um agente de etapa nesta janela (parentId de um evento delegado).
+  const delegou = new Set<string>();
 
   for (const e of events) {
     if (!e.agentId || isMetaAgent(e.agentId)) continue;
     const anterior = ultimo.get(e.agentId);
     if (!anterior || TERMINAIS.has(anterior.phase)) inicio.set(e.agentId, e.at);
     if (e.tool) ultimaFerramenta.set(e.agentId, e.tool);
+    if (e.parentId && e.stageOrigin === 'delegada') delegou.add(e.parentId);
     ultimo.set(e.agentId, e);
   }
 
@@ -125,6 +138,11 @@ export function nowPanel(events: ViewEvent[], opts: NowOptions = {}): NowItem[] 
       source: e.source,
       parentId: e.parentId ?? null,
       ...(e.error ? { error: e.error } : {}),
+      ...(e.stageOrigin ? { stageOrigin: e.stageOrigin } : {}),
+      ...(e.stageWhy ? { stageWhy: e.stageWhy } : {}),
+      ...(e.shellClass ? { shellClass: e.shellClass } : {}),
+      // RN-8: o chat agiu numa etapa (inferida) e não delegou a um agente de etapa.
+      ...(e.stageOrigin === 'inferida' && !delegou.has(agentId) ? { semDelegacao: true } : {}),
     });
   }
   // Falhas primeiro (pedem ação), depois o mais recente.

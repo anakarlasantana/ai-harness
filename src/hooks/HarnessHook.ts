@@ -16,6 +16,28 @@ import {
 import { LocalContextLoader } from '../context/LocalContextLoader.js';
 import { agentModelOf, delegatedAgents, hookSpecOf, isDelegationTool } from '../context/ProviderHookTable.js';
 import { STAGE_CONFIG } from '../context/stages.js';
+import {
+  demandFromCommand,
+  demandFromPath,
+  knownSpecIds,
+  linkDemand,
+  linkedDemand,
+} from './SessionDemand.js';
+import { classifyShellCommand, type ShellClass } from './ShellCommandClass.js';
+import type { StageOrigin } from '../core/AgentEvent.js';
+import {
+  evaluateFlowPolicy,
+  flowViolations,
+  globRegex,
+  productChanges,
+  readFlowState,
+  writeFlowState,
+  type FlowFacts,
+  type FlowViolation,
+} from './FlowPolicy.js';
+import { specApproved } from '../spec/Autonomy.js';
+import { evaluatePlanRisk, parseTaskPlan } from '../spec/TaskPlan.js';
+import { findSpec } from '../spec/SpecDocument.js';
 
 /**
  * HarnessHook — o que os hooks de sessão FAZEM quando o chat chama `ai ops hook`.
@@ -213,6 +235,10 @@ export interface ExecutarHookSaida {
   /** caminho do arquivo de eventos, quando gravou. */
   eventoGravado?: string;
   dashboard?: boolean;
+  /** MON-009: `block` quando a política de fluxo recusa a ação (exit 2 no CLI). */
+  flowAction?: 'ok' | 'warn' | 'block';
+  /** MON-009: mensagem da política (vai para o stderr do chat). */
+  flowMessage?: string;
 }
 
 /** existe `.harness/` neste cwd? (gate: só age onde há harness) */
@@ -317,6 +343,8 @@ export function executarHook({
 
   let gravado: string | undefined;
   let dashboard: boolean | undefined;
+  let flowAction: 'ok' | 'warn' | 'block' | undefined;
+  let flowMessage: string | undefined;
   const gravar = (ev: AgentEvent): void => {
     // MON-006: CENTRALIZADO — o monitor é um só (qualquer projeto).
     if (gravadorInjetado) gravarEvento(defaultEventLogPath(cwd), ev);
@@ -328,23 +356,58 @@ export function executarHook({
     const fase = faseDoEvento(normalizado, payload);
     const ferramenta = nomeDaFerramenta(payload);
     const papel = papelDoAgente(cwd, agente);
-    const traceId = sessao || 'chat';
     const agentId = agente ? `${agente}@${provedor}` : `chat@${provedor}`;
     const model = (agente && agentModelOf(cwd, provedor, agente)) || (typeof payload.model === 'string' ? payload.model : 'chat');
+
+    // MON-009 CA-1: o vínculo com a DEMANDA só nasce de evidência explícita —
+    // comando `ai … <id>` com uma spec que existe, ou escrita dentro de `spec/<ID>-*`.
+    // Sem vínculo, `traceId` continua sendo a sessão (o passado não muda).
+    const conhecidos = knownSpecIds(cwd);
+    const ehDelegado = Boolean(agente && !papel.stage && delegatedAgents(payload.tool_input ?? payload.toolInput).includes(agente));
+    if (sessao && !ehDelegado) {
+      const porComando = normalizado === 'tool_call'
+        ? demandFromCommand(comandoDoShell(payload), conhecidos)
+        : [];
+      for (const id of porComando) linkDemand(cwd, sessao, id);
+      if (normalizado === 'tool_call' && porComando.length === 0) {
+        for (const alvo of caminhosEditados(payload)) {
+          const id = demandFromPath(cwd, alvo, conhecidos);
+          if (id) linkDemand(cwd, sessao, id);
+        }
+      }
+    }
+    const demanda = linkedDemand(cwd, sessao) ?? undefined;
+    const traceId = demanda || sessao || 'chat';
+
+    // MON-009 CA-2/CA-3: a etapa exibida tem origem declarada, delegada ou inferida
+    // (com motivo curto). Sem evidência, `desconhecida`. O texto do comando NÃO é gravado.
+    const etapa = evidenciaDeEtapa({
+      papel,
+      agente,
+      payload,
+      normalizado,
+      ferramenta,
+      propagaAoFilho: ehDelegado,
+      fase,
+    });
+
     const ev: AgentEvent = {
       v: 1,
-      // traceId = uma unidade de trabalho (a sessão). A conversa vai em sessionId.
+      // traceId = a DEMANDA quando há vínculo; senão a sessão. A conversa vai em sessionId.
       traceId,
       // Uma persona POR AGENTE E PROVEDOR (não por conversa).
       agentId,
       parentId: null,
-      squad: papel.squad,
+      squad: etapa.squad,
       persona: agente || 'chat',
       phase: fase,
       at: new Date().toISOString(),
       model,
       provider: provedor,
       ...(ferramenta && (normalizado === 'tool_call' || normalizado === 'tool_result') ? { tool: ferramenta } : {}),
+      ...etapa.stageOrigin ? { stageOrigin: etapa.stageOrigin } : {},
+      ...etapa.stageWhy ? { stageWhy: etapa.stageWhy } : {},
+      ...etapa.shellClass ? { shellClass: etapa.shellClass } : {},
       // Session = a conversa (agrupa os turnos); run = o turno (prompt).
       ...(sessao ? { sessionId: sessao } : {}),
       ...(sessao ? { runId: `${sessao}:${fase}:${normalizado}` } : {}),
@@ -372,6 +435,7 @@ export function executarHook({
           ...(modelFilho ? { model: modelFilho } : {}),
           provider: provedor,
           handoff: { from: agentId, to: filhoId, reason: 'delegação' },
+          ...(papelFilho.stage ? { stageOrigin: 'delegada' as const, stageWhy: `delegação a ${delegado}` } : {}),
           ...(falhou ? { ok: false, error: erroDaFerramenta(payload) } : {}),
           ...(sessao ? { sessionId: sessao } : {}),
         });
@@ -392,6 +456,55 @@ export function executarHook({
           if (normalizado === 'tool_call') rememberStage(cwd, traceId, papelFilho.stage);
         }
       }
+    }
+
+    // MON-009 CA-5/6/7: política de fluxo (default `off`; o alvo liga em `warn`
+    // ou `block`). Avalia a ação ANTES de acontecer (tool_call) e o diff no fim
+    // do turno (agent_end). Nunca chama modelo; nunca grava o texto do comando.
+    try {
+      const cfg = LocalContextLoader.load(cwd).config as {
+        flow?: { mode?: 'off' | 'warn' | 'block'; productPaths?: string[] };
+      };
+      const modo = cfg.flow?.mode === 'warn' || cfg.flow?.mode === 'block' ? cfg.flow.mode : 'off';
+      if (modo !== 'off' && sessao) {
+        const politico = avaliarPoliticaDeFluxo({
+          cwd,
+          sessao,
+          demanda: demanda ?? null,
+          normalizado,
+          papel,
+          ferramenta,
+          payload,
+          agente,
+          etapa: etapa.squad,
+          origem: etapa.stageOrigin,
+          config: cfg.flow,
+        });
+        if (politico) {
+          flowAction = politico.action;
+          flowMessage = politico.message;
+          if (politico.action !== 'ok') {
+            for (const v of politico.violations) {
+              gravar({
+                v: 1,
+                traceId,
+                agentId: `flow@${traceId}`,
+                parentId: null,
+                squad: etapa.squad,
+                persona: `alerta:${v.rule}`,
+                phase: 'error',
+                at: new Date().toISOString(),
+                provider: provedor,
+                source: undefined,
+                ...(demanda ? { sessionId: sessao } : {}),
+                error: `${v.rule}: ${v.detail}`,
+              });
+            }
+          }
+        }
+      }
+    } catch {
+      // política é observabilidade/guarda; nunca derruba o hook
     }
   } catch {
     // observabilidade nunca derruba a sessão
@@ -420,6 +533,8 @@ export function executarHook({
     stdout,
     ...(gravado ? { eventoGravado: gravado } : {}),
     ...(dashboard !== undefined ? { dashboard } : {}),
+    ...(flowAction ? { flowAction } : {}),
+    ...(flowMessage ? { flowMessage } : {}),
   };
 }
 
@@ -452,4 +567,240 @@ export function papelDoAgente(cwd: string, agente: string | undefined): { squad:
   const etapa = agente.startsWith(prefixo) ? agente.slice(prefixo.length) : '';
   if (etapa && Object.prototype.hasOwnProperty.call(STAGE_CONFIG, etapa)) return { squad: etapa, stage: etapa };
   return { squad: 'chat' };
+}
+
+/** Texto do comando de um payload `shell` (Kiro/Cline/Claude): `tool_input.command`. */
+export function comandoDoShell(payload: Record<string, unknown> = {}): string {
+  const ti = (payload.tool_input ?? payload.toolInput) as { command?: unknown } | undefined;
+  return typeof ti?.command === 'string' ? ti.command : '';
+}
+
+/**
+ * Caminhos que o payload está EDitando/gravando (write/edit). Ferramenta de
+ * leitura não conta: ler uma spec não vincula a sessão a ela.
+ */
+export function caminhosEditados(payload: Record<string, unknown> = {}): string[] {
+  const ferramenta = nomeDaFerramenta(payload).toLowerCase();
+  if (!ferramenta || /read|search|list|get_file|info|fetch|web|grep|find/.test(ferramenta)) return [];
+  const ti = (payload.tool_input ?? payload.toolInput) as Record<string, unknown> | undefined;
+  if (!ti) return [];
+  const out: string[] = [];
+  const visitar = (no: unknown, profundidade: number): void => {
+    if (profundidade > 4 || no === null || typeof no !== 'object') return;
+    if (Array.isArray(no)) {
+      for (const item of no) visitar(item, profundidade + 1);
+      return;
+    }
+    const obj = no as Record<string, unknown>;
+    for (const chave of ['path', 'file', 'filePath', 'target', 'destination']) {
+      const v = obj[chave];
+      if (typeof v === 'string' && v.trim()) out.push(v.trim());
+    }
+    for (const v of Object.values(obj)) if (typeof v === 'object') visitar(v, profundidade + 1);
+  };
+  visitar(ti, 0);
+  return [...new Set(out)];
+}
+
+export interface EvidenciaDeEtapa {
+  squad: string;
+  stageOrigin?: StageOrigin;
+  stageWhy?: string;
+  shellClass?: ShellClass;
+}
+
+/**
+ * MON-009 CA-2: a etapa exibida no monitor, com a ORIGEM e o motivo curto.
+ *
+ * Precedência (nunca "suposta"): `declarada` (agente de etapa ou comando `ai`),
+ * `delegada` (filho de uma delegação), `inferida` (ação observada: escrita na
+ * spec, teste em atividade), `desconhecida` quando nada disso vale. O `auto`
+ * do orquestrador continua `chat`/`auto` — o modelo jamais é inferido.
+ */
+export function evidenciaDeEtapa(input: {
+  papel: { squad: string; stage?: string };
+  agente?: string;
+  payload: Record<string, unknown>;
+  normalizado: EventoNormalizado;
+  ferramenta: string;
+  propagaAoFilho: boolean;
+  fase: AgentPhase;
+}): EvidenciaDeEtapa {
+  const { papel, payload, normalizado, ferramenta, propagaAoFilho, fase } = input;
+  const shellClass: ShellClass | undefined =
+    normalizado === 'tool_call' || normalizado === 'tool_result'
+      ? (() => {
+          const c = comandoDoShell(payload);
+          return c ? classifyShellCommand(c) : undefined;
+        })()
+      : undefined;
+
+  // 1. DECLARADA: o próprio agente é de etapa (`harness-<etapa>`) — o nome declara.
+  if (papel.stage) {
+    return { squad: papel.stage, stageOrigin: 'declarada', stageWhy: `agente ${input.agente}`, ...(shellClass ? { shellClass } : {}) };
+  }
+  // 2. DECLARADA: comando `ai` que carrega a etapa (`ai build code`, `ai verify audit`).
+  const etapaCmd = etapaDoComandoAi(comandoDoShell(payload));
+  if (etapaCmd) {
+    return { squad: etapaCmd, stageOrigin: 'declarada', stageWhy: 'comando ai', ...(shellClass ? { shellClass } : {}) };
+  }
+  // 3. DELEGADA: o filho herda a etapa que o pai passou (o filho é `harness-<etapa>`; sem
+  //    etapa própria, fica `chat` com origem delegada).
+  if (propagaAoFilho) {
+    return { squad: papel.squad, stageOrigin: 'delegada', stageWhy: 'subagente', ...(shellClass ? { shellClass } : {}) };
+  }
+  // 4. INFERIDA: ação observada no chat (sem agente de etapa).
+  if (shellClass === 'reading') {
+    return { squad: 'chat', stageOrigin: 'inferida', stageWhy: 'leitura', shellClass };
+  }
+  if (shellClass === 'testing') {
+    return { squad: 'qa', stageOrigin: 'inferida', stageWhy: 'teste (shell)', shellClass };
+  }
+  const ferramentaBaixa = ferramenta.toLowerCase();
+  if (shellClass === 'writing' || /edit|write|patch|apply|create|insert/.test(ferramentaBaixa)) {
+    const alvos = caminhosEditados(payload);
+    const naSpec = alvos.some((a) => /(^|\/)spec\//.test(a.replace(/\\/g, '/')));
+    if (naSpec) return { squad: 'spec', stageOrigin: 'inferida', stageWhy: 'escrita na spec', ...(shellClass ? { shellClass } : {}) };
+    return { squad: 'code', stageOrigin: 'inferida', stageWhy: 'escrita', ...(shellClass ? { shellClass } : {}) };
+  }
+  if (normalizado === 'user_prompt_submit' || fase === 'thinking' || fase === 'waiting' || fase === 'done' || fase === 'error') {
+    return { squad: papel.squad, ...(shellClass ? { shellClass } : {}) };
+  }
+  return { squad: papel.squad, stageOrigin: 'desconhecida', stageWhy: 'sem evidência', ...(shellClass ? { shellClass } : {}) };
+}
+
+/**
+ * Etapa de um comando `ai` conforme o grupo (`ai spec …` → spec; `ai build code`
+ * → code; `ai verify audit` → audit). Só a PRESENÇA do comando declara; o
+ * vínculo com a demanda é outro passo (CA-1).
+ */
+export function etapaDoComandoAi(command: string): string | undefined {
+  if (!command) return undefined;
+  const m = /(?:^|[;&|(]\s*|\s)(?:env\s+\S+\s+)?(?:ai|ai-harness)\s+([a-z-]+)(?:\s+([a-z-]+))?/.exec(command);
+  if (!m) return undefined;
+  const grupo = m[1]!;
+  const sub = m[2] ?? '';
+  if (grupo === 'spec' && !/^(list|review)$/.test(sub)) return 'spec';
+  if (grupo === 'plan' && sub !== 'list') return 'plan';
+  if (grupo === 'fix') return 'rework';
+  if (grupo === 'build') {
+    return sub && Object.prototype.hasOwnProperty.call(STAGE_CONFIG, sub) ? sub : 'code';
+  }
+  if (grupo === 'verify') {
+    if (sub === 'audit') return 'audit';
+    if (sub === 'e2e') return 'e2e';
+    if (sub === 'ready' || sub === 'proofs' || sub === 'api' || sub === 'docs') return 'qa';
+  }
+  return undefined;
+}
+
+/**
+ * MON-009 CA-5/6/7: avalia a política de fluxo para esta ação.
+ *
+ * Antes da ação (`tool_call`): registra o que a sessão já fez (escreveu produto,
+ * delegou etapa, rodou review) e cobra a regra ANTES que a ação aconteça — é o
+ * único momento de `block`. No fim do turno (`agent_end`): confere o diff contra o
+ * que foi observado (edição por script escapa da ferramenta; CA-7).
+ *
+ * O primeiro turno grava o snapshot do diff (`turnBaseline`): o que já estava
+ * alterado antes da sessão não é atribuído a ela.
+ */
+function avaliarPoliticaDeFluxo(input: {
+  cwd: string;
+  sessao: string;
+  demanda: string | null;
+  normalizado: EventoNormalizado;
+  papel: { squad: string; stage?: string };
+  ferramenta: string;
+  payload: Record<string, unknown>;
+  agente?: string;
+  etapa: string;
+  origem?: StageOrigin;
+  config?: { mode?: 'off' | 'warn' | 'block'; productPaths?: string[] };
+}): { action: 'ok' | 'warn' | 'block'; violations: FlowViolation[]; message: string } | null {
+  const { cwd, sessao, demanda, normalizado, etapa, config } = input;
+  if (!config) return null;
+  const modo: 'off' | 'warn' | 'block' = config.mode === 'warn' || config.mode === 'block' ? config.mode : 'off';
+  if (modo === 'off') return null;
+  const produto = config.productPaths ?? ['**/*', '!**/*.spec.*', '!**/*.test.*', '!**/*.md'];
+  const atual = readFlowState(cwd, sessao) ?? { demand: null, wroteProduct: false, delegatedStage: false, ranReview: false, written: [], turnBaseline: null };
+  if (normalizado === 'tool_call' || normalizado === 'tool_result') {
+    // escrita em produto: ferramenta de escrita/edit (não leitura) ou shell `writing`
+    const classe = input.payload ? classifyShellCommand(comandoDoShell(input.payload)) : 'other';
+    const editando = /edit|write|patch|apply|create|insert/.test(input.ferramenta.toLowerCase()) && caminhosEditados(input.payload).length > 0;
+    if (classe === 'writing' || editando) {
+      const alvos = caminhosEditados(input.payload);
+      const toca = alvos.length === 0 ? classe === 'writing' : alvos.some((a) => productGlob(a, produto));
+      if (toca) atual.wroteProduct = true;
+      if (alvos.length > 0) atual.written = [...new Set([...atual.written, ...alvos])];
+    }
+    if (etapa === 'review' || etapa === 'rework') atual.ranReview = true;
+  }
+  if (normalizado === 'session_start' || atual.turnBaseline === null) {
+    atual.turnBaseline = productChanges(cwd, produto);
+    atual.demand = demanda;
+    writeFlowState(cwd, sessao, atual);
+    return null;
+  }
+  if (demanda) atual.demand = demanda;
+
+  let facts: FlowFacts | null = null;
+  if (normalizado === 'tool_call') {
+    // ANTES da ação: vale o estado até aqui + o efeito da própria ação.
+    const snapshot = { ...atual };
+    if (/edit|write|patch|apply|create|insert/.test(input.ferramenta.toLowerCase()) && caminhosEditados(input.payload).length > 0) {
+      const alvos = caminhosEditados(input.payload);
+      if (alvos.length === 0 || alvos.some((a) => productGlob(a, produto))) snapshot.wroteProduct = true;
+    }
+    if (etapa === 'review' || etapa === 'rework') snapshot.ranReview = true;
+    facts = {
+      demand: demanda,
+      specApproved: demanda ? specApproved(cwd, demanda) : false,
+      planHasRisk: demanda ? planTemRisco(cwd, demanda) : false,
+      delegatedStage: snapshot.delegatedStage,
+      wroteProduct: snapshot.wroteProduct,
+      ranReview: snapshot.ranReview,
+      unobservedProductChanges: [],
+    };
+  }
+
+  writeFlowState(cwd, sessao, atual);
+
+  if (normalizado === 'agent_end') {
+    // CA-7: diff no fim do turno contra o que foi observado; ignora o baseline.
+    const agora = productChanges(cwd, produto);
+    const baseline = new Set(atual.turnBaseline ?? []);
+    const escrito = new Set(atual.written);
+    const naoObservados = agora.filter((f) => !baseline.has(f) && !escrito.has(f));
+    facts = {
+      demand: demanda,
+      specApproved: demanda ? specApproved(cwd, demanda) : false,
+      planHasRisk: demanda ? planTemRisco(cwd, demanda) : false,
+      delegatedStage: atual.delegatedStage,
+      wroteProduct: atual.wroteProduct,
+      ranReview: atual.ranReview,
+      unobservedProductChanges: naoObservados,
+    };
+    // fim do turno: o baseline do próximo turno é o diff de agora
+    writeFlowState(cwd, sessao, { ...atual, turnBaseline: agora });
+  }
+  if (!facts) return null;
+  const viol = flowViolations(facts);
+  return evaluateFlowPolicy(modo, viol);
+}
+
+/** O caminho casa o glob de produto? (o mesmo conceito do FlowPolicy.) */
+function productGlob(file: string, produto: string[]): boolean {
+  const incluem = produto.filter((g) => !g.startsWith('!')).map(globRegex);
+  const excluem = produto.filter((g) => g.startsWith('!')).map((g) => globRegex(g.slice(1)));
+  return incluem.some((r) => r.test(file)) && !excluem.some((r) => r.test(file));
+}
+
+/** O plano da demanda tem risco (G2 exigido: >3 tarefas, contrato ou migration)? */
+function planTemRisco(cwd: string, demandId: string): boolean {
+  try {
+    return evaluatePlanRisk(parseTaskPlan(findSpec(cwd, demandId).dir)).exige;
+  } catch {
+    return false;
+  }
 }

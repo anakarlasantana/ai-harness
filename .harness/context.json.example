@@ -58,6 +58,16 @@
     "importHooks": [".kiro/hooks/guard.json"]
   },
 
+  // ── Política de fluxo do chat (MON-009) ────────────────────────────────────
+  // `mode`: off (default) | warn | block. Em `warn` o hook registra o alerta e
+  // PERMITE a ação; em `block` recusa antes de acontecer (exit 2 no preToolUse,
+  // o runtime devolve o stderr ao agente). O primeiro uso é `warn`; `block` é
+  // decisão humana depois de medir falso positivo. 0 crédito.
+  "flow": {
+    "mode": "off",
+    "productPaths": ["**/*", "!**/*.spec.*", "!**/*.test.*", "!**/*.md"]
+  },
+
   // ── Auditoria (`ai verify audit --impact|--plan|--branch|--run|--gate`) ────
   // Tudo aqui é OPCIONAL: sem declarar nada, o alvo continua auditável com os
   // defaults. Campo desconhecido dentro de `audit` é ERRO (o harness falha alto),

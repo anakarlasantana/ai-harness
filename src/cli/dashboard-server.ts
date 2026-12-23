@@ -4,6 +4,7 @@ import { ExecutionMemory } from '../memory/ExecutionMemory.js';
 import { log } from '../core/logger.js';
 import { centralEventLogPath, defaultEventLogPath, readEventLines, type AgentEvent } from '../core/AgentEvent.js';
 import { nowPanel, timelineOf, visibleEvents, visibleProjects, type ViewFilter } from '../monitor/MonitorView.js';
+import { demandGateOf } from '../monitor/DemandGate.js';
 
 /**
  * Local, dependency-free monitoring dashboard.
@@ -153,12 +154,18 @@ export function startDashboard(opts: DashboardOptions): Promise<http.Server> {
     }
 
     // MON-008: linha do tempo de uma demanda (etapas, gates, eventos, custo medido).
+    // MON-009: mais o portão (G1/G2) e as provas por critério, lidos do alvo (0 crédito).
     if (url.startsWith('/api/timeline?')) {
       const q = new URL(url, 'http://x').searchParams;
       const trace = q.get('trace') || '';
-      const linha = timelineOf(visibleEvents(readEventLines(eventsLog), filtroDaQuery(q)), trace);
+      const visiveis = visibleEvents(readEventLines(eventsLog), filtroDaQuery(q));
+      const linha = timelineOf(visiveis, trace);
+      const projeto = q.get('project') || '';
+      const cwdProjeto =
+        (projeto && visiveis.find((e) => e.project === projeto && e.cwd)?.cwd) || opts.cwd;
+      const gate = trace ? demandGateOf(cwdProjeto, trace) : undefined;
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify(linha));
+      res.end(JSON.stringify({ ...linha, ...(gate ? { gate } : {}) }));
       return;
     }
 
@@ -267,6 +274,8 @@ const CAMPUS_HTML = `<!doctype html>
   .now-item .row { font-size:11px; color:var(--dim); margin-top:3px; }
   .now-item .row b { color:var(--txt); font-weight:600; }
   .now-item .why { color:var(--rose); font-size:11px; margin-top:4px; }
+  .now-item .origin { display:inline-block; font-size:9px; text-transform:uppercase; letter-spacing:.4px;
+                      padding:1px 5px; border-radius:6px; background:rgba(94,234,212,.12); color:var(--accent); }
   .sim-badge { display:inline-block; font-size:9px; text-transform:uppercase; letter-spacing:.6px; padding:1px 6px;
                border-radius:6px; background:#3b2f0b; color:#fde68a; margin-left:6px; }
   .stage-empty { position:absolute; inset:0; display:none; align-items:center; justify-content:center; z-index:3; pointer-events:none; }
@@ -662,7 +671,9 @@ const CAMPUS_HTML = `<!doctype html>
     var r = [];
     r.push('<b>' + (e.persona || agentId) + '</b>');
     r.push('fase: <b>' + (e.phase || 'idle') + '</b> · squad: <b>' + (e.squad || '?') + '</b>');
-    r.push('modelo: <b>' + (e.model || '—') + '</b>');
+    if (e.stageOrigin) r.push('origem da etapa: <b>' + esc(e.stageOrigin) + '</b>' + (e.stageWhy ? ' (' + esc(e.stageWhy) + ')' : ''));
+    if (e.shellClass) r.push('comando shell: <b>' + esc(e.shellClass) + '</b>');
+    r.push('modelo: <b>' + (e.model || '—') + '</b>' + (e.stageOrigin === 'inferida' ? ' <span class="origin">executado pelo chat, sem delegação</span>' : ''));
     if (e.at) r.push('última atividade: <b>há ' + idadeTxt(e) + '</b>' + (estaStale(e) ? ' <span class="err">(parado)</span>' : ''));
     if (e.traceId) r.push('demanda: <b>' + e.traceId + '</b>');
     r.push('id: <b>' + e.agentId + '</b>');
@@ -689,6 +700,20 @@ const CAMPUS_HTML = `<!doctype html>
         h.push('<div class="tl-step ' + esc(st.state) + '">' + ic + ' <b>' + esc(st.stage) + '</b> · ' + esc(st.state) + (st.model ? ' · ' + esc(st.model) : '') + gate + '</div>');
       });
       h.push('<div class="tl-step">custo: <b>' + (t.credits === null ? 'sem medição' : t.credits.toFixed(2) + ' crédito(s)') + '</b></div>');
+      // MON-009 CA-8: próximo portão e provas por critério (lidos da spec no alvo).
+      if (t.gate) {
+        var g = t.gate;
+        h.push('<div class="tl-step">spec <b>' + esc(g.specState) + '</b> · plano ' + (g.planHasRisk === null ? '—' : (g.planHasRisk ? 'com risco' : 'sem risco') + (g.planApproved ? ' (aprovado)' : ' (pendente)')) + '</div>');
+        if (g.nextGate) h.push('<div class="tl-step">próximo portão: <b>' + esc(g.nextGate) + '</b></div>');
+        if (g.criteria && g.criteria.length) {
+          var ok = 0, tot = 0;
+          g.criteria.forEach(function(c){ tot++; if (c.proofExists) ok++; });
+          h.push('<div class="tl-step">critérios: <b>' + tot + '</b> · provas que existem: <b>' + ok + '/' + tot + '</b></div>');
+          g.criteria.slice(0, 20).forEach(function(c){
+            h.push('<div class="tl-ev">' + (c.proofExists ? '✓ ' : '• ') + esc(c.id) + (c.proof ? ' · ' + esc(c.proof) : ' · sem prova') + '</div>');
+          });
+        }
+      }
       (t.events || []).slice(-10).reverse().forEach(function(ev){
         h.push('<div class="tl-ev">' + esc(String(ev.at).slice(11, 19)) + ' ' + esc(ev.persona) + ' · ' + esc(ev.stage) + ' · ' + esc(ev.phase) + (ev.tool ? ' · ' + esc(ev.tool) : '') + (ev.error ? ' · ✗ ' + esc(ev.error) : '') + '</div>');
       });
@@ -715,9 +740,12 @@ const CAMPUS_HTML = `<!doctype html>
           '<div class="top"><b>' + esc(it.persona) + (it.source !== 'real' ? '<span class="sim-badge">' + (it.source === 'test' ? 'teste' : 'simulação') + '</span>' : '') + '</b>' +
           '<span class="phase ' + esc(it.phase) + '">' + esc(it.phase) + '</span></div>' +
           '<div class="row">projeto <b>' + esc(it.project || '—') + '</b> · provedor <b>' + esc(it.provider || '—') + '</b></div>' +
-          '<div class="row">demanda <b>' + esc(it.traceId) + '</b> · etapa <b>' + esc(it.stage) + '</b></div>' +
-          '<div class="row">modelo <b>' + esc(it.model || '—') + '</b> · ferramenta <b>' + esc(it.tool || '—') + '</b></div>' +
+          '<div class="row">demanda <b>' + esc(it.traceId) + '</b> · etapa <b>' + esc(it.stage) + '</b>' +
+            (it.stageOrigin ? ' <span class="origin">' + esc(it.stageOrigin) + (it.stageWhy ? ' · ' + esc(it.stageWhy) : '') + '</span>' : '') + '</div>' +
+          '<div class="row">modelo <b>' + esc(it.model || '—') + '</b> · ferramenta <b>' + esc(it.tool || '—') + '</b>' +
+            (it.shellClass ? ' <span class="origin">' + esc(it.shellClass) + '</span>' : '') + '</div>' +
           '<div class="row">há <b>' + tempoTxt(it.elapsedMs) + '</b> nesta tarefa</div>' +
+          (it.semDelegacao ? '<div class="why">⚠ executado pelo chat, sem delegação a agente de etapa</div>' : '') +
           (it.error ? '<div class="why">✗ ' + esc(it.error) + '</div>' : '');
         var abrir = function(){ openFocus(it.agentId); };
         card.addEventListener('click', abrir);

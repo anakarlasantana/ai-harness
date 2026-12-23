@@ -47,6 +47,18 @@ export function registerHookCommands(ops: Command): void {
       if (saida.skipped) return; // sem .harness/: nada a fazer (silencioso)
 
       if (saida.stdout) process.stdout.write(`${saida.stdout}\n`);
+
+      // MON-009 CA-6: política de fluxo em `block` recusa a ação ANTES de acontecer.
+      // O runtime do chat (Kiro/Claude/Cline) obedece exit 2 e devolve o stderr ao agente.
+      if (saida.flowAction === 'block' && saida.flowMessage) {
+        process.stderr.write(`${saida.flowMessage}\n`);
+        process.exitCode = 2;
+        return;
+      }
+      if (saida.flowAction === 'warn' && saida.flowMessage) {
+        process.stderr.write(`${saida.flowMessage}\n`);
+      }
+
       log.debug(`hook ${saida.evento} (${saida.provedor}) → ${saida.eventoGravado ?? 'sem evento'}`);
     });
 }

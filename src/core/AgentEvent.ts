@@ -140,7 +140,22 @@ export interface AgentEvent {
   tool?: string;
   /** MON-008: quem aprovou um gate humano (spec/plano). */
   approvedBy?: string;
+  /** MON-009: de onde veio a etapa exibida — declarada, delegada ou inferida. */
+  stageOrigin?: StageOrigin;
+  /** MON-009: motivo curto da origem (nunca o texto do comando). */
+  stageWhy?: string;
+  /** MON-009: classe do comando shell (efeito observado, sem o texto). */
+  shellClass?: ShellClass;
 }
+
+/** MON-009: origem da etapa exibida no monitor (nunca "suposta"). */
+export type StageOrigin = 'declarada' | 'delegada' | 'inferida' | 'desconhecida' | 'humana';
+
+/**
+ * MON-009: classe de efeito de um comando `shell`. Tipo próprio para o contrato
+ * do evento não depender do módulo do classificador.
+ */
+export type ShellClass = 'reading' | 'writing' | 'testing' | 'other';
 
 /** O diretório temporário do sistema (resolvido), para reconhecer workspaces de teste. */
 function tempRoots(): string[] {
