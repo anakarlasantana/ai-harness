@@ -1,5 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
 import { ExecutionMemory } from '../memory/ExecutionMemory.js';
 import { log } from '../core/logger.js';
 import { centralEventLogPath, defaultEventLogPath, readEventLines, type AgentEvent } from '../core/AgentEvent.js';
@@ -50,6 +52,25 @@ function eventoVisivel(linha: string, filtro: ViewFilter): AgentEvent | undefine
     return visibleEvents([JSON.parse(linha) as AgentEvent], filtro)[0];
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * MON-012: raiz do pacote `three` instalado (node_modules/three), ou null.
+ * O `package.json` do three não é exportado; resolve('three') devolve o build,
+ * daí subimos até a pasta que tem `examples/jsm`.
+ */
+function threePackageRoot(): string | null {
+  try {
+    const entry = createRequire(import.meta.url).resolve('three');
+    let dir = path.dirname(entry);
+    for (let i = 0; i < 4; i++) {
+      if (fs.existsSync(path.join(dir, 'examples', 'jsm', 'controls', 'OrbitControls.js'))) return dir;
+      dir = path.dirname(dir);
+    }
+    return null;
+  } catch {
+    return null;
   }
 }
 
@@ -166,6 +187,23 @@ export function startDashboard(opts: DashboardOptions): Promise<http.Server> {
       const gate = trace ? demandGateOf(cwdProjeto, trace) : undefined;
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ ...linha, ...(gate ? { gate } : {}) }));
+      return;
+    }
+
+    // MON-012: three servido LOCAL (sem CDN) — /vendor/three/... do pacote three
+    if (url.startsWith('/vendor/three/')) {
+      const rel = decodeURIComponent(url.split('?')[0]!.slice('/vendor/three/'.length));
+      const pkgRoot = threePackageRoot();
+      const alvo = pkgRoot ? path.resolve(pkgRoot, rel) : '';
+      const seguro = Boolean(pkgRoot) && alvo.startsWith(pkgRoot + path.sep) && !rel.includes('..');
+      if (seguro && fs.existsSync(alvo) && fs.statSync(alvo).isFile()) {
+        const ct = /\.(m?js)$/.test(alvo) ? 'text/javascript; charset=utf-8' : 'application/octet-stream';
+        res.writeHead(200, { 'Content-Type': ct });
+        res.end(fs.readFileSync(alvo));
+        return;
+      }
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('Not found');
       return;
     }
 
@@ -450,11 +488,12 @@ const CAMPUS_HTML = `<!doctype html>
     </div>
   </aside>
 </div>
+<!-- MON-012: three@0.170.0 servido LOCAL em /vendor/three/ (sem CDN) -->
 <script type="importmap">
 {
   "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    "three": "/vendor/three/build/three.module.min.js",
+    "three/addons/": "/vendor/three/examples/jsm/"
   }
 }
 </script>
