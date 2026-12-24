@@ -65,15 +65,13 @@ bruto para o modelo.
 - `.harness/tasks/<id>.json` → `testRuns[]`: cada execução com passos,
   duração, fatos, `evidenceDir` e `digestPath`.
 - `.harness/tests/<runId>/digest.md`: o resumo da execução.
-- **Dashboard** (`ai ops dashboard`): abre o **campus** em `/` (SSE `GET /events` +
-  fallback `GET /api/traces`). Visão padrão = **Harness HQ** (escritório 3D, MON-003 v2:
-  Three.js via `importmap` CDN, sem build/dependência; salas temáticas por squad, avatares com
-  acessório por persona, fase como postura/efeito, feixe de handoff pai→filho, câmera com
-  foco/tour/reset, botão `Demo`/`?demo=1` (sessão simulada no cliente, 0 crédito),
-  `prefers-reduced-motion` desliga o loop, falha de CDN/WebGL cai para a visão técnica) e
-  alternância `Escritório 3D ⇄ Visão técnica` (`?view=office|technical`, `localStorage`).
-  O antigo painel "Testes das aplicações" saiu (MON-002);
-  `testRuns` segue disponível em `.harness/tasks/<id>.json` via `GET /api/traces`.
+- **Monitor 3D** (`ai ops dashboard`): sobe o **agent-office-3d** (`http://127.0.0.1:4317/#/office`)
+  e a **API/SSE do harness** (`http://127.0.0.1:3000`, SSE `GET /events`, replay `GET /api/events`,
+  `GET /api/projects`, `GET /api/now`, `GET /api/timeline`, `GET /api/traces`). A home em `/`
+  redireciona para o office (`--no-office` desliga). A ponte `src/monitor/OfficeBridge.ts`
+  traduz o `AgentEvent` para o payload do adapter `claude-code` do office
+  (`POST /api/events/claude-code`). A UI antiga (Harness HQ embutido), `vendor/models/` e a
+  dependência `three` saíram; `testRuns` segue em `.harness/tasks/<id>.json` via `GET /api/traces`.
 - **Fluxo completo da feature (MON-004)**: eventos `stage {from,to,state,actor}` (aditivo ao
   `v:1`) — o `runStage` emite `start`/`done`, `ai spec approve` emite `approved` (humano),
   `ai verify ready` emite `validated`/`blocked` (harness). No escritório 3D um avatar

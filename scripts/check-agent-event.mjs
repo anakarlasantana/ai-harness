@@ -328,170 +328,21 @@ const sse = await new Promise((resolve) => {
 });
 ok('GET /events responde text/event-stream', sse.status === 200 && String(sse.headers['content-type'] || '').includes('text/event-stream'), String(sse.headers['content-type']));
 
-// campus: pagina estatica servida pelo dashboard com SSE + fallback + reduced-motion (T-11..T-14)
-const campus = await req('/campus');
-const htmlCampus = campus.corpo || '';
-ok('GET /campus serve a página do campus (200, text/html)', campus.status === 200 && String(campus.headers['content-type'] || '').includes('text/html'), String(campus.headers['content-type']));
-ok('campus: consome /events (SSE) e cai para /api/traces (fallback)', htmlCampus.includes("new EventSource('/events'") && htmlCampus.includes("fetch('/api/traces')"), '');
-ok('campus: salas = squads e nó com aria-label', htmlCampus.includes("SQUADS = ['spec','plan','code','qa','audit','chat','review','ship']") && htmlCampus.includes('aria-label'), '');
-ok('campus: prefers-reduced-motion desliga transição (CA-7)', /prefers-reduced-motion/.test(htmlCampus) && /transition:\s*none/.test(htmlCampus), '');
-ok('campus: HUD de valor (agentes/squads/creditos/eventos)', htmlCampus.includes('hud-agentes') && htmlCampus.includes('hud-creditos') && htmlCampus.includes('hud-eventos'), '');
-ok('campus: handoff e erro no nó', htmlCampus.includes('e.handoff') && htmlCampus.includes('e.error'), '');
-
-// ── MON-002: a home (/) e o campus; HTML antigo e rotas orfas apagadas ──────
+// ── Opção A: a home redireciona para o agent-office-3d (ou pagina minima); API segue igual ──
 const raiz = await req('/');
-const htmlRaiz = raiz.corpo || '';
-ok('GET / serve o campus (200, text/html)', raiz.status === 200 && String(raiz.headers['content-type'] || '').includes('text/html'), String(raiz.headers['content-type']));
-ok('GET / = campus (mesma pagina: SQUADS + EventSource)', htmlRaiz.includes("SQUADS = ['spec','plan','code','qa','audit','chat','review','ship']") && htmlRaiz.includes("new EventSource('/events'"), '');
-ok('GET / ja nao devolve o HTML antigo (sem id="tests")', !htmlRaiz.includes('id="tests"'), '');
-ok('GET /campus continua servindo o campus', (await req('/campus')).status === 200);
+ok('GET / responde (200) ou 302 (redireciona para o office) ou pagina minima', [200, 302].includes(raiz.status), String(raiz.status));
+ok('GET / nao devolve mais o HTML antigo (sem id="tests")', !(raiz.corpo || '').includes('id="tests"'), '');
+ok('GET /campus foi removido (404) — a UI e o agent-office-3d', (await req('/campus')).status === 404);
+ok('GET /vendor/three foi removido (404)', (await req('/vendor/three/build/three.module.min.js')).status === 404);
+ok('GET /vendor/models foi removido (404)', (await req('/vendor/models/Sofa_01/x.gltf')).status === 404);
 ok('GET /api/tests foi apagado (404)', (await req('/api/tests')).status === 404);
 ok('GET /api/traces/:id foi apagado (404)', (await req('/api/traces/qualquer')).status === 404);
 const traces = await req('/api/traces');
 ok('GET /api/traces segue respondendo (fonte/fallback)', traces.status === 200 && traces.corpo.includes('tasks'), traces.corpo.slice(0, 80));
-
-// ── MON-003: escritorio 3D (Three.js via importmap, sem build; fallback para a grade) ──
-// O 3D e ADITIVO: os tokens da MON-001/002 acima continuam no mesmo HTML.
-ok(
-  'MON-003: importmap do three no HTML (sem bundler)',
-  htmlCampus.includes('type="importmap"') && htmlCampus.includes('three@0.170.0'),
-  '',
-);
-ok('MON-003: canvas do escritorio + THREE.Scene', htmlCampus.includes('id="office"') && htmlCampus.includes('new THREE.Scene'), '');
-ok(
-  'MON-003: orbit controls (addons do proprio three)',
-  htmlCampus.includes('OrbitControls') && htmlCampus.includes('three/addons/'),
-  '',
-);
-ok(
-  'MON-003: alternancia 3D <-> tecnica (toggle + no-webgl fallback)',
-  htmlCampus.includes('view-3d') && htmlCampus.includes('view-technical') && htmlCampus.includes('no-webgl'),
-  '',
-);
-ok(
-  'MON-003: falha de CDN/WebGL mantem a visao tecnica (grade #rooms preservada)',
-  htmlCampus.includes('id="rooms"') && /no-webgl/.test(htmlCampus) && /catch/.test(htmlCampus),
-  '',
-);
-ok(
-  'MON-003: handoff desenha feixe e reduced-motion desliga o loop',
-  htmlCampus.includes('handoffLine') && htmlCampus.includes('prefers-reduced-motion') && htmlCampus.includes('setAnimationLoop'),
-  '',
-);
-ok(
-  'MON-003: personagem por agente (persona -> cor e mesa) e estado por phase',
-  htmlCampus.includes('syncOffice') && htmlCampus.includes('agentColor') && htmlCampus.includes("phase === 'error'"),
-  '',
-);
-// Mutação negativa: sem o importmap o 3D nao carrega — o assert acima TEM de reprovar.
-const semImportmap = htmlCampus.replace(/<script type="importmap">[\s\S]*?<\/script>/, '');
-ok(
-  'MON-003 mutação: HTML sem importmap reprova o assert de importmap',
-  !(semImportmap.includes('type="importmap"') && semImportmap.includes('three@0.170.0')),
-  '',
-);
-
-// ── MON-003 v2: a tela com personalidade (Harness HQ) ──────────────────────
-ok(
-  'HQ: salas tematicas (estilo por squad + mobiliario + paredes)',
-  htmlCampus.includes('ROOM_STYLE') && htmlCampus.includes('addWalls') && htmlCampus.includes('addProp'),
-  '',
-);
-ok(
-  'HQ: avatar com acessorio por persona (ex.: lupa do code-reviewer, escudo do security-auditor)',
-  htmlCampus.includes('addAccessory') && htmlCampus.includes("persona === 'code-reviewer'") && htmlCampus.includes("persona === 'security-auditor'"),
-  '',
-);
-ok(
-  'HQ: fase vira postura/efeito (anel orbital, etiqueta de fase, waypoint waiting)',
-  htmlCampus.includes('plabel') && htmlCampus.includes('TorusGeometry(0.42') && htmlCampus.includes("ph === 'waiting'"),
-  '',
-);
-ok(
-  'HQ: camera cinematografica (foco em sala, tour, reset)',
-  htmlCampus.includes('focusRoom') && htmlCampus.includes('toggleTour') && htmlCampus.includes('resetCam') && htmlCampus.includes('moveCam'),
-  '',
-);
-ok(
-  'HQ: modo demo (?demo=1 / botao Demo) — palco nunca fica vazio',
-  htmlCampus.includes('runDemo') && htmlCampus.includes('btn-demo') && htmlCampus.includes("qs.get('demo') === '1'"),
-  '',
-);
-ok(
-  'HQ: HUD rico (barras de fase, feed com cor, card de foco)',
-  htmlCampus.includes('renderPhaseBars') && htmlCampus.includes('openFocus') && htmlCampus.includes('phase-bars') && htmlCampus.includes('focus'),
-  '',
-);
-ok(
-  'HQ: identidade do palco (logo, titulo Harness HQ, legenda)',
-  htmlCampus.includes('Harness HQ') && htmlCampus.includes('brand') && htmlCampus.includes('office-legend'),
-  '',
-);
-// MON-004: fluxo completo — travessia entre salas, selos e timeline da feature.
-ok(
-  'MON-004: 3D tem avatar viajante entre salas (travellers + spawnTraveller + roomBeacon)',
-  htmlCampus.includes('spawnTraveller') && htmlCampus.includes('travellers') && htmlCampus.includes('roomBeacon') && htmlCampus.includes('onStage'),
-  '',
-);
-ok(
-  'MON-004: sala ship existe no palco (ROOM_STYLE.ship) e SQUADS tem review/ship',
-  htmlCampus.includes('ship:   { accent') && htmlCampus.includes("'review','ship'"),
-  '',
-);
-ok(
-  'MON-004: timeline da feature no HUD (flow-timeline + renderFlow + flowStep)',
-  htmlCampus.includes('flow-timeline') && htmlCampus.includes('renderFlow') && htmlCampus.includes('flowStep') && htmlCampus.includes('flow-step'),
-  '',
-);
-ok(
-  'MON-004: selo de aprovação humana e de validacao (actor human/harness)',
-  htmlCampus.includes("actor === 'human'") && htmlCampus.includes("'validated'") && htmlCampus.includes("'approved'"),
-  '',
-);
-{
-  // Contrato do evento de transição (`stageTransitionEvent`) — aditivo ao v1.
-  const { stageTransitionEvent } = await import(path.join(RAIZ, 'dist', 'core', 'AgentEvent.js'));
-  const tStart = stageTransitionEvent({ traceId: 'FEAT-X', from: 'spec', to: 'plan', state: 'start' });
-  ok('MON-004: stageTransitionEvent tem agentId flow@<trace>', tStart.agentId === 'flow@FEAT-X', tStart.agentId);
-  ok('MON-004: stage.from/to/state no evento', tStart.stage?.from === 'spec' && tStart.stage?.to === 'plan' && tStart.stage?.state === 'start', JSON.stringify(tStart.stage));
-  ok('MON-004: state=start → phase waiting; squad = to', tStart.phase === 'waiting' && tStart.squad === 'plan', `${tStart.phase}/${tStart.squad}`);
-  const tApproved = stageTransitionEvent({ traceId: 'FEAT-X', from: 'spec', to: 'spec', state: 'approved', actor: 'human' });
-  ok('MON-004: approved (human) → phase done + actor human', tApproved.phase === 'done' && tApproved.actor === 'human', `${tApproved.phase}/${tApproved.actor}`);
-  const tBlocked = stageTransitionEvent({ traceId: 'FEAT-X', from: 'qa', to: 'qa', state: 'blocked', actor: 'harness' });
-  ok('MON-004: blocked → phase error + actor harness', tBlocked.phase === 'error' && tBlocked.actor === 'harness', `${tBlocked.phase}/${tBlocked.actor}`);
-}
-// MON-005: presença (poda de done), meta (flow@), filtros e session/trace.
-ok(
-  'MON-005: poda done/error (PRUNE_MS + closedAt + pruneExpired + removeAgent)',
-  htmlCampus.includes('PRUNE_MS') && htmlCampus.includes('closedAt') && htmlCampus.includes('pruneExpired') && htmlCampus.includes('removeAgent'),
-  '',
-);
-ok(
-  'MON-005: meta flow@/stage@ não conta como agente (isMetaAgent + activeAgents)',
-  htmlCampus.includes('isMetaAgent') && htmlCampus.includes('activeAgents'),
-  '',
-);
-ok(
-  'MON-005: filtros no palco (só ativos + janela de tempo)',
-  htmlCampus.includes('flt-only-active') && htmlCampus.includes('flt-window') && htmlCampus.includes('onlyActive') && htmlCampus.includes('windowMin') && htmlCampus.includes('passFilter'),
-  '',
-);
-ok(
-  'MON-005: session/trace separados (sessionId no nó e no evento)',
-  htmlCampus.includes('e.sessionId') && htmlCampus.includes('sessionId'),
-  '',
-);
-ok(
-  'MON-005: fallback /api/traces filtra ticket terminal/antigo e não usa squad=t.id',
-  htmlCampus.includes('TERMINAL_TASK') && htmlCampus.includes('FALLBACK_DAYS') && htmlCampus.includes('squadDoTask'),
-  '',
-);
-// MON-006: monitor CENTRAL — um log só para qualquer projeto + filtro por `project`.
-ok(
-  'MON-006: UI tem filtro por projeto (flt-project + /api/projects)',
-  htmlCampus.includes('flt-project') && htmlCampus.includes('/api/projects') && htmlCampus.includes('aplicarProjeto'),
-  '',
-);
+const projetos = await req('/api/projects');
+ok('GET /api/projects segue respondendo (filtro por projeto)', projetos.status === 200 && projetos.corpo.includes('projects'), projetos.corpo.slice(0, 80));
+const agora = await req('/api/now');
+ok('GET /api/now segue respondendo (painel Agora)', agora.status === 200 && agora.corpo.includes('items'), agora.corpo.slice(0, 80));
 {
   const { harnessHome, centralEventLogPath, emitAgentEvent, readCentralEventLines } = await import(
     path.join(RAIZ, 'dist', 'core', 'AgentEvent.js')
@@ -510,13 +361,6 @@ ok(
   ok('MON-006: evento central tem cwd', meu && typeof meu.cwd === 'string' && meu.cwd.length > 0);
   rmSync(wsCentral, { recursive: true, force: true });
 }
-// Mutação negativa: sem o acessorio por persona, o avatar vira generico -> reprova.
-const semAcessorio = htmlCampus.replace(/function addAccessory/g, 'function removedAccessory');
-ok(
-  'HQ mutação: HTML sem addAccessory reprova o assert de avatar por persona',
-  !semAcessorio.includes('function addAccessory'),
-  '',
-);
 
 // e2e do fan-out no nível do contrato (T-15, CA-5): o que a página renderiza é o
 // que o bus emite — um primário + 4 especialistas em squads com pai->filho.

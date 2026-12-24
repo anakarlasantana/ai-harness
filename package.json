@@ -17,7 +17,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "check:cli": "node scripts/check-cli.mjs",
     "check": "node scripts/run-check-isolated.mjs check:all",
-    "check:all": "npm run build && npm run typecheck && npm run check:cli && npm run check:names && npm run check:spec && npm run check:spec-dir && npm run check:spec-plan && npm run check:plan-path && npm run check:qa-package && npm run check:repo-inference && npm run check:alloc-applied && npm run check:card-pr && npm run check:package-gate && npm run check:weakened && npm run check:doc-links && npm run check:verdict-gate && npm run check:gate-fix && npm run check:review-gate && npm run check:fast-check && npm run check:flow-policy && npm run check:orchestrator-delegation && npm run check:three-local && npm run check:office-detail && npm run check:office-life && npm run check:office-scene && npm run check:flow-evidence && npm run check:package-rounds && npm run check:audit-dir && npm run check:card-readme && npm run check:kiro-usage && npm run check:plan && npm run check:base && npm run check:audit && npm run check:contract && npm run check:audit-sprint && npm run check:audit-impact && npm run check:audit-plan && npm run check:audit-budget && npm run check:audit-visual && npm run check:audit-findings && npm run check:case-verdicts && npm run check:audit-state && npm run check:audit-gate && npm run check:audit-guard && npm run check:docs && npm run check:audit-cli && npm run check:lesson-improve && npm run check:known-baseline && npm run check:auto-baseline && npm run check:memory-debrief && npm run check:memory-auto && npm run check:knowledge-router && npm run check:kiro-agents && npm run check:umbrella && npm run check:hooks && npm run check:audit-verdict && npm run check:bug-ledger && npm run check:audit-autonomy && npm run check:azure-cards && npm run check:ct-runner && npm run check:authorization && npm run check:audit-prose && npm run check:genericity && npm run check:pixel && npm run check:response-coverage && npm run check:fanout-plan && npm run check:fanout-orchestrator && npm run check:alloc-specialists && npm run check:fanout-bench && npm run check:orchestrator-fanout && npm run check:audit-inputs && npm run check:audit-stage && npm run check:audit-fanout && npm run check:audit-usage && npm run check:flow-fanout && npm run check:autonomy && npm run check:demand-router && npm run check:agent-router && npm run check:agent-event && npm run check:monitor-fidelity && npm run check:monitor-ui && npm run check:conflict-markers && npm run check:spec-formats && npm run check:change-packet && npm run check:kiro-internal-agent",
+    "check:all": "npm run build && npm run typecheck && npm run check:cli && npm run check:names && npm run check:spec && npm run check:spec-dir && npm run check:spec-plan && npm run check:plan-path && npm run check:qa-package && npm run check:repo-inference && npm run check:alloc-applied && npm run check:card-pr && npm run check:package-gate && npm run check:weakened && npm run check:doc-links && npm run check:verdict-gate && npm run check:gate-fix && npm run check:review-gate && npm run check:fast-check && npm run check:flow-policy && npm run check:orchestrator-delegation && npm run check:office-bridge && npm run check:flow-evidence && npm run check:package-rounds && npm run check:audit-dir && npm run check:card-readme && npm run check:kiro-usage && npm run check:plan && npm run check:base && npm run check:audit && npm run check:contract && npm run check:audit-sprint && npm run check:audit-impact && npm run check:audit-plan && npm run check:audit-budget && npm run check:audit-visual && npm run check:audit-findings && npm run check:case-verdicts && npm run check:audit-state && npm run check:audit-gate && npm run check:audit-guard && npm run check:docs && npm run check:audit-cli && npm run check:lesson-improve && npm run check:known-baseline && npm run check:auto-baseline && npm run check:memory-debrief && npm run check:memory-auto && npm run check:knowledge-router && npm run check:kiro-agents && npm run check:umbrella && npm run check:hooks && npm run check:audit-verdict && npm run check:bug-ledger && npm run check:audit-autonomy && npm run check:azure-cards && npm run check:ct-runner && npm run check:authorization && npm run check:audit-prose && npm run check:genericity && npm run check:pixel && npm run check:response-coverage && npm run check:fanout-plan && npm run check:fanout-orchestrator && npm run check:alloc-specialists && npm run check:fanout-bench && npm run check:orchestrator-fanout && npm run check:audit-inputs && npm run check:audit-stage && npm run check:audit-fanout && npm run check:audit-usage && npm run check:flow-fanout && npm run check:autonomy && npm run check:demand-router && npm run check:agent-router && npm run check:agent-event && npm run check:monitor-fidelity && npm run check:monitor-ui && npm run check:conflict-markers && npm run check:spec-formats && npm run check:change-packet && npm run check:kiro-internal-agent",
     "clean": "rm -rf dist",
     "check:spec": "node scripts/check-spec.mjs",
     "check:spec-dir": "node scripts/check-spec-dir.mjs",
@@ -98,11 +98,12 @@
     "check:kiro-internal-agent": "node scripts/check-kiro-internal-agent.mjs",
     "check:flow-evidence": "node scripts/check-flow-evidence.mjs",
     "check:flow-policy": "node scripts/check-flow-policy.mjs",
-    "check:office-scene": "node scripts/check-office-scene.mjs",
     "check:orchestrator-delegation": "node scripts/check-orchestrator-delegation.mjs",
-    "check:three-local": "node scripts/check-three-local.mjs",
-    "check:office-detail": "node scripts/check-office-detail.mjs",
-    "check:office-life": "node scripts/check-office-life.mjs"
+    "office:setup": "node scripts/office-setup.mjs",
+    "office:start": "node vendor/agent-office-3d/dist-server/server.mjs --quiet",
+    "dev:all": "node scripts/run-all.mjs",
+    "start:all": "node scripts/run-all.mjs",
+    "check:office-bridge": "node scripts/check-office-bridge.mjs"
   },
   "files": [
     "dist",
@@ -113,7 +114,6 @@
     "commander": "^12.1.0",
     "dotenv": "^16.4.5",
     "openai": "^4.104.0",
-    "three": "^0.170.0",
     "yaml": "^2.9.1",
     "zod": "^3.23.8"
   },

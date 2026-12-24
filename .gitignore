@@ -4,6 +4,9 @@ dist/
 .env.local
 *.log
 
+# Clone do agent-office-3d (escritório 3D; instalado por `npm run office:setup`)
+vendor/agent-office-3d/
+
 # Harness runtime data (episodic memory per repo)
 .harness/tasks/
 

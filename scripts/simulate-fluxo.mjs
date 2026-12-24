@@ -142,5 +142,5 @@ stageEvent('ship', 'validated', 'validated', 'harness');
 await sleep(pausa);
 
 console.log('simulate-fluxo: fluxo completo emitido (spec→plan→code→qa→review→debug→ship→validated)');
-console.log('abra o campus:  ai ops dashboard  ->  http://127.0.0.1:3000/');
+console.log('abra o escritorio:  ai ops dashboard  ->  http://127.0.0.1:4317/#/office (ou http://127.0.0.1:3000/ redireciona)');
 console.log('commit: manual (você commita no terminal — o harness não faz git)');

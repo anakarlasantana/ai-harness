@@ -45,6 +45,7 @@ import {
 } from '../providers/diagnostics.js';
 import type { LLMProvider } from '../providers/LLMProvider.js';
 import { startDashboard } from './dashboard-server.js';
+import { ensureOfficeService } from '../monitor/OfficeService.js';
 import { registerLessonsCommands } from './lessons-commands.js';
 import { registerBaselineCommands } from './baseline-commands.js';
 import { registerMemoryCommands } from './memory-commands.js';
@@ -861,9 +862,16 @@ ${session.assembler.buildSpecialistPrompt(agentPath)}`,
     reportModelsProbe(probe, report.model);
   };
 
-  const hDashboard = async (opts: { port?: string; dir?: string }): Promise<void> => {
+  const hDashboard = async (opts: { port?: string; dir?: string; noOffice?: boolean }): Promise<void> => {
     const cwd = opts.dir ? path.resolve(opts.dir) : env.cwd;
-    await startDashboard({ cwd, port: opts.port ? Number(opts.port) : undefined });
+    // Opção A: sobe o `agent-office-3d` (escritório 3D) e a home do dashboard
+    // redireciona para ele; a API/SSE do harness continua nesta porta.
+    if (!opts.noOffice) {
+      const office = await ensureOfficeService();
+      if (office.running) log.info(`agent-office-3d: ${office.url}/#/office`);
+      else if (office.reason) log.warn(`agent-office-3d indisponível — usando o campus embutido (${office.reason})`);
+    }
+    await startDashboard({ cwd, port: opts.port ? Number(opts.port) : undefined, noOfficeRedirect: opts.noOffice });
     log.info('Pressione Ctrl+C para encerrar o dashboard.');
   };
 
@@ -1011,9 +1019,10 @@ ${session.assembler.buildSpecialistPrompt(agentPath)}`,
       .action(hModels);
   const asDashboard = (cmd: Command): Command =>
     cmd
-      .description('Sobe o dashboard local (http://127.0.0.1:3000)')
+      .description('Sobe o dashboard local (http://127.0.0.1:3000) e o agent-office-3d (escritório 3D)')
       .option('--port <n>', 'porta HTTP')
       .option('--dir <path>', 'diretório do repositório (default: cwd)')
+      .option('--no-office', 'não subir/redirecionar para o agent-office-3d (usar só a API/SSE e o campus embutido)')
       .action(hDashboard);
 
   asIndex(ops.command('index'));

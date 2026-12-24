@@ -153,7 +153,7 @@ console.log(`\n  aprovação humana: ${temApproved ? 'SIM' : 'NAO'} · etapas co
 console.log(temApproved && temAgentDone && temValidated ? '\n✓ fluxo completo da HU OK' : '\n✗ fluxo incompleto');
 
 console.log(`\n  log CENTRAL (qualquer dashboard lê): ${centralEventLogPath()}`);
-console.log(`  project=${path.basename(WS)} · filtro: ai ops dashboard  →  http://127.0.0.1:3000/?project=${path.basename(WS)}`);
+console.log(`  project=${path.basename(WS)} · abra: ai ops dashboard  →  http://127.0.0.1:4317/#/office (ou http://127.0.0.1:3000/ redireciona)`);
 if (TEMP) console.log(`  (workspace temporário: ${WS})`);
 
 process.exit(temApproved && temAgentDone && temValidated ? 0 : 1);

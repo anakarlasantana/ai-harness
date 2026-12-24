@@ -104,4 +104,4 @@ emit({
 
 seq++;
 console.log(`simulate-campus: ${seq} árvore(s) emitida(s) · ${especiais.length + 1} agente(s) (1 primário + ${especiais.length} especialistas)`);
-console.log('abra o campus:  ai ops dashboard  →  http://127.0.0.1:3000/');
+console.log('abra o escritorio:  ai ops dashboard  →  http://127.0.0.1:4317/#/office (ou http://127.0.0.1:3000/ redireciona)');

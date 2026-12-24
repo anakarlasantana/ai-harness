@@ -180,16 +180,23 @@ iterações por tarefa (configurável). Subprocessos MCP são encerrados de form
 - Clip inteligente de erros (primeiras 50 + últimas 100 linhas).
 - Execução de comandos sem shell + whitelist + timeout.
 
-## Dashboard
+## Monitor 3D (`agent-office-3d`)
 
-`ai ops dashboard` sobe `http://127.0.0.1:3000` e abre **o campus interativo** em `/`
-(monitor vivo: salas = squads, nós = especialistas, handoff, HUD; consome `GET /events`
-por SSE e cai para polling de `/api/traces`). `/campus` serve a mesma página (MON-002).
-A visão padrão é o **Harness HQ** (escritório 3D, MON-003 v2: Three.js via `importmap` CDN,
-zero dependência; salas temáticas por squad, avatares com acessório por persona, fase como
-postura/efeito, feixe de handoff, câmera com foco/tour/reset, botão `Demo`/`?demo=1`,
-`prefers-reduced-motion` desliga o loop, sem CDN/WebGL cai para a visão técnica). Alterna-se com
-`Escritório 3D ⇄ Visão técnica` (`?view=office|technical`, `localStorage`).
-API: `GET /events` (SSE), `GET /api/events` (replay), `GET /api/traces` (tasks/fallback).
-O HTML antigo de timeline e as rotas que só ele usava (`/api/tests`, `/api/traces/:id`)
-foram apagados; a fonte de `testRuns` continua em `.harness/tasks/<id>.json`.
+A tela de monitoramento é o **[agent-office-3d](https://github.com/vitormenoli/agent-office-3d)**
+(MIT): escritório 3D em `http://127.0.0.1:4317/#/office`, alimentado pelos eventos do harness.
+
+```bash
+npm run office:setup   # clona vendor/agent-office-3d, instala, builda o servidor e cria ~/.agent-office-3d/config.json
+ai ops dashboard       # sobe o office (4317) + a API/SSE do harness (3000)
+```
+
+`ai ops dashboard` sobe o **office** (4317) e a **API/SSE do harness** (3000). A home em `/`
+**redireciona** para o office (`302 → http://127.0.0.1:4317/#/office`); com o office fora do ar
+mostra uma página mínima. `--no-office` desliga o redirect. A API continua em 3000:
+`GET /events` (SSE), `GET /api/events` (replay), `GET /api/projects`, `GET /api/now` (painel
+"Agora"), `GET /api/timeline?trace=<id>`, `GET /api/traces`.
+
+A ponte `src/monitor/OfficeBridge.ts` traduz o `AgentEvent` do harness para o payload do adapter
+`claude-code` do office (`POST /api/events/claude-code`, token de `~/.agent-office-3d/config.json`)
+e é fire-and-forget (0 crédito, nunca bloqueia). `HARNESS_OFFICE_DISABLED=1` desliga a ponte.
+A UI antiga (Harness HQ embutido), os assets `vendor/models/` e a dependência `three` saíram.

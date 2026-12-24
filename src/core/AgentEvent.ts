@@ -3,6 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 
+import { sendOfficeEvent } from '../monitor/OfficeBridge.js';
+
 /**
  * AgentEvent — o contrato de telemetria do monitoramento interativo (MON-001).
  *
@@ -389,6 +391,10 @@ export function emitAgentEvent(cwd: string, event: AgentEvent, opts: { project?:
   } catch {
     // espelho é opcional; central já gravou
   }
+  // Ponte para o `agent-office-3d` (escritório 3D): fire-and-forget, no-op sem
+  // config/serviço; NUNCA derruba nem atrasa o harness. Cobre também as
+  // transições de etapa (`emitStageEvent`). Ver `src/monitor/OfficeBridge.ts`.
+  sendOfficeEvent(enriquecido);
 }
 
 /**
