@@ -39,6 +39,18 @@ ok(
   JSON.stringify(extractRequirements('R2, R10')) === '["R2","R10"]',
   JSON.stringify(extractRequirements('R2, R10')),
 );
+// Regra 19 do alvo (/IN): premissas (PR-n), objetivos da história (HS-n) e mensagens (MS-n) são requisitos.
+// Sem isto o portão acusava "critério do card sem CT" para todo PR/HS citado no plano (Improvement 73700).
+ok(
+  'extractRequirements lê PR, HS e MS (premissa, história, mensagem)',
+  ['PR-1', 'PR-14', 'HS-7', 'MS-2'].every((id) => extractRequirements('PR-1, PR-14, HS-7, MS2').includes(id)),
+  JSON.stringify(extractRequirements('PR-1, PR-14, HS-7, MS2')),
+);
+ok(
+  'extractRequirements expande faixa de PR',
+  ['PR-2', 'PR-3', 'PR-4'].every((id) => extractRequirements('PR-2 a PR-4').includes(id)),
+  JSON.stringify(extractRequirements('PR-2 a PR-4')),
+);
 ok(
   'extractRequirements normaliza CA',
   extractRequirements('CA-1.1 e CA-2.3').includes('CA-1.1'),

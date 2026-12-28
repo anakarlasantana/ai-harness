@@ -92,7 +92,7 @@ export function normalizeRequirement(raw: string): string {
   return raw
     .toUpperCase()
     .replace(/\s+/g, '')
-    .replace(/^(AC|CA|RN)-?(\d)/, '$1-$2');
+    .replace(/^(AC|CA|RN|PR|HS|MS)-?(\d)/, '$1-$2');
 }
 
 /**

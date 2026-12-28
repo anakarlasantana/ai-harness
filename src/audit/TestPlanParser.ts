@@ -134,12 +134,12 @@ export function splitRow(row: string): string[] {
 export function extractRequirements(celula: string): string[] {
   const ids = new Set<string>();
   const normalizar = (raw: string) =>
-    raw.toUpperCase().replace(/^(AC|CA|RN)-?/, (p) => `${p.replace('-', '')}-`);
+    raw.toUpperCase().replace(/^(AC|CA|RN|PR|HS|MS)-?/, (p) => `${p.replace('-', '')}-`);
 
   // Faixa: `R1–R6` (en-dash), `R1-R6` (hífen), `R1...R6`, `R1 a R6`.
   // Sem expandir a faixa, CT-01 que cobre "R1–R6" só contava R1, e o
   // `--autonomous` acusava (falso) requisito sem cenário.
-  for (const m of celula.matchAll(/(R|CA|AC|RN-?)(\d{1,3})\s*(?:–|—|-|\.\.+|\ba\b)\s*(?:\1)?(\d{1,3})/gi)) {
+  for (const m of celula.matchAll(/(R|CA|AC|RN|PR|HS|MS)-?(\d{1,3})\s*(?:–|—|-|\.\.+|\ba\b)\s*(?:\1-?)?(\d{1,3})/gi)) {
     const prefixo = (m[1] ?? 'R').toUpperCase();
     const de = Number(m[2]);
     const ate = Number(m[3]);
@@ -148,7 +148,7 @@ export function extractRequirements(celula: string): string[] {
     }
   }
 
-  for (const m of celula.matchAll(/\b(AC-?\d+(?:\.\d+)?|CA-?\d+(?:\.\d+)?|R\d{1,3}|RN-?\d{1,3})\b/g)) {
+  for (const m of celula.matchAll(/\b(AC-?\d+(?:\.\d+)?|CA-?\d+(?:\.\d+)?|R\d{1,3}|RN-?\d{1,3}|PR-?\d{1,3}|HS-?\d{1,3}|MS-?\d{1,3})\b/g)) {
     ids.add(normalizar(m[1] ?? ''));
   }
   return [...ids];
