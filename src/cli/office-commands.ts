@@ -22,10 +22,10 @@ import {
  *
  * 0 crédito. Somente leitura.
  */
-function fetchOfficeState(port: number, timeoutMs = 800): Promise<OfficeAgent[]> {
+function fetchOfficeState(port: number, timeoutMs = 800): Promise<OfficeAgent[] | null> {
   return new Promise((resolve) => {
     let done = false;
-    const finish = (v: OfficeAgent[]): void => {
+    const finish = (v: OfficeAgent[] | null): void => {
       if (done) return;
       done = true;
       resolve(v);
@@ -39,22 +39,23 @@ function fetchOfficeState(port: number, timeoutMs = 800): Promise<OfficeAgent[]>
           res.on('end', () => {
             try {
               const raw = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { agents?: OfficeAgent[] };
+              // respondeu com JSON válido: `[]` é "sem agentes" (estado limpo), não "sem resposta".
               finish(Array.isArray(raw?.agents) ? raw.agents : []);
             } catch {
-              finish([]);
+              finish(null);
             }
           });
-          res.on('error', () => finish([]));
+          res.on('error', () => finish(null));
         },
       );
       req.setTimeout(timeoutMs, () => {
         req.destroy();
-        finish([]);
+        finish(null);
       });
-      req.on('error', () => finish([]));
+      req.on('error', () => finish(null));
       req.end();
     } catch {
-      finish([]);
+      finish(null);
     }
   });
 }
@@ -76,9 +77,13 @@ export function registerOfficeCommands(ops: Command): void {
       } else {
         const cfg = loadOfficeConfig();
         const port = cfg?.port ?? DEFAULT_OFFICE_PORT;
-        agents = await fetchOfficeState(port);
-        if (agents.length === 0) {
+        const estado = await fetchOfficeState(port);
+        if (estado === null) {
           log.warn(`office sem resposta em 127.0.0.1:${port} (npm run office:start / ai ops dashboard)`);
+          agents = [];
+        } else {
+          agents = estado;
+          if (agents.length === 0) log.info(`office respondendo em 127.0.0.1:${port} — 0 agente(s) no escritório agora`);
         }
       }
       if (opts.project) agents = agents.filter((a) => a.projectName === opts.project);
