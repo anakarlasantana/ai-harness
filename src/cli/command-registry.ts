@@ -241,6 +241,13 @@ interface RunStageArgs {
   taskId: string;
   userText: string;
   ensureTask: () => Promise<ExecutionRecord>;
+  /**
+   * OFF-003: contexto comum da demanda (briefing do card/mapa/lições/baseline)
+   * injetado no system prompt do primário E dos especialistas do fan-out.
+   */
+  contextExtra?: string;
+  /** OFF-003: chamado com o texto final (antes do output) — ex.: gravar `## Abordagem`. */
+  onResult?: (text: string) => void;
 }
 
 /**
@@ -367,6 +374,11 @@ async function runStage(args: RunStageArgs): Promise<void> {
     baseline: cheap.baseline,
     objective: `${task.description ?? ''} ${userText}`.trim(),
   });
+  // OFF-003: contexto comum da demanda (briefing do card + lições + baseline) no
+  // system prompt do primário e (abaixo) dos especialistas do fan-out.
+  const promptComContexto = args.contextExtra && args.contextExtra.trim().length > 0
+    ? `${systemPrompt}\n\n${args.contextExtra.trim()}`
+    : systemPrompt;
   const modelBase = resolveStageModel(stage, session.local.config, env, flags.model, flags.demand);
   // AUD-010: a regra de área (`agents.routing`) vence o modelo da etapa quando casa.
   const model = routed.model ?? modelBase;
@@ -397,8 +409,8 @@ async function runStage(args: RunStageArgs): Promise<void> {
       flags.sequential === true,
     );
     log.info(`[DRY-RUN] ${renderFanOutLine(fanOutPlan)}`);
-    console.log('\n===== SYSTEM PROMPT (' + systemPrompt.length + ' chars) =====\n');
-    console.log(systemPrompt);
+    console.log('\n===== SYSTEM PROMPT (' + promptComContexto.length + ' chars) =====\n');
+    console.log(promptComContexto);
     console.log('\n===== USER TASK =====\n');
     console.log(withStackHint(env, userText));
     return;
@@ -425,7 +437,7 @@ async function runStage(args: RunStageArgs): Promise<void> {
     const aloc = allocEspecialistas.find((a) => a.agent === persona);
     return {
       persona,
-      systemPrompt: `${session.assembler.getCorePrompt()}\n\n${session.assembler.buildSpecialistPrompt(agentPath)}`,
+      systemPrompt: `${session.assembler.getCorePrompt()}\n\n${session.assembler.buildSpecialistPrompt(agentPath)}` + (args.contextExtra && args.contextExtra.trim().length > 0 ? `\n\n${args.contextExtra.trim()}` : ''),
       ...(aloc?.model ? { model: aloc.model } : {}),
       ...(aloc ? { enableTools: aloc.enableTools === true } : {}),
     };
@@ -433,7 +445,7 @@ async function runStage(args: RunStageArgs): Promise<void> {
 
   const runOpts = {
     provider: session.provider,
-    systemPrompt,
+    systemPrompt: promptComContexto,
     userTask: withStackHint(env, userText),
     persona: routed.agent ?? stagePersona(stage),
     stage,
@@ -524,6 +536,15 @@ async function runStage(args: RunStageArgs): Promise<void> {
     at: new Date().toISOString(),
   });
 
+  // OFF-003: o resultado vai para o artefato da spec (ex.: `## Abordagem` no requisito).
+  if (args.onResult) {
+    try {
+      args.onResult(result.finalText);
+    } catch {
+      // persistência do rascunho é observabilidade; nunca derruba a etapa
+    }
+  }
+
   outputResult(flags, result.finalText, {
     stage,
     taskId,
@@ -575,12 +596,24 @@ export function registerCommands(program: Command, env: AppEnv): void {
 
   const hPlan = async (taskId: string, requisito: string, opts: CommonFlags): Promise<void> => {
     const memory = new ExecutionMemory(env.cwd);
+    // OFF-003 CA-4: o `plan draft` recebe a `## Abordagem` (via requisito) como
+    // contexto comum e grava o desenho nos artefatos do plano.
+    const contexto = (() => {
+      try {
+        const dir = findSpec(env.cwd, taskId).dir;
+        return fs.readFileSync(path.join(dir, 'requisito.md'), 'utf8').trim().slice(0, 12000) || undefined;
+      } catch {
+        return undefined;
+      }
+    })();
     await runStage({
       env,
       flags: opts,
       stage: 'plan',
       taskId,
       userText: requisito,
+      ...(contexto ? { contextExtra: contexto } : {}),
+      onResult: (texto) => gravarAbordagemNaSpec(env.cwd, taskId, texto, 'desenho.md', 'Desenho (rascunho)'),
       ensureTask: () =>
         memory.update(taskId, (t) => {
           if (!t.description) t.description = requisito;
@@ -881,15 +914,38 @@ ${session.assembler.buildSpecialistPrompt(agentPath)}`,
   const specNs = registerSpecCommand(program, env);
   const planNs = registerPlanCommand(program, env);
 
+  // OFF-003 CA-2/CA-3: o `spec draft` recebe o contexto comum da demanda (o
+  // requisito que já traz o briefing do card/mapa/lições/baseline) e grava o
+  // resultado como `## Abordagem` + CA candidatos no próprio requisito.
+  const specDirOf = (cwd: string, specId: string): string | undefined => {
+    try {
+      return findSpec(cwd, specId).dir;
+    } catch {
+      return undefined;
+    }
+  };
+  const contextoDaSpec = (cwd: string, specId: string): string | undefined => {
+    const dir = specDirOf(cwd, specId);
+    if (!dir) return undefined;
+    try {
+      const texto = fs.readFileSync(path.join(dir, 'requisito.md'), 'utf8');
+      return texto.trim().length > 0 ? texto.slice(0, 12000) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
   const hSpec = async (specId: string, instrucao: string, opts: CommonFlags): Promise<void> => {
     const taskId = `spec-${specId}`;
     const memory = new ExecutionMemory(env.cwd);
+    const contextExtra = contextoDaSpec(env.cwd, specId);
     await runStage({
       env,
       flags: opts,
       stage: 'spec',
       taskId,
       userText: instrucao,
+      ...(contextExtra ? { contextExtra } : {}),
+      onResult: (texto) => gravarAbordagemNaSpec(env.cwd, specId, texto),
       ensureTask: () =>
         memory.update(taskId, (t) => {
           if (!t.description) t.description = instrucao;
@@ -1071,4 +1127,37 @@ ${session.assembler.buildSpecialistPrompt(agentPath)}`,
   addCommon(
     program.command('qa', { hidden: true }).argument('<taskId>').description('(depreciado) use `ai verify ready`'),
   ).action(hQa);
+}
+
+/**
+ * OFF-003 CA-3: grava o rascunho na spec (`## Abordagem` no requisito, ou
+ * `## Desenho (rascunho)` no desenho) — substitui a seção se já existir
+ * (idempotente). Sem spec encontrada, não faz nada. 0 crédito (só escreve).
+ */
+export function gravarAbordagemNaSpec(
+  cwd: string,
+  specId: string,
+  texto: string,
+  arquivo: 'requisito.md' | 'desenho.md' = 'requisito.md',
+  titulo = 'Abordagem',
+): void {
+  try {
+    const registro = findSpec(cwd, specId);
+    const destino = path.join(registro.dir, arquivo);
+    const bloco = `\n## ${titulo}\n\n${texto.trim()}\n`;
+    const atual = fs.existsSync(destino) ? fs.readFileSync(destino, 'utf8') : '';
+    const inicio = atual.indexOf(`\n## ${titulo}\n`);
+    let proximo = atual;
+    if (inicio >= 0) {
+      const resto = atual.slice(inicio + 1);
+      const fim = resto.indexOf('\n## ', 1);
+      proximo = atual.slice(0, inicio) + bloco + (fim >= 0 ? resto.slice(fim) : '');
+    } else {
+      proximo = `${atual.trimEnd()}${bloco}`;
+    }
+    fs.writeFileSync(destino, proximo.endsWith('\n') ? proximo : `${proximo}\n`, 'utf8');
+    log.ok(`${specId}: ${titulo.toLowerCase()} gravada em ${path.relative(cwd, destino)}`);
+  } catch {
+    // spec ausente/sem permissão: o rascunho segue só na saída do comando
+  }
 }

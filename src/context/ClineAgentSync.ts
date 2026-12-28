@@ -233,6 +233,7 @@ export class ClineAgentSync {
       '',
       '## Regras',
       '',
+      '0. **Pedido novo (demanda)**: comece pelo planejamento — `ai ops demand briefing <card>` → `ai spec new <ID> "<título>" --card <card>` → `ai spec draft <ID>` (fan-out paralelo dos especialistas, **no mesmo turno**) → `ai spec review <ID>` → **pare** e peça a aprovação; só depois `ai spec approve` → `ai plan draft <ID>`.',
       '1. Toda demanda vinculada tem `code` e `review` DELEGADOS à tool da etapa: o chat planeja, distribui e consolida — não faz o código sozinho. Só pergunta, leitura e ajuste sem spec pode ser resolvido direto.',
       '2. Etapa de julgamento (spec, plan, review, rework, ship) nunca vai para a tool de execução (code, sync, simplify).',
       '3. Aprovação de spec e de plan é humana. Pare, apresente o artefato e peça a decisão. Nunca aprove por conta própria.',

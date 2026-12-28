@@ -20,6 +20,11 @@ import { SAD_CATEGORIES, type SadCategory } from '../audit/PathCoverage.js';
 import { autoAllowed } from '../spec/Autonomy.js';
 import { emitStageEvent } from '../core/AgentEvent.js';
 import { harnessSpecDir } from '../spec/SpecPaths.js';
+import { buildDemandContext } from '../spec/DemandContext.js';
+import { buildDemandBriefing } from '../spec/DemandBriefing.js';
+import { LessonStore } from '../memory/LessonStore.js';
+import { LessonRetriever } from '../memory/LessonRetriever.js';
+import { KnownBaselineStore } from '../memory/KnownBaseline.js';
 
 
 /**
@@ -36,6 +41,7 @@ interface SpecFlags {
   tipo?: string;
   tristes?: string;
   semPlano?: boolean;
+  card?: string;
 }
 
 export function registerSpecCommand(parent: Command, env: AppEnv): Command {
@@ -77,6 +83,7 @@ export function registerSpecCommand(parent: Command, env: AppEnv): Command {
       `categorias tristes exigidas, separadas por vírgula (default: ${SAD_CATEGORIES.slice(0, 5).join(',')})`,
     )
     .option('--sem-plano', 'não cria o plano de teste (só o requisito)')
+    .option('--card <id>', 'anexa o briefing do card (tipo, filhas→repo, critérios) + lições + baseline ao requisito (0 crédito)')
     .action((id: string, titulo: string[], opts: SpecFlags) => {
       const cwd = resolveDir(opts, env);
       const nome = titulo.join(' ');
@@ -100,6 +107,18 @@ export function registerSpecCommand(parent: Command, env: AppEnv): Command {
       if (contexto) {
         fs.appendFileSync(requisito, contexto, 'utf8');
         log.ok(`${id}: contexto direcional anexado ao requisito`);
+      }
+
+      // OFF-003 CA-1: `--card <n>` anexa o briefing do card + lições + baseline
+      // (determinístico, 0 crédito) — a spec nasce com a demanda real.
+      if (opts.card) {
+        const bloco = contextoDoCard(cwd, opts.card, nome);
+        if (bloco) {
+          fs.appendFileSync(requisito, bloco, 'utf8');
+          log.ok(`${id}: briefing do card ${opts.card} (lições + baseline) anexado ao requisito`);
+        } else {
+          log.warn(`${id}: card ${opts.card} sem dado legível (.harness/cards/${opts.card}.json) — briefing não anexado`);
+        }
       }
 
       // ── O plano de teste nasce junto (ADR 0001) ─────────────────────────────
@@ -315,6 +334,75 @@ function contextoDirecional(cwd: string, titulo: string): string {
     const bloco = new KnowledgeRouter(cwd, cfg).blockFor(titulo);
     if (!bloco) return '';
     return `\n## Contexto (mapa direcional — gerado por \`ai ops knowledge build\`)\n\n${bloco}\n`;
+  } catch {
+    return '';
+  }
+}
+
+interface CardFixture {
+  id?: string;
+  type?: string;
+  title?: string;
+  children?: { id: string; title: string }[];
+  tags?: string[];
+  areaPath?: string;
+  iterationPath?: string;
+  criterios?: { id: string; texto: string; prova?: string }[];
+}
+
+/**
+ * OFF-003 CA-1: briefing do card + lições + baseline (determinístico, 0 crédito).
+ *
+ * Lê `.harness/cards/<id>.json` (card do alvo, forma simples: type/title/children/
+ * tags/areaPath/iterationPath) — se não existir, devolve ''. Monta o `DemandContext`
+ * + `buildDemandBriefing` e anexa as lições (`LESSONS.md`) e o baseline do alvo.
+ * Nunca chama modelo; sem card legível não anexa nada.
+ */
+function contextoDoCard(cwd: string, cardId: string, titulo: string): string {
+  try {
+    const arquivo = path.join(cwd, '.harness', 'cards', `${cardId}.json`);
+    if (!fs.existsSync(arquivo)) return '';
+    const card = JSON.parse(fs.readFileSync(arquivo, 'utf8')) as CardFixture;
+
+    const local = LocalContextLoader.load(cwd);
+    const cfg = local.config as {
+      demands?: { types?: Record<string, unknown>; ado?: Record<string, unknown> };
+      lessons?: { dir?: string; index?: string; maxPerPrompt?: number; maxTokens?: number };
+      baseline?: { dir?: string; index?: string; maxTokens?: number };
+    };
+
+    const ctx = buildDemandContext({
+      workItemType: card.type ?? 'Desconhecido',
+      workItemId: cardId,
+      title: card.title ?? titulo,
+      tags: card.tags,
+      areaPath: card.areaPath,
+      iterationPath: card.iterationPath,
+      children: card.children ?? [],
+      config: { types: (cfg.demands?.types ?? {}) as never, ado: (cfg.demands?.ado ?? {}) as never },
+    });
+    const briefing = buildDemandBriefing({ demand: ctx, criterios: (card.criterios ?? []) as never });
+
+    const partes: string[] = [`\n## Contexto do card (${cardId})\n\n${briefing.texto.trim()}\n`];
+
+    try {
+      const store = new LessonStore(cwd, { dir: cfg.lessons?.dir, indexPath: cfg.lessons?.index });
+      const retriever = new LessonRetriever(store, { maxPerPrompt: cfg.lessons?.maxPerPrompt, maxTokens: cfg.lessons?.maxTokens });
+      const bloco = retriever.blockFor(`${titulo} ${ctx.type}`);
+      if (bloco) partes.push(`\n### Lições (relevantes)\n\n${bloco}\n`);
+    } catch {
+      // sem lições legíveis: segue sem o bloco
+    }
+
+    try {
+      const store = new KnownBaselineStore(cwd, { dir: cfg.baseline?.dir, indexPath: cfg.baseline?.index });
+      const bloco = store.blockFor(undefined, `${titulo} ${ctx.type}`, cfg.baseline?.maxTokens);
+      if (bloco) partes.push(`\n### Baseline (o que já falha e não revalidar)\n\n${bloco}\n`);
+    } catch {
+      // sem baseline legível: segue sem o bloco
+    }
+
+    return partes.join('');
   } catch {
     return '';
   }
