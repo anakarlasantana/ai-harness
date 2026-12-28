@@ -137,6 +137,19 @@ export class KiroAgentSync {
     return arquivos;
   }
 
+  /**
+   * Ferramentas de MCP (`@servidor`) liberadas ao agente. `includeMcpJson` só carrega os servidores; o Kiro
+   * entrega ao agente apenas o que está em `tools`. Etapa em `mcpServersByStage` substitui a lista global.
+   */
+  private mcpToolsFor(stage?: StageName): string[] {
+    const porEtapa = stage ? this.config.mcpServersByStage?.[stage] : undefined;
+    const servidores = porEtapa ?? this.config.mcpServers ?? [];
+
+    return [...new Set(servidores.map((nome) => nome.trim()).filter(Boolean))].map(
+      (nome) => (nome.startsWith('@') ? nome : `@${nome}`),
+    );
+  }
+
   /** Um agente por etapa, com o modelo e as ferramentas do papel. */
   private buildStageAgent(stage: StageName, role: AgentRoleConfig): KiroAgentFile {
     const name = `${this.prefix}${stage}`;
@@ -156,9 +169,11 @@ export class KiroAgentSync {
         // Sem herdar o mcp.json o agente nao le o card no Azure DevOps nem
         // tira screenshot pelo Playwright: metade da validacao fica impossivel.
         includeMcpJson: true,
-        tools: specialists.length > 0
-          ? [...(TOOLS_BY_STAGE[stage] ?? ['read']), 'subagent']
-          : TOOLS_BY_STAGE[stage] ?? ['read'],
+        tools: [
+          ...(TOOLS_BY_STAGE[stage] ?? ['read']),
+          ...(specialists.length > 0 ? ['subagent'] : []),
+          ...this.mcpToolsFor(stage),
+        ],
         ...(specialists.length > 0
           ? {
               permissions: {
@@ -248,7 +263,7 @@ export class KiroAgentSync {
           'Etapa de julgamento (spec, plan, review, rework, ship) nunca usa modelo barato.',
         model: 'auto',
         includeMcpJson: true,
-        tools: ['read', 'write', 'shell', 'subagent'],
+        tools: ['read', 'write', 'shell', 'subagent', ...this.mcpToolsFor()],
         resources: this.resourcesFor(),
         permissions: {
           rules: [{ capability: 'subagent', match: ['*'], effect: 'allow' }],

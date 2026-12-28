@@ -149,6 +149,7 @@ modelo (`agents.credits`, lido de `kiro-cli chat --list-models`). Sem isso,
 | Peça | Papel |
 | :--- | :--- |
 | `agents.byStage` | etapa → agente, modelo, tier e **effort** |
+| `agents.mcpServers` / `agents.mcpServersByStage` | servidores do `mcp.json` do Kiro liberados como `@servidor` em `tools` do orquestrador e dos agentes de etapa. `includeMcpJson` só **carrega** os servidores; o Kiro entrega ao agente apenas o que está em `tools`. Ausente = nenhum MCP (padrão). `mcpServersByStage.<etapa>: []` tira o MCP daquela etapa (economiza prompt) |
 | `agents.credits` | multiplicador de crédito por modelo (`qwen3-coder-next: 0.05`) |
 | `AgentAllocator` | aplica a tabela com as travas (julgamento nunca `fast`; lição incompleta bloqueia `fast` no `code`) |
 | `resolveStageModel` / `resolveStageEffort` | lê a tabela **antes** de `models`/default — a ordem que faltava |

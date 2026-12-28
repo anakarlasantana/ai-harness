@@ -116,6 +116,42 @@ writeFileSync(orq, orqOriginal, 'utf8');
 
 ok('restaurado -> check passa de novo', runCheck() === 0);
 
+// ── 5. MCP em `tools`: `includeMcpJson` só carrega os servidores; sem `@servidor` o agente não vê a ferramenta ─
+const toolsDe = (f) => f.content.tools;
+const semMcp = new KiroAgentSync(agents, { workspaceRoot: ws }).plan();
+ok('MCP: sem `mcpServers`, nenhum agente ganha @servidor (comportamento anterior)',
+  semMcp.every((f) => !toolsDe(f).some((t) => t.startsWith('@'))));
+
+const comMcp = new KiroAgentSync(
+  { ...agents, mcpServers: ['azure-devops', '@azure-devops-cni', 'azure-devops'] },
+  { workspaceRoot: ws },
+).plan();
+const porNome = (nome) => comMcp.find((f) => f.name === nome);
+ok('MCP: orquestrador recebe @azure-devops e @azure-devops-cni, sem duplicar',
+  JSON.stringify(toolsDe(porNome('harness-orchestrator')).filter((t) => t.startsWith('@')))
+    === JSON.stringify(['@azure-devops', '@azure-devops-cni']),
+  JSON.stringify(toolsDe(porNome('harness-orchestrator'))));
+ok('MCP: agente de etapa mantém subagent e ganha @servidor',
+  toolsDe(porNome('harness-code')).includes('subagent') && toolsDe(porNome('harness-code')).includes('@azure-devops-cni'),
+  JSON.stringify(toolsDe(porNome('harness-code'))));
+ok('MCP: especialista do fan-out não ganha MCP (continua read/shell)',
+  JSON.stringify(toolsDe(porNome('test-engineer'))) === JSON.stringify(['read', 'shell']),
+  JSON.stringify(toolsDe(porNome('test-engineer'))));
+
+const porEtapa = new KiroAgentSync(
+  { ...agents, mcpServers: ['azure-devops'], mcpServersByStage: { code: [], qa: ['playwright'] } },
+  { workspaceRoot: ws },
+).plan();
+const t = (nome) => toolsDe(porEtapa.find((f) => f.name === nome));
+ok('MCP por etapa: lista vazia em `code` remove o MCP global', !t('harness-code').some((x) => x.startsWith('@')), JSON.stringify(t('harness-code')));
+ok('MCP por etapa: `qa` troca a lista global por @playwright',
+  t('harness-qa').includes('@playwright') && !t('harness-qa').includes('@azure-devops'), JSON.stringify(t('harness-qa')));
+ok('MCP por etapa: etapa sem override herda a lista global', t('harness-spec').includes('@azure-devops'), JSON.stringify(t('harness-spec')));
+
+// o `check-agents` do CLI aceita agentes com @servidor
+for (const f of comMcp) writeFileSync(path.join(dir, f.path), JSON.stringify(f.content, null, 2), 'utf8');
+ok('MCP: agentes com @servidor passam no check-agents', runCheck() === 0);
+
 rmSync(ws, { recursive: true, force: true });
 
 if (falhas.length === 0) {

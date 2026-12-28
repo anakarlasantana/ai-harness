@@ -79,6 +79,10 @@ const LocalConfigSchema = z.object({
       credits: z.record(z.string(), z.number()).optional(),
       /** AUD-010: `agents.routing[]` — persona por área do diff (match regex → agent/model). */
       routing: z.array(z.record(z.string(), z.any())).optional(),
+      /** Servidores MCP do `mcp.json` do Kiro liberados em `tools` dos agentes gerados (`@servidor`). */
+      mcpServers: z.array(z.string()).optional(),
+      /** Por etapa: substitui `mcpServers` naquela etapa (lista vazia = nenhum). */
+      mcpServersByStage: z.record(z.string(), z.array(z.string())).optional(),
       /**
        * CLN-001: modelo/provedor do agente ORQUESTRADOR do Cline. Ausente →
        * herda o do `byStage.plan` (o orquestrador é a etapa de julgamento).

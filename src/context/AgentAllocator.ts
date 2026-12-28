@@ -56,6 +56,14 @@ export interface AgentsConfig {
   catalog?: string[];
   /** Multiplicador de crédito por modelo (`qwen3-coder-next: 0.05`). */
   credits?: Record<string, number>;
+  /**
+   * Servidores MCP (nomes do `mcp.json` do Kiro) cujas ferramentas entram em `tools` do orquestrador e dos
+   * agentes de etapa, como `@servidor`. `includeMcpJson` só carrega os servidores: sem listar aqui o agente
+   * não recebe nenhuma ferramenta de MCP na sessão. Ausente → nenhum (comportamento anterior).
+   */
+  mcpServers?: string[];
+  /** Por etapa: substitui `mcpServers` naquela etapa (lista vazia = nenhum MCP, para economizar prompt). */
+  mcpServersByStage?: Partial<Record<StageName, string[]>>;
   /** CLN-001: modelo do agente orquestrador (ausente → herda `byStage.plan`). */
   orchestrator?: { model?: string; agent?: string };
 }
