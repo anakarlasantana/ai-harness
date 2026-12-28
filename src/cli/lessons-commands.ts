@@ -19,6 +19,12 @@ import {
   summarizeCost,
 } from '../core/CostReport.js';
 import { KiroAgentSync, validateKiroAgents } from '../context/KiroAgentSync.js';
+import {
+  ClineAgentSync,
+  mergeOrchestratorBlock,
+  renderOrchestratorBlock,
+  validateClineAgents,
+} from '../context/ClineAgentSync.js';
 import { buildDemandContext } from '../spec/DemandContext.js';
 import { readDemandSpec } from '../spec/SpecDocument.js';
 import { buildDemandBriefing, findSpecPath } from '../spec/DemandBriefing.js';
@@ -563,6 +569,155 @@ export function registerLessonsCommands(ops: Command): void {
       process.stdout.write(`${partes.join(' ')}
 `);
       if (alocacao.adjusted) log.warn(`trava: ${alocacao.adjusted}`);
+    });
+
+  // ── CLN-001: orquestrador do harness no chat do Cline ─────────────────────
+  // O Cline não tem `chat.defaultAgent` (o Kiro tem). Aqui o chat recebe o
+  // system prompt (`.clinerules`, custo 0) que manda delegar ANTES de
+  // responder, e os agentes configurados em `.cline/agents/*.yaml` viram tools
+  // (`harness-<etapa>`) com providerId/modelId PRÓPRIOS.
+  const cline = ops
+    .command('cline')
+    .description('Integração com o Cline: agentes de etapa com provedor e modelo (CLN-001)');
+
+  cline
+    .command('sync-agents')
+    .description('Gera .cline/agents/harness-<etapa>.yaml + o bloco ORQUESTRADOR no .clinerules (default: só mostra)')
+    .option('--emit', 'grava em <workspaceRoot>/.cline/agents/ e em .clinerules/harness-roteamento.md')
+    .option('--dir <path>', 'diretório de destino dos agentes (default: <raiz>/.cline/agents)')
+    .action((opts: { emit?: boolean; dir?: string }) => {
+      const local = LocalContextLoader.load(process.cwd());
+      const cfg = local.config as {
+        agents?: AgentsConfig;
+        workspaceRoot?: string;
+        clineProviderByStage?: Record<string, string>;
+      };
+      if (!cfg.agents?.byStage) {
+        log.err('Nenhum bloco `agents.byStage` declarado em .harness/context.json.');
+        process.exitCode = 1;
+        return;
+      }
+      const raiz = cfg.workspaceRoot ?? process.cwd();
+      const destinoBase = opts.dir ?? path.join(raiz, '.cline', 'agents');
+      const providers = cfg.clineProviderByStage ?? {};
+      const sync = new ClineAgentSync(cfg.agents, providers, { workspaceRoot: raiz });
+      const arquivos = sync.plan();
+
+      for (const p of validateClineAgents(arquivos, providers)) log.warn(p);
+      log.info(`${arquivos.length} agente(s) para o Cline`);
+
+      for (const f of arquivos) {
+        const provider = /providerId: (\S+)/.exec(f.content)?.[1] ?? '(herda)';
+        const modelo = /modelId: (\S+)/.exec(f.content)?.[1] ?? '-';
+        log.info(`  ${f.name.padEnd(24)} ${provider.padEnd(20)} ${modelo}`);
+        if (!opts.emit) {
+          log.debug(f.content.split('\n').slice(0, 8).join('\n'));
+          continue;
+        }
+        const destino = path.join(destinoBase, path.basename(f.path));
+        fs.mkdirSync(path.dirname(destino), { recursive: true });
+        fs.writeFileSync(destino, f.content, 'utf8');
+        log.ok(`gravado ${destino}`);
+      }
+
+      // O bloco ORQUESTRADOR no arquivo que o Cline injeta no system prompt.
+      const regra = path.join(raiz, '.clinerules', 'harness-roteamento.md');
+      const existente = fs.existsSync(regra) ? fs.readFileSync(regra, 'utf8') : null;
+      const bloco = renderOrchestratorBlock(sync);
+      const merged = mergeOrchestratorBlock(existente, bloco);
+      if (opts.emit) {
+        fs.mkdirSync(path.dirname(regra), { recursive: true });
+        fs.writeFileSync(regra, merged, 'utf8');
+        log.ok(`bloco ORQUESTRADOR em ${regra}`);
+      } else {
+        log.info('  bloco ORQUESTRADOR seria mesclado em .clinerules/harness-roteamento.md');
+      }
+
+      if (!opts.emit) log.warn('Nada foi escrito. Use --emit para gravar.');
+    });
+
+  cline
+    .command('check-agents')
+    .description('Gate: cada etapa tem YAML com provider/model e o bloco ORQUESTRADOR está no .clinerules')
+    .option('--dir <path>', 'diretório dos agentes (default: <raiz>/.cline/agents)')
+    .option('--json', 'saída em JSON')
+    .action((opts: { dir?: string; json?: boolean }) => {
+      const local = LocalContextLoader.load(process.cwd());
+      const cfg = local.config as {
+        agents?: AgentsConfig;
+        workspaceRoot?: string;
+        clineProviderByStage?: Record<string, string>;
+      };
+      const raiz = cfg.workspaceRoot ?? process.cwd();
+      const dir = opts.dir ?? path.join(raiz, '.cline', 'agents');
+      const etapas = Object.keys(cfg.agents?.byStage ?? {});
+      const providers = cfg.clineProviderByStage ?? {};
+      const problemas: string[] = [];
+
+      if (etapas.length === 0) problemas.push('agents.byStage não declarado no contrato');
+
+      for (const etapa of etapas) {
+        const arquivo = path.join(dir, `harness-${etapa}.yaml`);
+        if (!fs.existsSync(arquivo)) {
+          problemas.push(`etapa "${etapa}" sem agente harness-${etapa}.yaml em ${path.relative(raiz, dir)}`);
+          continue;
+        }
+        const texto = fs.readFileSync(arquivo, 'utf8');
+        const modelId = /\nmodelId: (\S+)/.exec(texto)?.[1];
+        if (!modelId) problemas.push(`harness-${etapa}.yaml sem modelId (ou vazio)`);
+        const providerId = /\nproviderId: (\S+)/.exec(texto)?.[1];
+        const esperado = providers[etapa];
+        if (esperado && providerId !== esperado) {
+          problemas.push(`harness-${etapa}.yaml: providerId "${providerId ?? '-'}" ≠ clineProviderByStage.${etapa}="${esperado}"`);
+        }
+      }
+
+      // O orquestrador e o bloco que o chat lê no system prompt.
+      if (!fs.existsSync(path.join(dir, 'harness-orchestrator.yaml'))) {
+        problemas.push('harness-orchestrator.yaml ausente');
+      }
+      const regra = path.join(raiz, '.clinerules', 'harness-roteamento.md');
+      if (!fs.existsSync(regra)) {
+        problemas.push('.clinerules/harness-roteamento.md ausente — o chat não recebe o orquestrador');
+      } else {
+        const texto = fs.readFileSync(regra, 'utf8');
+        if (!texto.includes('harness:orchestrator:start')) {
+          problemas.push('.clinerules/harness-roteamento.md sem o bloco ORQUESTRADOR (rode ai ops cline sync-agents --emit)');
+        } else if (!/delegue/i.test(texto)) {
+          problemas.push('bloco ORQUESTRADOR sem a instrução de delegar antes de responder');
+        }
+      }
+
+      if (opts.json) {
+        process.stdout.write(`${JSON.stringify({ ok: problemas.length === 0, etapas, problemas }, null, 2)}\n`);
+      } else if (problemas.length === 0) {
+        log.ok(`agentes do Cline ok (${etapas.length} etapa(s), com o bloco ORQUESTRADOR)`);
+      } else {
+        for (const p of problemas) log.err(p);
+        log.info('Corrija com `ai ops cline sync-agents --emit`.');
+      }
+      if (problemas.length > 0) process.exitCode = 1;
+    });
+
+  cline
+    .command('orchestrator-prompt')
+    .description('Imprime o prompt do orquestrador (para usar com `cline -s "$(...)"`)')
+    .action(() => {
+      const local = LocalContextLoader.load(process.cwd());
+      const cfg = local.config as {
+        agents?: AgentsConfig;
+        workspaceRoot?: string;
+        clineProviderByStage?: Record<string, string>;
+      };
+      if (!cfg.agents?.byStage) {
+        log.err('Nenhum bloco `agents.byStage` declarado em .harness/context.json.');
+        process.exitCode = 1;
+        return;
+      }
+      const sync = new ClineAgentSync(cfg.agents, cfg.clineProviderByStage ?? {}, {
+        workspaceRoot: cfg.workspaceRoot ?? process.cwd(),
+      });
+      process.stdout.write(`${sync.orchestratorPrompt()}`);
     });
 
   ops

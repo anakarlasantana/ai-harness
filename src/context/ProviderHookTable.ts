@@ -112,7 +112,10 @@ export const PROVIDER_HOOKS: Record<string, ProviderHookSpec> = {
         SessionShutdown: 'session_end',
       },
     },
-    delegationTools: [],
+    // CLN-001: o Cline delega com `spawn_agent` (subagente/agente configurado
+    // em `.cline/agents/*.yaml`). Sem isto o hook não registra o delegado
+    // (`<agente>@cline`, parentId) como faz para o Kiro (`subagent`).
+    delegationTools: ['spawn_agent'],
     legacyPaths: [],
   },
   claude: {

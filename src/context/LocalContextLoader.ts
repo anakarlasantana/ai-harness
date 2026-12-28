@@ -40,6 +40,17 @@ const LocalConfigSchema = z.object({
   defaultModel: z.string().optional(),
   /** Optional provider override per stage (e.g. { code: "groq" }). */
   providerByStage: z.record(z.string(), z.enum(['auto', 'kiro', 'openai', 'claude'])).optional(),
+  /**
+   * CLN-001: `providerId` do Cline por etapa (ex.: { spec: "anthropic",
+   * code: "openai-compatible" }). É o nome que o Cline conhece
+   * (`~/.cline/data/settings/providers.json`), não o wire format do harness —
+   * por isso é string livre e não o enum de `providerByStage`.
+   *
+   * O `ai ops cline sync-agents` usa isto para o `providerId` dos agentes
+   * `.cline/agents/harness-<etapa>.yaml`; sem a chave, o agente herda o
+   * provedor do chat (modo 1-provedor preservado).
+   */
+  clineProviderByStage: z.record(z.string(), z.string()).optional(),
   /** Per-stage sampling overrides. */
   stages: z
     .record(
@@ -68,6 +79,13 @@ const LocalConfigSchema = z.object({
       credits: z.record(z.string(), z.number()).optional(),
       /** AUD-010: `agents.routing[]` — persona por área do diff (match regex → agent/model). */
       routing: z.array(z.record(z.string(), z.any())).optional(),
+      /**
+       * CLN-001: modelo/provedor do agente ORQUESTRADOR do Cline. Ausente →
+       * herda o do `byStage.plan` (o orquestrador é a etapa de julgamento).
+       */
+      orchestrator: z
+        .object({ model: z.string().optional(), agent: z.string().optional() })
+        .optional(),
     })
     .optional(),
 

@@ -108,6 +108,9 @@ ausente do CLI).
 | `ai ops kiro sync-agents` | gera os agentes do Kiro a partir do contrato | `~/.kiro/agents/` | implementado |
 | `ai ops kiro check-agents` | valida os agentes do workspace: toda etapa tem agente e nenhum em `auto` (gate) | relatório | implementado |
 | `ai ops kiro command` | imprime o kiro-cli com agente, modelo e effort da etapa | leitura | implementado |
+| `ai ops cline sync-agents` | gera `.cline/agents/harness-<etapa>.yaml` (providerId de `clineProviderByStage`, modelId do `byStage`) e o bloco ORQUESTRADOR no `.clinerules` | `.cline/agents/`, `.clinerules/` | implementado |
+| `ai ops cline check-agents` | gate: toda etapa tem YAML com provider/model e o bloco ORQUESTRADOR está no `.clinerules` | relatório | implementado |
+| `ai ops cline orchestrator-prompt` | imprime o prompt do orquestrador (para `cline -s "$(…)"`) | leitura | implementado |
 | `ai ops demand briefing` | monta o briefing de validação de uma demanda do ADO | relatório | implementado |
 | `ai ops demand validate` | coleta evidência (diff, testes) e grava o laudo | `qa-harness/laudos/` | implementado |
 

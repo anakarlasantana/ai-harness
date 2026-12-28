@@ -90,7 +90,9 @@ Nunca commite o `.env` (o `.gitignore` do projeto já o ignora).
 ## 4. A regra do guarda-chuva + o hook de sessão (gerados)
 
 ```bash
-ai ops kiro sync-agents --emit   # só com Kiro: os agentes precisam existir antes
+ai ops kiro sync-agents --emit    # só com Kiro: os agentes precisam existir antes
+ai ops cline sync-agents --emit   # só com Cline: agentes + bloco ORQUESTRADOR (CLN-001)
+ai ops cline check-agents         # gate do Cline (provider/model + bloco ORQUESTRADOR)
 ai ops umbrella sync --emit
 ai ops umbrella check
 ```
@@ -102,7 +104,13 @@ Gera:
 - **os adaptadores de hook** (`.harness/hook.mjs` + `.clinerules/hooks/*`,
   o campo `hooks` dos agentes do Kiro (`.kiro/agents/harness-*.json`) com o agente padrão em
   `.kiro/settings/cli.json`, `.claude/settings.json` — ver
-  [`hooks-de-sessao.md`](hooks-de-sessao.md)).
+  [`hooks-de-sessao.md`](hooks-de-sessao.md));
+- **no Cline (CLN-001)**: `.cline/agents/harness-<etapa>.yaml` (cada agente com
+  `providerId` de `clineProviderByStage` e `modelId` do `byStage`) +
+  `harness-orchestrator.yaml` + o bloco ORQUESTRADOR no `.clinerules/harness-roteamento.md`
+  (o chat lê no system prompt, custo 0, e delega antes de responder). Sem
+  `clineProviderByStage`, o agente herda o provedor do chat (modo 1-provedor preservado).
+  Para `--system` customizado: `cline -s "$(ai ops cline orchestrator-prompt)"`.
 
 Re-rodar é idempotente (marcadores/mesclagem). **Nunca edite** esses arquivos à mão.
 

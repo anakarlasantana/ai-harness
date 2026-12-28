@@ -56,6 +56,8 @@ export interface AgentsConfig {
   catalog?: string[];
   /** Multiplicador de crédito por modelo (`qwen3-coder-next: 0.05`). */
   credits?: Record<string, number>;
+  /** CLN-001: modelo do agente orquestrador (ausente → herda `byStage.plan`). */
+  orchestrator?: { model?: string; agent?: string };
 }
 
 export interface Allocation {
