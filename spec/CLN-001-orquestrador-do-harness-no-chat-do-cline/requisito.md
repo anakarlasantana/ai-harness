@@ -1,11 +1,25 @@
 ---
-id: "CLN-001"
-titulo: "Orquestrador do harness no chat do Cline (dois provedores)"
+id: CLN-001
+titulo: Orquestrador do harness no chat do Cline (dois provedores)
 tipo: Improvement
 persona: Mantenedor do ai-harness / quem usa o chat do Cline no workspace alvo
 prioridade: ALTA
-origem: pedido de 24/12/2026 - o chat do Cline abre num modelo critico; o Kiro abre no harness-orchestrator (chat.defaultAgent)
-estado: skeleton
+origem: pedido de 24/12/2026 - o chat do Cline abre num modelo critico; o Kiro abre no
+  harness-orchestrator (chat.defaultAgent)
+estado: aprovado
+aprovado_por: Ana Karla Santana
+aprovado_conta: ""
+aprovado_em: 2026-12-28T23:25:51.567Z
+aprovado_sha: 614dfc51c588debd09772875762a04a3ed3e85ba919f316c2bbb40732a7b2242
+avisos_aceitos: "CA-1: prova será conferida em ai verify proofs (após a implementação) | CA-1:
+  critério longo (248 chars) — difícil de runVerification | CA-2: prova será conferida em ai verify
+  proofs (após a implementação) | CA-3: prova será conferida em ai verify proofs (após a
+  implementação) | CA-4: prova será conferida em ai verify proofs (após a implementação) | CA-4:
+  critério longo (227 chars) — difícil de runVerification | CA-5: prova será conferida em ai verify
+  proofs (após a implementação) | CA-6: prova será conferida em ai verify proofs (após a
+  implementação)"
+aprovado_terminal: "false"
+aprovado_origem: declarado
 ---
 
 ## História
@@ -86,3 +100,4 @@ provedores** (ex.: Anthropic nas etapas de julgamento e DeepSeek nas de execuç�
   `ProviderHookTable.cline.delegationTools=['spawn_agent']`, `check-cline-agents`);
   `npm run check` FULLEXIT=0; `affiliate-automation` configurado (clineProviderByStage).
   Estado deixado em `skeleton` — a aprovação é humana (terminal).
+- 2026-12-28T23:25:51.567Z — aprovado por Ana Karla Santana <sem conta> (Notebook, origem declarado); sha 614dfc51c588; avisos aceitos: 8

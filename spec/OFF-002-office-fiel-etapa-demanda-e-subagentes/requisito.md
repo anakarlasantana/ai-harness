@@ -1,11 +1,26 @@
 ---
-id: "OFF-002"
+id: OFF-002
 titulo: "Escritório 3D fiel: etapa, demanda, subagentes e modelo reais"
 tipo: Improvement
 persona: Quem usa o escritório 3D para acompanhar o trabalho do harness
 prioridade: ALTA
-origem: validacao em 28/12/2026 - sessao Kiro b5e2d2be (547 eventos, 5 etapas, 4 subagentes) aparece como 'Claude Code' model=auto + 4 subagentes vazios + 5 erros falsos + 3 sessoes readiness-*
-estado: skeleton
+origem: validacao em 28/12/2026 - sessao Kiro b5e2d2be (547 eventos, 5 etapas, 4 subagentes) aparece
+  como 'Claude Code' model=auto + 4 subagentes vazios + 5 erros falsos + 3 sessoes readiness-*
+estado: aprovado
+aprovado_por: Ana Karla Santana
+aprovado_conta: ""
+aprovado_em: 2026-12-28T23:25:50.952Z
+aprovado_sha: 85c0c805da5c0899b2e2d6bb3f73eb9aee41dc944ce9580586575697274dbc8f
+avisos_aceitos: "CA-1: prova será conferida em ai verify proofs (após a implementação) | CA-2: prova
+  será conferida em ai verify proofs (após a implementação) | CA-3: prova será conferida em ai
+  verify proofs (após a implementação) | CA-4: prova será conferida em ai verify proofs (após a
+  implementação) | CA-5: prova será conferida em ai verify proofs (após a implementação) | CA-6:
+  prova será conferida em ai verify proofs (após a implementação) | CA-7: prova será conferida em ai
+  verify proofs (após a implementação) | CA-8: prova será conferida em ai verify proofs (após a
+  implementação) | CA-9: prova será conferida em ai verify proofs (após a implementação) | CA-10:
+  prova será conferida em ai verify proofs (após a implementação)"
+aprovado_terminal: "false"
+aprovado_origem: declarado
 ---
 
 ## História
@@ -92,3 +107,4 @@ conclui**, para acompanhar o processo com fidelidade e rapidez.
 ## Histórico
 
 - 2026-12-28: spec criada apos validacao da sessao Kiro b5e2d2be (547 eventos, 5 etapas, 4 subagentes).
+- 2026-12-28T23:25:50.952Z — aprovado por Ana Karla Santana <sem conta> (Notebook, origem declarado); sha 85c0c805da5c; avisos aceitos: 10

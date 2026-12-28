@@ -1,11 +1,23 @@
 ---
-id: "OFF-001"
-titulo: "Fim de sessão no escritório 3D e modelo real do chat"
+id: OFF-001
+titulo: Fim de sessão no escritório 3D e modelo real do chat
 tipo: Improvement
 persona: Mantenedor do ai-harness / quem usa o escritório 3D para ver os agentes
 prioridade: ALTA
-origem: validacao em 24/12/2026 - 22 agentes no /api/state; 4 do affiliate parados ha ~111min, model=null e role='Claude Code'
-estado: skeleton
+origem: validacao em 24/12/2026 - 22 agentes no /api/state; 4 do affiliate parados ha ~111min,
+  model=null e role='Claude Code'
+estado: aprovado
+aprovado_por: Ana Karla Santana
+aprovado_conta: ""
+aprovado_em: 2026-12-28T23:25:50.656Z
+aprovado_sha: d69c89423883f76c0bd2327519dd6efdd0685b520b0e9175c37616c3a96d45c5
+avisos_aceitos: "CA-1: prova será conferida em ai verify proofs (após a implementação) | CA-2: prova
+  será conferida em ai verify proofs (após a implementação) | CA-3: prova será conferida em ai
+  verify proofs (após a implementação) | CA-4: prova será conferida em ai verify proofs (após a
+  implementação) | CA-5: prova será conferida em ai verify proofs (após a implementação) | CA-6:
+  prova será conferida em ai verify proofs (após a implementação)"
+aprovado_terminal: "false"
+aprovado_origem: declarado
 ---
 
 ## História
@@ -81,3 +93,4 @@ outro (ex.: claude-sonnet-4-6 no plan e deepseek no code).
 ## Histórico
 
 - 2026-12-24: spec criada apos validacao do /api/state do office (22 agentes, model=null).
+- 2026-12-28T23:25:50.656Z — aprovado por Ana Karla Santana <sem conta> (Notebook, origem declarado); sha d69c89423883; avisos aceitos: 6

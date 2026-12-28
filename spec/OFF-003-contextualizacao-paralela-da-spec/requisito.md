@@ -1,11 +1,23 @@
 ---
-id: "OFF-003"
-titulo: "Contextualizacao e planejamento paralelos da spec (fan-out no spec/plan)"
+id: OFF-003
+titulo: Contextualizacao e planejamento paralelos da spec (fan-out no spec/plan)
 tipo: Improvement
 persona: Quem planeja a demanda no harness (chat do orquestrador ou CLI)
 prioridade: ALTA
-origem: pedido de 28/12/2026 - a fase de contextualizacao/planejamento que abre a spec deve ser orquestrada (paralela, rapida, otimizada) e usar as regras do repositorio
-estado: skeleton
+origem: pedido de 28/12/2026 - a fase de contextualizacao/planejamento que abre a spec deve ser
+  orquestrada (paralela, rapida, otimizada) e usar as regras do repositorio
+estado: aprovado
+aprovado_por: Ana Karla Santana
+aprovado_conta: ""
+aprovado_em: 2026-12-28T23:25:51.273Z
+aprovado_sha: 9899a719295317683b4c6f489b0153fe85345b75c3b689718be8d24bb3a05549
+avisos_aceitos: "CA-1: prova será conferida em ai verify proofs (após a implementação) | CA-2: prova
+  será conferida em ai verify proofs (após a implementação) | CA-3: prova será conferida em ai
+  verify proofs (após a implementação) | CA-4: prova será conferida em ai verify proofs (após a
+  implementação) | CA-5: prova será conferida em ai verify proofs (após a implementação) | CA-6:
+  prova será conferida em ai verify proofs (após a implementação)"
+aprovado_terminal: "false"
+aprovado_origem: declarado
 ---
 
 ## História
@@ -77,3 +89,4 @@ candidatos, de forma rápida e otimizada.
 ## Histórico
 
 - 2026-12-28: spec criada apos pedido de orquestrar a contextualizacao/planejamento da spec.
+- 2026-12-28T23:25:51.273Z — aprovado por Ana Karla Santana <sem conta> (Notebook, origem declarado); sha 9899a7192953; avisos aceitos: 6
