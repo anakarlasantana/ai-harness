@@ -283,6 +283,31 @@ export function officeBridgeEnabled(): boolean {
 }
 
 // ── OFF-002 T-13: segmento do POST — `harness` quando o office anuncia o adapter ──
+
+/**
+ * O config do office tem o marcador `harness: true`? (gravado por `office:setup`
+ * e por `OfficeService` ao subir o `harness-server.mjs`). Leitura SÍNCRONA: o
+ * `ai ops hook` é um processo curto e não espera a sondagem assíncrona.
+ */
+export function officeHasHarnessAdapter(): boolean {
+  const cfg = readJsonFile(officeConfigPath());
+  return isPlainObject(cfg) && cfg.harness === true;
+}
+
+/** Marca/desmarca o config do office com `harness: true` (aditivo; o vendor ignora). */
+export function markOfficeHarnessAdapter(on: boolean): void {
+  const file = officeConfigPath();
+  const cfg = readJsonFile(file);
+  if (!isPlainObject(cfg)) return;
+  try {
+    const next = { ...cfg, ...(on ? { harness: true } : {}) } as Record<string, unknown>;
+    if (!on) delete next.harness;
+    fs.writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+  } catch {
+    // best-effort: não é crítico
+  }
+}
+
 let providerSegmentCache: string | null = null;
 let providerProbeStarted = false;
 
@@ -326,6 +351,10 @@ function fetchOfficeProviders(port: number): Promise<string[]> {
 export function officeProviderSegment(): string {
   const env = process.env.HARNESS_OFFICE_PROVIDER?.trim();
   if (env) return env;
+  // 1. Marcador síncrono no config (o `office:setup`/`OfficeService` grava ao subir o
+  //    harness-server): funciona no processo curto do `ai ops hook`.
+  if (officeHasHarnessAdapter()) return 'harness';
+  // 2. Cache da sondagem desta sessão de processo.
   if (providerSegmentCache) return providerSegmentCache;
   if (!providerProbeStarted) {
     providerProbeStarted = true;

@@ -18,6 +18,7 @@
  * 0 crédito. Idempotente: rodar de novo não refaz o que já existe.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -150,7 +151,18 @@ if (!has(path.join(VENDOR, 'dist-server', 'server.mjs'))) {
 {
   const r = run(process.execPath, [path.join(RAIZ, 'scripts', 'office-harness-server.mjs')], { cwd: RAIZ });
   if (r.status !== 0) log('aviso: harness-server não gerado (o office sobe pelo server.mjs padrão)');
-  else log('dist-server/harness-server.mjs (adapter harness) ok');
+  else {
+    log('dist-server/harness-server.mjs (adapter harness) ok');
+    // Marca o config para o `ai ops hook` (processo curto) usar o segmento `harness`.
+    try {
+      const cfgFile = path.join(process.env.AGENT_OFFICE_HOME || path.join(os.homedir(), '.agent-office-3d'), 'config.json');
+      const cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
+      cfg.harness = true;
+      fs.writeFileSync(cfgFile, `${JSON.stringify(cfg, null, 2)}\n`, 'utf8');
+    } catch {
+      // config ainda não existe (o passo 4 cria); o OfficeService marca ao subir
+    }
+  }
 }
 
 // 4. config local (porta + token) via o módulo oficial de paths do vendor

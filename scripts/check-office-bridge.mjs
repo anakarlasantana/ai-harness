@@ -233,6 +233,30 @@ rmSync(home, { recursive: true, force: true });
   ok('OFF-002 harness CA-5: model=auto omitido', h.officeHarnessPayload({ ...b2, agentId: 'harness-orchestrator@kiro', persona: 'harness-orchestrator', squad: 'code', phase: 'testing', tool: 'shell', model: 'auto' })?.model === undefined);
 }
 
+// ── OFF-002 T-13: segmento `harness` (marcador síncrono no config do office) ────────
+{
+  const { mkdtempSync: mkd, mkdirSync: mkd2, writeFileSync: wf2, readFileSync: rf2 } = await import('node:fs');
+  const os3 = await import('node:os');
+  const home = mkd(path.join(os3.tmpdir(), 'off-marker-'));
+  mkd2(path.join(home), { recursive: true });
+  wf2(path.join(home, 'config.json'), JSON.stringify({ version: 1, host: '127.0.0.1', port: 4399, token: 'a'.repeat(48) }), 'utf8');
+  const prevHome = process.env.AGENT_OFFICE_HOME;
+  process.env.AGENT_OFFICE_HOME = home;
+  try {
+    ok('OFF-002 T-13: sem marcador → officeHasHarnessAdapter false', b.officeHasHarnessAdapter() === false);
+    ok('OFF-002 T-13: sem marcador → segmento claude-code (sem env)', b.officeProviderSegment() === 'claude-code', b.officeProviderSegment());
+    b.markOfficeHarnessAdapter(true);
+    ok('OFF-002 T-13: marcar → officeHasHarnessAdapter true', b.officeHasHarnessAdapter() === true);
+    ok('OFF-002 T-13: marcado → segmento harness', b.officeProviderSegment() === 'harness');
+    ok('OFF-002 T-13: config preserva token/porta', (() => { const c = JSON.parse(rf2(path.join(home, 'config.json'), 'utf8')); return c.token === 'a'.repeat(48) && c.port === 4399 && c.harness === true; })());
+    b.markOfficeHarnessAdapter(false);
+    ok('OFF-002 T-13: desmarcar → volta false', b.officeHasHarnessAdapter() === false);
+  } finally {
+    if (prevHome === undefined) delete process.env.AGENT_OFFICE_HOME;
+    else process.env.AGENT_OFFICE_HOME = prevHome;
+  }
+}
+
 if (falhas.length === 0) {
   console.log('\ncheck-office-bridge: tudo ok');
   process.exit(0);

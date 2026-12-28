@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 
-import { officeConfigPath, officeHealthy, officeUrl, DEFAULT_OFFICE_PORT } from './OfficeBridge.js';
+import { officeConfigPath, officeHealthy, officeUrl, markOfficeHarnessAdapter, DEFAULT_OFFICE_PORT } from './OfficeBridge.js';
 
 /**
  * OfficeService — sobe/mantém o serviço local do `agent-office-3d`.
@@ -83,6 +83,9 @@ export async function ensureOfficeService(opts: EnsureOfficeOptions = {}): Promi
     };
   }
   try {
+    // OFF-002: sobe o harness-server (adapter `harness`) → marca no config para o
+    // `ai ops hook` (processo curto) usar o segmento `harness` de forma síncrona.
+    if (bundle.endsWith('harness-server.mjs')) markOfficeHarnessAdapter(true);
     const child = spawn(process.execPath, [bundle, '--quiet'], {
       cwd: officeVendorDir(),
       detached: true,
