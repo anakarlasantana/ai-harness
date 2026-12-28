@@ -49,6 +49,7 @@ camada 1. Por isso existem `LessonPromoter` (lição → check) e `ProseAuditor`
 | fluxo de correção (RW) | [`fluxo-de-rework.md`](fluxo-de-rework.md) |
 | memória de erros (lições) | [`memoria-de-erros.md`](memoria-de-erros.md) |
 | hooks de sessão (o chat aciona o harness — Cline/Kiro/Claude) | [`hooks-de-sessao.md`](hooks-de-sessao.md) |
+| **monitoramento e escritório 3D** (possibilidades, arquitetura, comandos, endpoints) | [`monitoramento-e-office.md`](monitoramento-e-office.md) |
 | como configurar o harness num repositório (onboarding) | [`como-configurar-um-repositorio.md`](como-configurar-um-repositorio.md) |
 | como o alvo declara tudo | `../.harness/context.json.example` |
 

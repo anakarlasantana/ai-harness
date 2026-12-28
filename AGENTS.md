@@ -77,5 +77,6 @@ de engenharia exigir editar o `src/`, ela não é do serviço.
 | esteira de requisitos (G1/G2) | `docs/esteira-de-requisitos.md` |
 | fluxo de correção (RW) | `docs/fluxo-de-rework.md` |
 | memória de erros (lições) | `docs/memoria-de-erros.md` |
+| monitoramento e escritório 3D (comandos, endpoints, arquitetura) | `docs/monitoramento-e-office.md` |
 | mapa dos docs | `docs/README.md` |
 | como o alvo declara tudo | `.harness/context.json.example` |

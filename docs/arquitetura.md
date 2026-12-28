@@ -140,6 +140,23 @@ revisão deste código) mostrou o risco de presumir:
 | `engine/QALoop` + `E2ERunner` | verificação executada, não opinada | 2 |
 | `spec/HumanApproval` | gate humano (TTY); agente e CI recusados | guardrail |
 
+## 5. Monitoramento (o escritório 3D e a API/SSE)
+
+O monitoramento tem **duas saídas** sobre o mesmo `AgentEvent` (v1, em `~/.harness/logs/events.jsonl`):
+o **escritório 3D** (`agent-office-3d`, 4317) e a **API/SSE do harness** (3000: `/api/now`,
+`/api/timeline`, `/api/events`, `/api/projects`, `/api/traces`, `/events`). Sobem juntos com
+`ai ops dashboard`. Detalhes, comandos, endpoints e variáveis: [`monitoramento-e-office.md`](monitoramento-e-office.md).
+
+| Peça | Papel |
+| :--- | :--- |
+| `src/monitor/OfficeBridge.ts` | `AgentEvent` → payload do office; `sendOfficeEvent` (fire-and-forget); segmento `harness`/`claude-code` |
+| `src/monitor/OfficeHarness.ts` | payload do adapter `harness` (`agent_name`=etapa, `agent_role`=persona, `model`, `detail`) |
+| `src/monitor/OfficeMeta.ts` | meta-agente (`flow@`) e alerta de política (`alerta:*`) |
+| `src/monitor/OfficeWatchdog.ts` / `SubagentPending.ts` | fecha sessão inativa / subagente pendente (`session_end` / `done`) |
+| `src/monitor/OfficeState.ts` | `ai ops office state`: tabela do `/api/state` + fidelidade |
+| `src/monitor/OfficeService.ts` | sobe o serviço do office (`harness-server.mjs`, fallback `server.mjs`) |
+| `src/monitor/MonitorView.ts` + `DemandGate.ts` | painel "Agora", timeline e portão (G1/G2) da demanda |
+
 ## 5. Custo por etapa (o que faz "otimizar" ser medível)
 
 O harness declara **onde** economizar (`agents.byStage`) e **quanto custa** cada

@@ -99,7 +99,8 @@ pelo engine; `model` só é guardado para o main (no adapter `claude-code`); `DE
 (acima disso vai ao lounge); sessão sem eventos removida em 3 h; `tool_detail.description`
 só é lido com `tool_name ∈ {Agent, Task}`. Diagnóstico: `ai ops office state`
 (`--state <arquivo>`, `--json`, `--project`) imprime a tabela e reprova (exit 1) quando a
-fidelidade está quebrada (`role=Claude Code`, `errorCount>0`).
+fidelidade está quebrada (`role=Claude Code`, `errorCount>0`). O panorama do monitoramento
+(comandos, endpoints, arquitetura, variáveis) está em [`monitoramento-e-office.md`](monitoramento-e-office.md).
 
 ## Demanda, etapa por evidência e política de fluxo (MON-009)
 
