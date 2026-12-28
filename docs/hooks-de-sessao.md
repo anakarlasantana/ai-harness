@@ -77,6 +77,30 @@ o watchdog do dashboard emite `session_end` para a sessão sem eventos além de
 chat do Cline vem de `~/.cline/data/globalState.json` (plan/act) e o
 `session_title` é o basename do `cwd`.
 
+**Escritório fiel (OFF-002): etapa, demanda, subagentes e modelo.** A ponte
+`src/monitor/OfficeBridge.ts` (adapter `claude-code`) e o `src/monitor/OfficeHarness.ts`
+(adapter `harness`, `vendor/agent-office-3d/dist-server/harness-server.mjs`) traduzem o
+`AgentEvent` para o que o office mostra:
+
+| AgentEvent | payload → campo do office | aparece como |
+| :--- | :--- | :--- |
+| main, `squad=code` | `agent_name=code`, `agent_role=harness-orchestrator` | `code` · `harness-orchestrator` |
+| delegação (`parentId`+`handoff`) | `SubagentStart` + `agent_id`/`agent_type=persona`, `model`, `tool_detail.description="73736 · code"` | `code-reviewer` · `qwen3-coder-next` · `73736 · code` |
+| `phase=done` do pai (`agent_end`) | fecha subagentes pendentes → `SubagentStop` | subagente sai em ~12 s (não fica `unknown` 3 h) |
+| `flow@<traceId>` (transição `validated`/`approved`) | `null` | não cria avatar (nem `StopFailure`) |
+| `flow@` + `alerta:*` | `Notification notification_type=policy_alert` | aviso (sem erro) |
+| `traceId` de demanda | `session_title="<projeto> · <demanda>"` | título curto (≤ 80) |
+| `model=auto` | omitido | — |
+| chat sem `sessionId` | `session_id=chat_<projeto>` | uma sessão por projeto |
+
+Limites do office (não corrigidos aqui): 7 estados (`available/working/waiting/done/error/
+disconnected/unknown`), sem "etapa"; `sessionTitle` é aceito pelo adapter e **descartado**
+pelo engine; `model` só é guardado para o main (no adapter `claude-code`); `DESK_COUNT=10`
+(acima disso vai ao lounge); sessão sem eventos removida em 3 h; `tool_detail.description`
+só é lido com `tool_name ∈ {Agent, Task}`. Diagnóstico: `ai ops office state`
+(`--state <arquivo>`, `--json`, `--project`) imprime a tabela e reprova (exit 1) quando a
+fidelidade está quebrada (`role=Claude Code`, `errorCount>0`).
+
 ## Demanda, etapa por evidência e política de fluxo (MON-009)
 
 **O chat vinculado a uma demanda.** O `traceId` é a **demanda** quando há

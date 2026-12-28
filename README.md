@@ -199,4 +199,8 @@ mostra uma página mínima. `--no-office` desliga o redirect. A API continua em 
 A ponte `src/monitor/OfficeBridge.ts` traduz o `AgentEvent` do harness para o payload do adapter
 `claude-code` do office (`POST /api/events/claude-code`, token de `~/.agent-office-3d/config.json`)
 e é fire-and-forget (0 crédito, nunca bloqueia). `HARNESS_OFFICE_DISABLED=1` desliga a ponte.
-A UI antiga (Harness HQ embutido), os assets `vendor/models/` e a dependência `three` saíram.
+Com o adapter `harness` (`npm run office:setup` gera `vendor/agent-office-3d/dist-server/harness-server.mjs`),
+o office mostra **a etapa** no nome (`code`, `qa`, …), a **persona** como role, o **modelo real** por
+agente e `currentTask = <demanda> · <etapa>`; `ai ops office state` imprime o que está exibido e
+reprova fidelidade quebrada. A UI antiga (Harness HQ embutido), os assets `vendor/models/` e a
+dependência `three` saíram.

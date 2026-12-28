@@ -70,7 +70,9 @@ bruto para o modelo.
   `GET /api/projects`, `GET /api/now`, `GET /api/timeline`, `GET /api/traces`). A home em `/`
   redireciona para o office (`--no-office` desliga). A ponte `src/monitor/OfficeBridge.ts`
   traduz o `AgentEvent` para o payload do adapter `claude-code` do office
-  (`POST /api/events/claude-code`). A UI antiga (Harness HQ embutido), `vendor/models/` e a
+  (`POST /api/events/claude-code`); com o adapter `harness` (OFF-002, `harness-server.mjs`),
+  manda `agent_name`=etapa e `agent_role`=persona. `ai ops office state` mostra o que o office
+  exibe e reprova fidelidade quebrada. A UI antiga (Harness HQ embutido), `vendor/models/` e a
   dependência `three` saíram; `testRuns` segue em `.harness/tasks/<id>.json` via `GET /api/traces`.
 - **Fluxo completo da feature (MON-004)**: eventos `stage {from,to,state,actor}` (aditivo ao
   `v:1`) — o `runStage` emite `start`/`done`, `ai spec approve` emite `approved` (humano),
