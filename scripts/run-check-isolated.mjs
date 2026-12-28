@@ -42,6 +42,9 @@ const r = spawnSync(cmd, args, {
     // Todo evento emitido durante o check é teste, nunca trabalho real.
     HARNESS_EVENT_SOURCE: 'test',
     HARNESS_HOOK_NO_DASHBOARD: '1',
+    // OFF-001: os checks não podem criar "moradores" no agent-office-3d real
+    // (era o que deixava 18 agentes de workspaces temporários no escritório).
+    HARNESS_OFFICE_DISABLED: '1',
   },
 });
 

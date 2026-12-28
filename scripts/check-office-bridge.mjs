@@ -90,6 +90,68 @@ const semTool = b.toOfficePayload({ ...base, phase: 'writing' });
 ok('CA-6 mutação: sem `tool` não há tool_name em PreToolUse', semTool && semTool.hook_event_name === 'PreToolUse' && !semTool.tool_name, JSON.stringify(semTool));
 ok('CA-6 mutação: sem id válido → null', b.toOfficePayload({ ...base, sessionId: '   ', traceId: '' }) === null);
 
+// ── OFF-001: fim de SESSÃO sai do escritório; model real; título; watchdog ────
+const hook = await import(path.join(RAIZ, 'dist', 'hooks', 'HarnessHook.js'));
+// CA-1: SessionShutdown/SessionEnd → session_end (e nunca agent_end)
+ok('OFF-001 CA-1: SessionShutdown → session_end', hook.normalizarEvento('SessionShutdown') === 'session_end');
+ok('OFF-001 CA-1: SessionEnd → session_end', hook.normalizarEvento('SessionEnd') === 'session_end');
+ok('OFF-001 CA-1: session_end → fase session_end', hook.faseDoEvento('session_end') === 'session_end');
+ok('OFF-001 CA-1: TaskComplete continua agent_end (não session_end)', hook.normalizarEvento('TaskComplete') === 'agent_end');
+// CA-2: session_end → SessionEnd; done continua Stop
+ok('OFF-001 CA-2: session_end → SessionEnd', b.hookEventOf({ ...base, phase: 'session_end' }) === 'SessionEnd');
+ok('OFF-001 CT-003: done continua Stop (não SessionEnd)', b.hookEventOf({ ...base, phase: 'done' }) === 'Stop');
+const pEnd = b.toOfficePayload({ ...base, phase: 'session_end' });
+ok('OFF-001 CA-2: payload SessionEnd com reason session_end', pEnd && pEnd.hook_event_name === 'SessionEnd' && pEnd.reason === 'session_end', JSON.stringify(pEnd));
+// CA-3: model real do chat — lê o globalState do Cline (plan/act)
+const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs');
+const os = await import('node:os');
+const home = mkdtempSync(path.join(os.tmpdir(), 'off-home-'));
+mkdirSync(path.join(home, '.cline', 'data'), { recursive: true });
+const estado = (mode, plan, act) =>
+  writeFileSync(
+    path.join(home, '.cline', 'data', 'globalState.json'),
+    JSON.stringify({
+      mode,
+      planModeApiProvider: plan.provider, planModeApiModelId: plan.model,
+      actModeApiProvider: act.provider, actModeApiModelId: act.model,
+    }),
+  );
+estado('plan', { provider: 'anthropic', model: 'claude-sonnet-4-6' }, { provider: 'openai-compatible', model: 'deepseek-v4-flash' });
+ok('OFF-001 CA-3: plan → anthropic/claude-sonnet-4-6', b.clineChatModel(home) === 'anthropic/claude-sonnet-4-6', b.clineChatModel(home));
+estado('act', { provider: 'anthropic', model: 'claude-sonnet-4-6' }, { provider: 'openai-compatible', model: 'deepseek-v4-flash' });
+ok('OFF-001 CA-3: act → openai-compatible/deepseek-v4-flash', b.clineChatModel(home) === 'openai-compatible/deepseek-v4-flash', b.clineChatModel(home));
+ok('OFF-001 CA-3: sem globalState → undefined', b.clineChatModel(path.join(home, 'nao-existe')) === undefined);
+// CA-4: session_title curto
+ok('OFF-001 CA-4: session_title = basename(cwd)', pEnd && pEnd.session_title === 'alvo', JSON.stringify(pEnd?.session_title));
+const pLong = b.toOfficePayload({ ...base, phase: 'waiting', cwd: '/tmp/' + 'x'.repeat(200) });
+ok('OFF-001 CA-4: session_title <= 80 chars', pLong && (pLong.session_title ?? '').length <= 80, String(pLong?.session_title?.length));
+// CA-5: watchdog
+ok('OFF-001 CA-5: inativo além do TTL → expires', b.watchdogExpired(0, 31 * 60_000) === true);
+ok('OFF-001 CA-5: ainda dentro do TTL → não', b.watchdogExpired(0, 5 * 60_000) === false);
+const wd = b.watchdogSessionEnd({ ...base, phase: 'done' });
+ok('OFF-001 CA-5: watchdog gera session_end com o mesmo id', wd.phase === 'session_end' && wd.sessionId === base.sessionId && wd.traceId === base.traceId);
+ok('OFF-001 CT-008 mutação: sem session_end no mapa → não vira SessionEnd', b.hookEventOf({ ...base, phase: 'done' }) !== 'SessionEnd');
+const { rmSync } = await import('node:fs');
+rmSync(home, { recursive: true, force: true });
+
+// CA-5 (watchdog real): idleSessionEnds decide QUEM recebe session_end, uma vez.
+{
+  const wd = await import(path.join(RAIZ, 'dist', 'monitor', 'OfficeWatchdog.js'));
+  const agora = Date.parse('2026-12-24T15:00:00.000Z');
+  const ev = (sessionId, at, phase = 'done') => ({ v: 1, traceId: sessionId, agentId: 'chat@cline', parentId: null, squad: 'chat', persona: 'chat', phase, at, sessionId, cwd: '/tmp/affiliate-automation' });
+  const sent = new Set();
+  const eventos = [
+    ev('sess-antiga', '2026-12-24T13:00:00.000Z'),               // 2h atrás → expira
+    ev('sess-recente', '2026-12-24T14:50:00.000Z'),              // 10min → não
+    ev('sess-ja-fechada', '2026-12-24T12:00:00.000Z', 'session_end'), // já acabou
+  ];
+  const ends = wd.idleSessionEnds(eventos, agora, 30 * 60_000, sent);
+  ok('OFF-001 CA-5: watchdog pega só a sessão inativa', ends.length === 1 && ends[0].sessionId === 'sess-antiga', JSON.stringify(ends.map((e) => e.sessionId)));
+  ok('OFF-001 CA-5: watchdog não pega recente nem já-fechada', !ends.some((e) => e.sessionId === 'sess-recente' || e.sessionId === 'sess-ja-fechada'));
+  const deNovo = wd.idleSessionEnds(eventos, agora, 30 * 60_000, sent);
+  ok('OFF-001 CA-5: watchdog envia uma vez (`sent`)', deNovo.length === 0, JSON.stringify(deNovo.map((e) => e.sessionId)));
+}
+
 if (falhas.length === 0) {
   console.log('\ncheck-office-bridge: tudo ok');
   process.exit(0);

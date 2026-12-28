@@ -23,7 +23,9 @@ export type HookEvent =
   | 'tool_result'
   | 'agent_end'
   | 'agent_error'
-  | 'agent_abort';
+  | 'agent_abort'
+  /** OFF-001: fim de SESSÃO (fechou o chat/CLI) → `SessionEnd` no office. */
+  | 'session_end';
 
 /** Arquivo-script por evento (o nome do arquivo é o evento). Ex.: Cline CLI. */
 export interface ScriptDirDestination {
@@ -106,6 +108,8 @@ export const PROVIDER_HOOKS: Record<string, ProviderHookSpec> = {
         TaskError: 'agent_error',
         TaskCancel: 'agent_abort',
         TaskResume: 'session_start',
+        // OFF-001: o Cline dispara no encerramento do CLI/sessão.
+        SessionShutdown: 'session_end',
       },
     },
     delegationTools: [],
@@ -122,6 +126,8 @@ export const PROVIDER_HOOKS: Record<string, ProviderHookSpec> = {
         PreToolUse: 'tool_call',
         PostToolUse: 'tool_result',
         Stop: 'agent_end',
+        // OFF-001: fim de sessão (o Claude Code tem SessionEnd no hook).
+        SessionEnd: 'session_end',
       },
       toolEvents: ['PreToolUse', 'PostToolUse'],
     },

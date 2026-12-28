@@ -15,6 +15,7 @@ import {
 } from '../core/AgentEvent.js';
 import { LocalContextLoader } from '../context/LocalContextLoader.js';
 import { agentModelOf, delegatedAgents, hookSpecOf, isDelegationTool } from '../context/ProviderHookTable.js';
+import { clineChatModel } from '../monitor/OfficeBridge.js';
 import { STAGE_CONFIG } from '../context/stages.js';
 import {
   demandFromCommand,
@@ -63,6 +64,8 @@ export type EventoNormalizado =
   | 'agent_end'
   | 'agent_error'
   | 'agent_abort'
+  /** OFF-001: fim de SESSÃO (fechou o chat/CLI) — diferente de `agent_end` (fim de turno). */
+  | 'session_end'
   | 'outro';
 
 /**
@@ -82,6 +85,12 @@ const MAPA_EVENTOS: Record<string, EventoNormalizado> = {
   agent_end: 'agent_end',
   agent_error: 'agent_error',
   agent_abort: 'agent_abort',
+  // OFF-001: fim de SESSÃO (fechou o chat/CLI) — mapeado para o `SessionEnd` do office.
+  session_end: 'session_end',
+  sessionshutdown: 'session_end',
+  session_shutdown: 'session_end',
+  sessionend: 'session_end',
+  session_end_event: 'session_end',
   // Cline CLI (HOOK_CONFIG_FILE_EVENT_MAP: TaskStart→agent_start, PreToolUse→tool_call,
   // PostToolUse→tool_result, TaskComplete→agent_end, TaskError→agent_error ...)
   taskstart: 'session_start',
@@ -202,6 +211,8 @@ export function faseDoEvento(
       return faseDaFerramenta(payload) ?? 'thinking';
     case 'agent_end':
       return 'done';
+    case 'session_end':
+      return 'session_end';
     case 'agent_error':
     case 'agent_abort':
       return 'error';
@@ -358,7 +369,13 @@ export function executarHook({
     const ferramenta = nomeDaFerramenta(payload);
     const papel = papelDoAgente(cwd, agente);
     const agentId = agente ? `${agente}@${provedor}` : `chat@${provedor}`;
-    const model = (agente && agentModelOf(cwd, provedor, agente)) || (typeof payload.model === 'string' ? payload.model : 'chat');
+    // OFF-001: o payload do Cline não traz modelo; para o chat o modelo real
+    // vem do `~/.cline/data/globalState.json` (plan/act provider + modelId).
+    const model =
+      (agente && agentModelOf(cwd, provedor, agente)) ||
+      (typeof payload.model === 'string' && payload.model && payload.model !== 'chat' ? payload.model : undefined) ||
+      (provedor === 'cline' ? clineChatModel() : undefined) ||
+      (typeof payload.model === 'string' ? payload.model : 'chat');
 
     // MON-009 CA-1: o vínculo com a DEMANDA só nasce de evidência explícita —
     // comando `ai … <id>` com uma spec que existe, ou escrita dentro de `spec/<ID>-*`.

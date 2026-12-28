@@ -6,7 +6,8 @@ import { log } from '../core/logger.js';
 import { centralEventLogPath, defaultEventLogPath, readEventLines, type AgentEvent } from '../core/AgentEvent.js';
 import { nowPanel, timelineOf, visibleEvents, visibleProjects, type ViewFilter } from '../monitor/MonitorView.js';
 import { demandGateOf } from '../monitor/DemandGate.js';
-import { officeHealthy, officeUrl } from '../monitor/OfficeBridge.js';
+import { officeHealthy, officeUrl, sendOfficeEvent } from '../monitor/OfficeBridge.js';
+import { idleSessionEnds } from '../monitor/OfficeWatchdog.js';
 
 /**
  * Local monitoring dashboard — API/SSE do harness + redirecionamento para o
@@ -197,6 +198,22 @@ export function startDashboard(opts: DashboardOptions): Promise<http.Server> {
     server.once('error', reject);
     server.listen(port, host, () => {
       log.ok(`Dashboard disponível em http://${host}:${port} (auto-refresh 3s)`);
+      // OFF-001: watchdog do office — sessão sem eventos além do TTL ganha
+      // `session_end` (o avatar sai do escritório em minutos, não em 3h).
+      if (process.env.HARNESS_OFFICE_DISABLED !== '1') {
+        const sent = new Set<string>();
+        const ttl = Number(process.env.HARNESS_OFFICE_IDLE_SESSION_MS ?? 30 * 60_000);
+        const timer = setInterval(() => {
+          try {
+            const ends = idleSessionEnds(readEventLines(eventsLog), Date.now(), ttl, sent);
+            for (const ev of ends) {
+              try { sendOfficeEvent(ev); } catch { /* best-effort */ }
+            }
+          } catch { /* nunca derruba o dashboard */ }
+        }, 60_000);
+        timer.unref?.();
+        server.on('close', () => clearInterval(timer));
+      }
       resolve(server);
     });
   });

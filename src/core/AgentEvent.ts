@@ -32,7 +32,9 @@ export type AgentPhase =
   | 'reporting'
   | 'waiting'
   | 'done'
-  | 'error';
+  | 'error'
+  /** OFF-001: a SESSÃO acabou (fechou o chat/CLI) — distinto de `done` (fim de turno). */
+  | 'session_end';
 
 /** Métricas por agente (as chaves são as mesmas de `KiroUsage`). */
 export interface AgentMetrics {

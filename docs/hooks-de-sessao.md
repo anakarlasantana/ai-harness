@@ -53,17 +53,29 @@ e `provider`. O monitor mostra só `real` por padrão. O `npm run check` roda co
 `HARNESS_HOME` temporário e reprova se algum check escrever no log central real.
 
 Eventos normalizados do harness: `session_start`, `user_prompt_submit`,
-`tool_call`, `tool_result`, `agent_end`, `agent_error`, `agent_abort`, `outro`.
+`tool_call`, `tool_result`, `agent_end`, `agent_error`, `agent_abort`,
+`session_end`, `outro`.
 O `ai ops hook` aceita tanto o nome normalizado quanto o nome nativo do
 provedor (`TaskStart`, `prompt_submit`, `UserPromptSubmit`, `PreToolUse`,
-`SessionStart`, `Stop`…).
+`SessionStart`, `Stop`, `SessionEnd`, `SessionShutdown`…).
 
 **Fase no palco por evento** (o chat também é um agente no escritório 3D):
 `session_start`→`waiting`, `user_prompt_submit`→`thinking`,
 `tool_call`/`tool_result`→`reading`/`writing`/`testing` (pela tool),
-`agent_end`→`done`, `agent_error`/`agent_abort`→`error`. O `taskId` do payload
+`agent_end`→`done`, `agent_error`/`agent_abort`→`error`,
+`session_end`→`session_end`. O `taskId` do payload
 (opcional) vira `traceId`/`agentId` estável (`chat@<provedor>.<taskId>`) — uma
 conversa = um avatar, sem duplicata.
+
+**Fim de sessão x fim de turno (OFF-001).** `agent_end` (Stop/TaskComplete) é
+fim de **turno**: o agente fica no escritório (`done`→`available`). Só o
+`session_end` (SessionEnd no Claude, SessionShutdown no Cline) vira `SessionEnd`
+no office e tira o agente (`disconnected`→removido). Se o CLI morrer sem avisar,
+o watchdog do dashboard emite `session_end` para a sessão sem eventos além de
+`HARNESS_OFFICE_IDLE_SESSION_MS` (default 30 min); os checks rodam com
+`HARNESS_OFFICE_DISABLED=1` e não criam agentes no office real. O `model` do
+chat do Cline vem de `~/.cline/data/globalState.json` (plan/act) e o
+`session_title` é o basename do `cwd`.
 
 ## Demanda, etapa por evidência e política de fluxo (MON-009)
 

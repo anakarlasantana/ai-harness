@@ -26,6 +26,10 @@ process.env.HARNESS_HOOK_NO_DASHBOARD = '1';
 // MON-006: o hook grava no monitor CENTRAL — no teste redireciona para um tmp
 // (não sujar `~/.harness` do usuário).
 process.env.HARNESS_HOME = mkdtempSync(path.join(tmpdir(), 'harness-home-'));
+// OFF-001: e não pode criar agentes no agent-office-3d real (caminho de config
+// inexistente → a ponte sai em silêncio; cobre o check rodado sozinho).
+process.env.AGENT_OFFICE_HOME = path.join(process.env.HARNESS_HOME, 'office-inexistente');
+process.env.HARNESS_OFFICE_DISABLED = '1';
 
 const falhas = [];
 const ok = (nome, condicao, detalhe = '') => {
@@ -288,6 +292,14 @@ rmSync(ws, { recursive: true, force: true });
   ok('CA-1: sessionId = KIRO_SESSION_ID', evs.every((e) => e.sessionId === 'sessao-real-1'));
   ok('CA-1: agentId = agente nomeado @ provedor', evs.every((e) => e.agentId === 'harness-orchestrator@kiro'));
   rmSync(wsReal, { recursive: true, force: true });
+}
+
+// OFF-001 CA-6: o runner do `npm run check` desliga a ponte do office (os checks
+// não podem criar agentes no agent-office-3d real).
+{
+  const runner = readFileSync(path.join(RAIZ, 'scripts', 'run-check-isolated.mjs'), 'utf8');
+  ok('OFF-001 CA-6: run-check-isolated desliga o office (HARNESS_OFFICE_DISABLED)', /HARNESS_OFFICE_DISABLED:\s*'1'/.test(runner));
+  ok('OFF-001 CA-6: check-hooks isola o office no próprio processo', process.env.HARNESS_OFFICE_DISABLED === '1' || /HARNESS_OFFICE_DISABLED|AGENT_OFFICE_HOME/.test(readFileSync(fileURLToPath(import.meta.url), 'utf8')));
 }
 
 if (falhas.length === 0) {

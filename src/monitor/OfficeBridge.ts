@@ -119,10 +119,12 @@ export function errorKindOf(error: string | undefined): string {
  * - `waiting` (início de sessão) → SessionStart
  * - `thinking` sem ferramenta (prompt) → UserPromptSubmit
  * - `thinking`/`reading`/`writing`/`testing`/`reviewing`/`reporting` com `tool` → PreToolUse
- * - `done` → Stop
+ * - `done` → Stop (fim de TURNO — o agente fica no escritório)
+ * - `session_end` → SessionEnd (fim de SESSÃO — o agente SAI do escritório)
  * - `error` → PostToolUseFailure (se veio de ferramenta) ou StopFailure
  */
 export function hookEventOf(event: AgentEvent): string {
+  if (event.phase === 'session_end') return 'SessionEnd';
   if (event.phase === 'error') return event.tool ? 'PostToolUseFailure' : 'StopFailure';
   if (event.phase === 'done') return 'Stop';
   if (event.phase === 'waiting') return 'SessionStart';
@@ -144,6 +146,7 @@ export interface OfficePayload {
   model?: string;
   error_kind?: string;
   is_interrupt?: boolean;
+  session_title?: string;
   tool_detail?: Record<string, string>;
 }
 
@@ -190,9 +193,15 @@ export function toOfficePayload(event: AgentEvent): OfficePayload | null {
   }
   if (hook_event_name === 'SessionStart') out.source = 'startup';
   if (hook_event_name === 'Stop' || hook_event_name === 'SubagentStop') out.reason = 'done';
+  if (hook_event_name === 'SessionEnd') out.reason = 'session_end';
+  // OFF-001: model real do chat (o hook do Cline grava 'chat' quando o payload
+  // não traz modelo; o `model` do evento, quando real, é enviado).
   if (typeof event.model === 'string' && event.model && event.model !== 'chat') {
     out.model = event.model.slice(0, 100);
   }
+  // OFF-001: título curto da sessão (o painel do office mostra; <= 80 chars).
+  const titulo = basenameOf(event.cwd)?.slice(0, 80);
+  if (titulo) out.session_title = titulo;
 
   if (typeof event.evidence === 'string' && event.evidence) {
     const file = basenameOf(event.evidence);
@@ -300,4 +309,55 @@ export function officeHealthy(timeoutMs = 600): Promise<boolean> {
       done(false);
     }
   });
+}
+
+// ── OFF-001: model real do chat do Cline + watchdog de inatividade ───────────
+
+/**
+ * Modelo do chat do Cline, lido de `~/.cline/data/globalState.json`.
+ *
+ * O payload do hook do Cline não traz modelo (`model:'chat'`), então o painel
+ * do office ficava sem `model`. O estado do próprio Cline diz qual
+ * `provider`/`model` está no modo atual: `planModeApiProvider` /
+ * `planModeApiModelId` (ou `act…`), conforme `mode` (`plan` | `act` | `yolo`).
+ * Devolve `<provider>/<modelId>` (<= 100 chars) ou undefined.
+ */
+export function clineChatModel(home: string = os.homedir()): string | undefined {
+  const file = path.join(home, '.cline', 'data', 'globalState.json');
+  const estado = readJsonFile(file);
+  if (!isPlainObject(estado)) return undefined;
+  const modo = String(estado.mode ?? '').toLowerCase();
+  const ato = modo === 'act' || modo === 'yolo' ? 'act' : 'plan';
+  const provider = (estado[`${ato}ModeApiProvider`] ?? estado.planModeApiProvider) as unknown;
+  const modelo = (estado[`${ato}ModeApiModelId`] ?? estado.planModeApiModelId) as unknown;
+  if (typeof modelo !== 'string' || !modelo.trim()) return undefined;
+  const p = typeof provider === 'string' && provider.trim() ? provider.trim() : '';
+  const m = p ? `${p}/${modelo.trim()}` : modelo.trim();
+  return m.slice(0, 100);
+}
+
+export const DEFAULT_OFFICE_IDLE_SESSION_MS = 30 * 60_000; // 30 min
+
+/**
+ * OFF-001: uma sessão ficou inativa além do TTL (sem `session_end`)?
+ * Função pura para o watchdog ser testável sem rede. Status `symbol` original?
+ * Devolve true quando passou `ttlMs` desde `lastEventAt` e a sessão não term.
+ */
+export function watchdogExpired(lastEventAt: number, now: number, ttlMs: number = DEFAULT_OFFICE_IDLE_SESSION_MS): boolean {
+  if (!Number.isFinite(lastEventAt) || !Number.isFinite(now)) return false;
+  if (!Number.isFinite(ttlMs) || ttlMs <= 0) return false;
+  return now - lastEventAt >= ttlMs;
+}
+
+/**
+ * OFF-001: evento sintético de `session_end` para o watchdog (fecha a sessão
+ * inativa no office). Mantém `sessionId`/`traceId` para o key do agente casar.
+ */
+export function watchdogSessionEnd(last: AgentEvent): AgentEvent {
+  return {
+    ...last,
+    phase: 'session_end',
+    at: new Date().toISOString(),
+    ...(last.tool ? { tool: undefined } : {}),
+  } as AgentEvent;
 }
