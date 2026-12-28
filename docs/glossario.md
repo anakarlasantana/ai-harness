@@ -28,15 +28,15 @@ ausente do CLI).
 | Comando | O que faz | Efeito | Status |
 | :--- | :--- | :--- | :--- |
 | `ai spec list` | lista as specs do alvo (id, estado, CAs) | leitura | implementado |
-| `ai spec new` | abre rascunho de spec | `spec/<ID>/requisito.md` | implementado |
+| `ai spec new` | abre rascunho de spec; `--card <id>` anexa o briefing do card + lições + baseline (0 crédito, OFF-003) | `spec/<ID>/requisito.md` | implementado |
 | `ai spec review` | laudo de lacunas do requisito (DoR estrutural; existência da prova fica para `ai verify proofs`) | relatório | implementado |
 | `ai spec approve` | **pausa** e registra a aprovação (identidade + `criterios_sha`) | frontmatter | implementado |
 | `ai spec approve --auto` | aprovação automática pelo gate de máquina (exige `autonomy.enabled: true` no alvo) | frontmatter | implementado |
-| `ai spec draft` | rascunho de requisitos pelo modelo com o fan-out da etapa `spec` (context-gatherer + risk-analyst + test-engineer) | `requisito.md` | implementado |
+| `ai spec draft` | rascunho pelo modelo com o fan-out da etapa `spec` (context-gatherer + risk-analyst + test-engineer), recebendo o contexto comum (briefing/mapa/grafo/lições/baseline) e gravando `## Abordagem` no requisito (OFF-003) | `requisito.md` | implementado |
 | `ai plan create` | gera `desenho.md` + `tarefas.md` (waves) | artefatos | implementado |
 | `ai plan approve` | aprova o plano (só quando há risco) | frontmatter | implementado |
 | `ai plan approve --auto` | aprovação automática pelo gate de máquina (exige `autonomy.enabled: true` no alvo) | frontmatter | implementado |
-| `ai plan draft` | rascunho do desenho pelo modelo (opcional) | `desenho.md` | implementado |
+| `ai plan draft` | rascunho do desenho pelo modelo (opcional); usa a `## Abordagem` do requisito e o fan-out do `plan` (inclui `estimation-analyst`) | `desenho.md` | implementado |
 | `ai plan verify` | laudo do plano (órfão, fronteira, wave) | relatório | implementado |
 | `ai plan list` | lista tarefas e waves | leitura | implementado |
 | `ai build code` | implementa (developer + TDD); `--demand <tipo>` usa `agents.byDemand` | código | implementado |

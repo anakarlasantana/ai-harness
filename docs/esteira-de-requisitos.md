@@ -55,11 +55,25 @@ onde veio) — cópia que se sabe cópia não vira segunda verdade.
 ## 2. Os comandos
 
 ```bash
-ai spec new <ID> "<título>"   # abre rascunho
-ai spec review <ID>           # laudo de lacunas (advisory)
-ai spec approve <ID>          # PAUSA e registra a aprovação
-ai spec list                  # id, estado, pasta
+ai spec new <ID> "<título>"            # abre rascunho
+ai spec new <ID> "<título>" --card 73736   # + briefing do card (tipo, filhas→repo, critérios) + lições + baseline (0 crédito)
+ai spec draft <ID>                     # rascunho pelo modelo com fan-out PARALELO (context-gatherer ∥ risk-analyst ∥ test-engineer),
+                                       # recebendo o contexto comum e gravando `## Abordagem` no requisito
+ai spec review <ID>                    # laudo de lacunas (advisory)
+ai spec approve <ID>                   # PAUSA e registra a aprovação
+ai spec list                           # id, estado, pasta
+ai plan draft <ID>                     # desenho pelo modelo (usa a `## Abordagem`; fan-out do plan c/ estimation-analyst)
 ```
+
+**Contextualização e planejamento paralelos (OFF-003).** A spec já é o
+planejamento; o que era em série (ler o card, entender a demanda, decidir a
+abordagem) passou a ser orquestrado: `spec new --card` traz o card + lições +
+baseline (0 crédito) e `spec draft` roda os especialistas da etapa `spec` **em
+paralelo** com esse contexto comum, gravando `## Abordagem` + CA candidatos no
+próprio `requisito.md` (sem arquivo extra). O prompt do orquestrador (Kiro e
+Cline) tem a regra **"Pedido novo"**: briefing → `spec new --card` →
+`spec draft` → `spec review` → **parar** e pedir aprovação → `spec approve` →
+`plan draft`. A interação é do chat; o gate continua humano (`spec approve`).
 
 ## 3. O gate (uma decisão por feature)
 
