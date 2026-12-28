@@ -75,6 +75,23 @@ writeFileSync(
 );
 const comRessalva = readCaseResults(dirRessalva);
 ok('A: pass com ressalva é REBAIXADO para inconclusivo', resultFor('CT-001', comRessalva).status === 'inconclusivo', resultFor('CT-001', comRessalva).status);
+// Aceite explícito da usuária (Improvement 73700): `pass` com ressalva continua `pass` só com
+// `acceptance` completo (quem, data ISO e a frase literal). Sem os três, continua rebaixado.
+const dirAceite = mkdtempSync(path.join(tmpdir(), 'harness-aceite-'));
+writeFileSync(
+  path.join(dirAceite, 'resultado-ct.json'),
+  JSON.stringify([
+    { ct: 'CT-010', status: 'pass', evidence: 'ct-010.png', note: 'prova com instrumentação', acceptance: { by: 'usuaria@empresa', date: '2026-12-28', quote: 'Eu aceito' } },
+    { ct: 'CT-011', status: 'pass', evidence: 'ct-011.png', note: 'prova com instrumentação', acceptance: { by: 'usuaria@empresa', date: '2026-12-28' } },
+    { ct: 'CT-012', status: 'pass', evidence: 'ct-012.png', note: 'prova com instrumentação', acceptance: { by: 'usuaria@empresa', date: 'ontem', quote: 'ok' } },
+  ]),
+);
+const aceite = readCaseResults(dirAceite);
+ok('A3: ressalva com aceite completo continua pass', resultFor('CT-010', aceite).status === 'pass', resultFor('CT-010', aceite).status);
+ok('A3: o aceite aparece na nota do caso', /aceito por usuaria@empresa em 2026-12-28/.test(resultFor('CT-010', aceite).note ?? ''), resultFor('CT-010', aceite).note);
+ok('A3: o aceite aparece nos avisos', aceite.warnings.some((w) => /CT-010.*aceito/.test(w)), JSON.stringify(aceite.warnings));
+ok('A3 mutação: aceite sem a frase literal continua rebaixado', resultFor('CT-011', aceite).status === 'inconclusivo');
+ok('A3 mutação: aceite com data inválida continua rebaixado', resultFor('CT-012', aceite).status === 'inconclusivo');
 const { ressalvaNaNota } = await import(path.join(RAIZ, 'dist', 'audit', 'CaseResults.js'));
 ok('A2: "sem instrumentação" não é ressalva (negação declarada)', ressalvaNaNota('Reteste sem instrumentação: Voltar do navegador') === false);
 ok('A2: "nenhum mock" não é ressalva', ressalvaNaNota('nenhum mock, banco real') === false);

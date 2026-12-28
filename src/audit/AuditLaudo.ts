@@ -36,6 +36,8 @@ export interface LaudoInput {
   matrix: MatrixReport;
   /** Linhas livres por seção (`## X` → linhas), declaradas pelo alvo. */
   sections?: Record<string, string[]>;
+  /** Casos `pass` com ressalva aceita pela usuária: id → "quem em data". Ficam visíveis no laudo. */
+  acceptances?: Record<string, string>;
   /** Observação final para o QA (o que falta para fechar). */
   nextSteps?: string[];
 }
@@ -113,6 +115,11 @@ export function buildAuditLaudo(input: LaudoInput): string {
   l.push('## Decisão');
   l.push('');
   l.push(`\`${input.decision}\` — ${input.decisionReason}`);
+  const aceitos = Object.entries(input.acceptances ?? {});
+  if (aceitos.length > 0) {
+    l.push('');
+    l.push(`Prova com ressalva aceita pela usuária (${aceitos.length}): ${aceitos.map(([ct, quem]) => `${ct} (${quem})`).join(', ')}.`);
+  }
   l.push('');
 
   // Seções que o ALVO declarou e não são geradas por medição: o laudo as inclui
@@ -159,7 +166,8 @@ export function buildAuditLaudo(input: LaudoInput): string {
     for (const caso of plan.cases) {
       const v = veredictos.find((x) => x.id === caso.id);
       const resultado = v ? formatCaseResult(v, findings) : '⏭️ SEM RESULTADO';
-      const obs = v?.notes.join('; ') ?? 'não executado';
+      const aceito = input.acceptances?.[caso.id];
+      const obs = aceito ? `prova com ressalva aceita por ${aceito}` : v?.notes.join('; ') ?? 'não executado';
       l.push(`| ${caso.id} | ${caso.requirements.join(', ') || '—'} | ${resultado} | ${obs.slice(0, 160)} |`);
     }
   }

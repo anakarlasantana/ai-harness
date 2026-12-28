@@ -36,6 +36,8 @@ export interface CaseResultEntry {
   /** Nota livre do executor. */
   note?: string;
   durationMs?: number;
+  /** Aceite explícito da usuária de uma prova com ressalva (ver `aceiteValido`). */
+  acceptance?: { by?: string; date?: string; quote?: string };
 }
 
 export interface ResultsRead {
@@ -100,6 +102,15 @@ export function readCaseResults(auditDir: string, fileName = 'resultado-ct.json'
     // execução"). O laudo da HU 70154 marcou 5 CTs como `pass` com a nota
     // "⚠️ comprovado-com-instrumentação" — e o veredito virou "aprovado com
     // ressalvas". Aqui esse `pass` desce para `inconclusivo` declarado.
+    // Exceção única: a usuária aceitou a prova com ressalva por escrito. Vale só com quem, data ISO e a frase
+    // literal; o caso continua `pass` e o aceite fica na nota e nos avisos, para o laudo mostrar (Improvement 73700).
+    const aceite = aceiteValido(e.acceptance);
+    if (status === 'pass' && ressalvaNaNota(e.note) && aceite && e.evidence && e.evidence.trim().length >= 3) {
+      warnings.push(`${ct}: "pass" com ressalva aceito por ${aceite.by} em ${aceite.date} ("${aceite.quote.slice(0, 40)}")`);
+      byCase.set(ct, { ct, status: 'pass', evidence: e.evidence, note: `${e.note ?? ''} — aceito por ${aceite.by} em ${aceite.date}: "${aceite.quote}"`.trim(), durationMs: e.durationMs, acceptance: aceite });
+      continue;
+    }
+
     if (status === 'pass' && ressalvaNaNota(e.note)) {
       warnings.push(`${ct}: "pass" com ressalva (${String(e.note).slice(0, 40)}) — rebaixado para inconclusivo`);
       byCase.set(ct, { ct, status: 'inconclusivo', note: `ressalva: ${e.note ?? ''}`.trim(), evidence: e.evidence });
@@ -148,6 +159,15 @@ export function summarizeResults(results: ResultsRead): string {
     .map(([s, n]) => `${s} ${n}`)
     .join(' · ');
 }
+/** Aceite da usuária: `{ by, date: AAAA-MM-DD, quote }`, os três preenchidos. */
+export interface CaseAcceptance { by: string; date: string; quote: string }
+export function aceiteValido(a: unknown): CaseAcceptance | null {
+  const x = a as Partial<CaseAcceptance> | undefined;
+  if (!x || typeof x.by !== 'string' || typeof x.date !== 'string' || typeof x.quote !== 'string') return null;
+  if (!x.by.trim() || !x.quote.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) return null;
+  return { by: x.by.trim(), date: x.date, quote: x.quote.trim() };
+}
+
 /** `pass` com nota de ressalva (instrumentação, mock, "não verificado"). */
 export function ressalvaNaNota(note: unknown): boolean {
   if (typeof note !== 'string' || note.trim().length === 0) return false;

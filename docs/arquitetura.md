@@ -226,6 +226,7 @@ centraliza, conferindo a contagem de arquivos e preservando o legado com
 | `CaseResults` | `pass` inferido por **citar o id no texto** (o defeito mais grave) |
 | `FindingsFile` | `const achados = []` nunca preenchido → "nenhum achado" sempre |
 | `CardCoverage` | **10 ACs do card, 6 no plano** → 4 desapareciam em silêncio |
+| `ManualSections` | `--laudo` apagava as seções manuais (Limitações, Massa e rollback, Decisões) e o laudo antigo perpetuava dispensas; com `secoes/*.md` a fonte é o arquivo (Improvement 73700) |
 | `FindingClassifier` | `INCONCLUSIVO` convivendo com P0 |
 | `StateStore` | contexto perdido entre sessões; migração sobrescrevia decisão |
 | `AuditGate` | laudo que fecha sem portão (10 famílias de pendência) |

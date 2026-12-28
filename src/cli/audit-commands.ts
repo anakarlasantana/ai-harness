@@ -109,6 +109,7 @@ import {
   type MissingArtifact,
 } from '../spec/LaudoReport.js';
 import { harnessSpecDir } from '../spec/SpecPaths.js';
+import { readManualSections } from '../audit/ManualSections.js';
 
 const run = promisify(execFile);
 
@@ -1199,7 +1200,13 @@ function runLaudoGate(
   const criteriosDaSpec = auditCfg.plan.criteriaFrom === 'spec' ? readCriteriaDeSpec(root, id) : [];
   // Dispensas do plano E do laudo, como no `--plan`: sem as duas fontes o
   // `--auditar` reprovava o que o `--plan` já tinha aceitado.
-  const dispensasLaudo = parseWaivers(art.laudoExistente);
+  // Seções manuais (`secoes/*.md`) são fonte das dispensas tanto quanto o laudo: o `--laudo`
+  // regenera o laudo e não pode fazer dispensa sumir (Improvement 73700).
+  const manuais = readManualSections(auditDir);
+  // Com `secoes/`, o laudo antigo deixa de ser fonte: ele só repete as dispensas que o próprio `--laudo`
+  // escreveu, e uma dispensa apagada da fonte nunca sumia (o laudo se perpetuava).
+  const dispensasLaudo = (manuais.names.length > 0 ? parseWaivers(manuais.text) : parseWaivers(art.laudoExistente))
+    .filter((w, i, todas) => todas.findIndex((o) => o.item === w.item) === i);
   const arquivoDoPlano = localizarPlano(root, auditDir, id);
   const dispensasDoPlano = arquivoDoPlano ? parseWaivers(fs.readFileSync(arquivoDoPlano.arquivo, 'utf8')) : [];
 
@@ -1243,7 +1250,7 @@ function runLaudoGate(
     requiredSections: auditCfg.laudo.sections ?? [],
     executed: fs.existsSync(path.join(auditDir, auditCfg.budget.log)),
     uiCases: (art.plano?.cases ?? []).filter((c) => c.type === 'ui').map((c) => c.id),
-    waived: parseWaivers(art.laudoExistente),
+    waived: dispensasLaudo,
     pixelGaps: pixel.gaps,
     cardGaps: copiaDoCard.gaps,
     impactRequired: auditCfg.impact.required,
@@ -1287,10 +1294,19 @@ function runLaudoGate(
       findings: achados,
       gate: portao,
       matrix: art.matrix,
+      acceptances: Object.fromEntries(
+        [...resultados.byCase.values()].filter((e) => e.acceptance?.by).map((e) => [e.ct, `${e.acceptance?.by} em ${e.acceptance?.date}`]),
+      ),
       // As seções que o alvo declarou: o laudo precisa TÊ-LAS todas, mesmo as
       // que o harness não mede (Consumo, Status por etapa). Sem isto, o alvo
       // reprovaria o próprio laudo que o harness gerou.
-      sections: { __declaradas__: auditCfg.laudo.sections ?? [] },
+      sections: {
+        ...manuais.bodies,
+        __declaradas__: [
+          ...(auditCfg.laudo.sections ?? []),
+          ...manuais.names.filter((n) => !(auditCfg.laudo.sections ?? []).some((d) => d.replace(/^#+\s*/, '').trim() === n)),
+        ],
+      },
     };
     fs.mkdirSync(auditDir, { recursive: true });
     const destinoLaudo = path.join(auditDir, 'laudo.md');
