@@ -52,6 +52,7 @@ import { registerMemoryCommands } from './memory-commands.js';
 import { registerKnowledgeCommands } from './knowledge-commands.js';
 import { registerUmbrellaCommands } from './umbrella-commands.js';
 import { registerHookCommands } from './hook-commands.js';
+import { registerOfficeCommands } from './office-commands.js';
 import { registerFixCommand } from './fix-commands.js';
 import { registerProofsCommand } from './verify-proofs-commands.js';
 import { registerApiCommand, registerDocsCommand, registerE2ECommand, runE2ECommand } from './verify-commands.js';
@@ -1035,6 +1036,7 @@ ${session.assembler.buildSpecialistPrompt(agentPath)}`,
   registerKnowledgeCommands(ops);
   registerUmbrellaCommands(ops);
   registerHookCommands(ops);
+  registerOfficeCommands(ops);
 
 
   // ── Nomes antigos (ocultos): funcionam, avisam e saem na próxima versão ────

@@ -30,7 +30,10 @@ export function officeVendored(): boolean {
 
 /** Caminho do bundle do servidor (o que realmente roda). */
 export function officeServerBundle(): string {
-  return path.join(officeVendorDir(), 'dist-server', 'server.mjs');
+  // OFF-002 2A: prefere o `harness-server.mjs` (mesmo servidor + adapter `harness`);
+  // cai no `server.mjs` do vendor se o bundle do harness ainda não foi gerado.
+  const harness = path.join(officeVendorDir(), 'dist-server', 'harness-server.mjs');
+  return fs.existsSync(harness) ? harness : path.join(officeVendorDir(), 'dist-server', 'server.mjs');
 }
 
 export interface EnsureOfficeOptions {

@@ -102,7 +102,8 @@
     "check:flow-policy": "node scripts/check-flow-policy.mjs",
     "check:orchestrator-delegation": "node scripts/check-orchestrator-delegation.mjs",
     "office:setup": "node scripts/office-setup.mjs",
-    "office:start": "node vendor/agent-office-3d/dist-server/server.mjs --quiet",
+    "office:start": "node vendor/agent-office-3d/dist-server/harness-server.mjs --quiet",
+    "office:harness-server": "node scripts/office-harness-server.mjs",
     "dev:all": "node scripts/run-all.mjs",
     "start:all": "node scripts/run-all.mjs",
     "check:office-bridge": "node scripts/check-office-bridge.mjs"

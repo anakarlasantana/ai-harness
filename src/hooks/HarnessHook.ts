@@ -7,6 +7,7 @@ import {
   defaultEventLogPath,
   emitAgentEvent,
   nextStageTransition,
+  readEventLines,
   rememberStage,
   stageTransitionEvent,
   type AgentEvent,
@@ -16,6 +17,7 @@ import {
 import { LocalContextLoader } from '../context/LocalContextLoader.js';
 import { agentModelOf, delegatedAgents, hookSpecOf, isDelegationTool } from '../context/ProviderHookTable.js';
 import { clineChatModel } from '../monitor/OfficeBridge.js';
+import { pendingSubagents, subagentDoneEvent } from '../monitor/SubagentPending.js';
 import { STAGE_CONFIG } from '../context/stages.js';
 import {
   demandFromCommand,
@@ -431,6 +433,20 @@ export function executarHook({
       ...(sessao ? { runId: `${sessao}:${fase}:${normalizado}` } : {}),
     };
     gravar(ev);
+
+    // OFF-002 CA-9: o Kiro tem o `ToolResult` do `subagent` mas o hook `postToolUse`
+    // não gera `done` — o subagente ficaria `unknown` no office por 3 h. Quando o PAI
+    // termina o turno (`agent_end`) ou segue para a próxima tool (`tool_call`), fecha
+    // os subagentes pendentes da sessão com um `done` (vira `SubagentStop`).
+    // Fechar ANTES de gravar a delegação nova (senão o filho recém-criado fecharia).
+    if (sessao && (normalizado === 'agent_end' || normalizado === 'tool_call')) {
+      try {
+        const pendentes = pendingSubagents(readEventLines(defaultEventLogPath(cwd)), sessao);
+        for (const filho of pendentes) gravar(subagentDoneEvent(filho));
+      } catch {
+        // observabilidade nunca derruba o hook
+      }
+    }
 
     // MON-007 RN-6: delegação a subagente vira evento do agente delegado
     // (início no tool_call, fim no tool_result), com handoff do pai.

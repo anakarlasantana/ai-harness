@@ -121,8 +121,8 @@ ok('OFF-001 CA-3: plan → anthropic/claude-sonnet-4-6', b.clineChatModel(home) 
 estado('act', { provider: 'anthropic', model: 'claude-sonnet-4-6' }, { provider: 'openai-compatible', model: 'deepseek-v4-flash' });
 ok('OFF-001 CA-3: act → openai-compatible/deepseek-v4-flash', b.clineChatModel(home) === 'openai-compatible/deepseek-v4-flash', b.clineChatModel(home));
 ok('OFF-001 CA-3: sem globalState → undefined', b.clineChatModel(path.join(home, 'nao-existe')) === undefined);
-// CA-4: session_title curto
-ok('OFF-001 CA-4: session_title = basename(cwd)', pEnd && pEnd.session_title === 'alvo', JSON.stringify(pEnd?.session_title));
+// CA-4: session_title curto (OFF-002: inclui a demanda quando `traceId` ≠ sessão)
+ok('OFF-001 CA-4: session_title = <projeto> · <demanda>', pEnd && pEnd.session_title === 'alvo · DEMO-1', JSON.stringify(pEnd?.session_title));
 const pLong = b.toOfficePayload({ ...base, phase: 'waiting', cwd: '/tmp/' + 'x'.repeat(200) });
 ok('OFF-001 CA-4: session_title <= 80 chars', pLong && (pLong.session_title ?? '').length <= 80, String(pLong?.session_title?.length));
 // CA-5: watchdog
@@ -150,6 +150,87 @@ rmSync(home, { recursive: true, force: true });
   ok('OFF-001 CA-5: watchdog não pega recente nem já-fechada', !ends.some((e) => e.sessionId === 'sess-recente' || e.sessionId === 'sess-ja-fechada'));
   const deNovo = wd.idleSessionEnds(eventos, agora, 30 * 60_000, sent);
   ok('OFF-001 CA-5: watchdog envia uma vez (`sent`)', deNovo.length === 0, JSON.stringify(deNovo.map((e) => e.sessionId)));
+}
+
+// ── OFF-002: fidelidade — flow@ fora; etapa/demanda; auto; chat_<projeto>; subagente ────
+{
+  const base2 = { ...base, sessionId: 'b5e2d2be-833c-4f2d-bd3a-c447603931b6', traceId: '73736', cwd: '/home/sn-387116/Documents/IN' };
+  // CA-1: flow@<traceId> não cria sessão nem vira erro
+  const flowReadiness = { v: 1, traceId: 'readiness-2026-12-281718', agentId: 'flow@readiness-2026-12-281718', parentId: null, squad: 'validated', persona: 'validated', phase: 'done', at: new Date().toISOString(), actor: 'harness', cwd: '/home/sn-387116/Documents/affiliate-automation' };
+  ok('OFF-002 CA-1: flow@ (transição) → null (não cria sessão)', b.toOfficePayload(flowReadiness) === null, JSON.stringify(b.toOfficePayload(flowReadiness)));
+  const flowAlerta = { ...flowReadiness, traceId: base2.traceId, agentId: 'flow@73736', squad: 'code', persona: 'alerta:escrita-sem-spec', phase: 'error', error: 'escrita-sem-spec: escrita em produto', sessionId: base2.sessionId, cwd: base2.cwd };
+  const pAlerta = b.toOfficePayload(flowAlerta);
+  ok('OFF-002 CA-1: alerta → Notification policy_alert (não StopFailure)', pAlerta && pAlerta.hook_event_name === 'Notification' && pAlerta.notification_type === 'policy_alert', JSON.stringify(pAlerta));
+  ok('OFF-002 CA-1: alerta não leva error_kind/is_interrupt', pAlerta && !pAlerta.error_kind && !pAlerta.is_interrupt, JSON.stringify(pAlerta));
+  ok('OFF-002 CA-1: alerta usa a sessão real (não traceId)', pAlerta && pAlerta.session_id === base2.sessionId, JSON.stringify(pAlerta?.session_id));
+  ok('OFF-002 CA-1: alerta descreve a regra em tool_detail', pAlerta && pAlerta.tool_detail?.description === 'alerta: escrita-sem-spec', JSON.stringify(pAlerta?.tool_detail));
+  ok('OFF-002 CA-1: hookEventOf de flow@ nunca é StopFailure', b.hookEventOf(flowAlerta) === 'Notification');
+
+  // CA-4: session_title com demanda
+  const pMain = b.toOfficePayload({ ...base2, agentId: 'harness-orchestrator@kiro', persona: 'harness-orchestrator', squad: 'code', phase: 'testing', tool: 'shell', model: 'auto' });
+  ok('OFF-002 CA-4: session_title = IN · 73736', pMain && pMain.session_title === 'IN · 73736', JSON.stringify(pMain?.session_title));
+  ok('OFF-002 CA-5: model=auto omitido', pMain && pMain.model === undefined, JSON.stringify(pMain));
+
+  // CA-5: model real mantido
+  const pComModel = b.toOfficePayload({ ...base2, agentId: 'harness-orchestrator@kiro', squad: 'code', phase: 'testing', tool: 'shell', model: 'glm-5' });
+  ok('OFF-002 CA-5: model real (glm-5) mantido', pComModel && pComModel.model === 'glm-5');
+
+  // CA-6: chat sem sessionId → chat_<projeto>
+  const pChat = b.toOfficePayload({ ...base, sessionId: undefined, traceId: 'chat', agentId: 'chat@cline', persona: 'chat', cwd: '/home/sn-387116/Documents/affiliate-automation' });
+  ok('OFF-002 CA-6: chat sem sessão → chat_affiliate-automation', pChat && pChat.session_id === 'chat_affiliate-automation', JSON.stringify(pChat?.session_id));
+
+  // CA-3/CA-10: subagente com tool_name=Agent, description=<demanda> · <etapa>, model real
+  const pSub = b.toOfficePayload({ ...base2, agentId: 'code-reviewer@kiro', parentId: 'harness-orchestrator@kiro', persona: 'code-reviewer', squad: 'code', phase: 'thinking', model: 'qwen3-coder-next', handoff: { from: 'harness-orchestrator@kiro', to: 'code-reviewer@kiro', reason: 'delegação' } });
+  ok('OFF-002 CA-3: subagente leva tool_name=Agent', pSub && pSub.tool_name === 'Agent', JSON.stringify(pSub));
+  ok('OFF-002 CA-3: subagente description = 73736 · code', pSub && pSub.tool_detail?.description === '73736 · code', JSON.stringify(pSub?.tool_detail));
+  ok('OFF-002 CA-3: subagente subagent_type = persona', pSub && pSub.tool_detail?.subagent_type === 'code-reviewer', JSON.stringify(pSub?.tool_detail));
+  ok('OFF-002 CA-10: subagente leva model real', pSub && pSub.model === 'qwen3-coder-next', JSON.stringify(pSub?.model));
+  // CA-8 (parte): fluxo@alertas do traceId=chat não gera description 'chat · ...'
+  const pSubChat = b.toOfficePayload({ ...base2, traceId: 'chat', agentId: 'code-reviewer@kiro', parentId: 'chat@cline', persona: 'code-reviewer', squad: 'chat', phase: 'thinking', handoff: { from: 'chat@cline', to: 'code-reviewer@kiro', reason: 'delegação' } });
+  ok('OFF-002 CA-3: sem demanda, description = etapa (não "chat · etapa")', pSubChat && pSubChat.tool_detail?.description === 'chat', JSON.stringify(pSubChat?.tool_detail));
+}
+
+// ── OFF-002 CA-7: `ai ops office state` (tabela + reprova fidelidade quebrada) ─────
+{
+  const { execFileSync } = await import('node:child_process');
+  const { writeFileSync: wf } = await import('node:fs');
+  const os2 = await import('node:os');
+  const CLI = path.join(RAIZ, 'dist', 'index.js');
+  const tmp = path.join(os2.tmpdir(), `off-state-${process.pid}.json`);
+  wf(tmp, JSON.stringify({ agents: [
+    { key: 'claude-code:s1', kind: 'main', name: 'Guido', role: 'Claude Code', model: 'auto', state: 'working', projectName: 'IN', toolCount: 478, errorCount: 5 },
+  ] }));
+  const rodar = (args) => {
+    try { return { code: 0, out: execFileSync(process.execPath, [CLI, 'ops', 'office', 'state', ...args], { encoding: 'utf8', stdio: 'pipe' }) }; }
+    catch (err) { return { code: err.status ?? 1, out: String(err.stdout ?? '') + String(err.stderr ?? '') }; }
+  };
+  const quebrado = rodar(['--state', tmp]);
+  ok('OFF-002 CA-7: fidelidade quebrada (Claude Code/errors) → exit 1', quebrado.code === 1, `code=${quebrado.code}`);
+  ok('OFF-002 CA-7: tabela imprime name/role/model', /Guido/.test(quebrado.out) && /Claude Code/.test(quebrado.out) && /auto/.test(quebrado.out), quebrado.out.slice(0, 120));
+
+  wf(tmp, JSON.stringify({ agents: [
+    { key: 'harness:s1', kind: 'main', name: 'code', role: 'harness-orchestrator', model: 'glm-5', state: 'working', projectName: 'IN', currentTask: '73736 · code', toolCount: 10, errorCount: 0 },
+  ] }));
+  const fiel = rodar(['--state', tmp]);
+  ok('OFF-002 CA-7: cenário fiel (etapa/agente, sem erro) → exit 0', fiel.code === 0, `code=${fiel.code} ${fiel.out.slice(0, 120)}`);
+  const json = rodar(['--state', tmp, '--json']);
+  ok('OFF-002 CA-7: --json traz agents+fidelity', /"fidelity"/.test(json.out) && /"agents"/.test(json.out), json.out.slice(0, 120));
+  try { (await import('node:fs')).rmSync(tmp, { force: true }); } catch { /* ok */ }
+}
+
+// ── OFF-002 Fase 2: payload do adapter `harness` (agent_name/agent_role) ──────────
+{
+  const h = await import(path.join(RAIZ, 'dist', 'monitor', 'OfficeHarness.js'));
+  const b2 = { ...base, sessionId: 'b5e2d2be', traceId: '73736', cwd: '/home/sn-387116/Documents/IN' };
+  const pMainH = h.officeHarnessPayload({ ...b2, agentId: 'harness-orchestrator@kiro', persona: 'harness-orchestrator', squad: 'code', phase: 'testing', tool: 'shell', model: 'glm-5' });
+  ok('OFF-002 harness CA-2: main agent_name = etapa (code)', pMainH && pMainH.agent_name === 'code', JSON.stringify(pMainH));
+  ok('OFF-002 harness CA-2: main agent_role = persona', pMainH && pMainH.agent_role === 'harness-orchestrator');
+  ok('OFF-002 harness CA-2: main model real mantido', pMainH && pMainH.model === 'glm-5');
+  const pSubH = h.officeHarnessPayload({ ...b2, agentId: 'code-reviewer@kiro', parentId: 'harness-orchestrator@kiro', persona: 'code-reviewer', squad: 'code', phase: 'thinking', model: 'qwen3-coder-next', handoff: { from: 'harness-orchestrator@kiro', to: 'code-reviewer@kiro', reason: 'delegação' } });
+  ok('OFF-002 harness CA-3: subagente agent_name = persona', pSubH && pSubH.agent_name === 'code-reviewer', JSON.stringify(pSubH));
+  ok('OFF-002 harness CA-3: subagente detail = 73736 · code', pSubH && pSubH.tool_detail?.description === '73736 · code', JSON.stringify(pSubH?.tool_detail));
+  ok('OFF-002 harness CA-1: flow@ transição → null', h.officeHarnessPayload({ v: 1, traceId: 'readiness-1', agentId: 'flow@readiness-1', parentId: null, squad: 'validated', persona: 'validated', phase: 'done', at: new Date().toISOString() }) === null);
+  ok('OFF-002 harness CA-5: model=auto omitido', h.officeHarnessPayload({ ...b2, agentId: 'harness-orchestrator@kiro', persona: 'harness-orchestrator', squad: 'code', phase: 'testing', tool: 'shell', model: 'auto' })?.model === undefined);
 }
 
 if (falhas.length === 0) {

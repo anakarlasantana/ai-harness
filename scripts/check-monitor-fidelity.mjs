@@ -80,6 +80,29 @@ const antesRead = central().length;
 hook('tool_call', 'kiro', 'harness-orchestrator', { tool_name: 'read', tool_input: { operations: [{ role: 'harness-review' }] } }, sessaoKiro);
 ok('CA-4 kiro: ferramenta que não delega não cria agente filho', central().length === antesRead + 1 && !central().some((e) => e.agentId === 'harness-review@kiro'));
 
+// ── OFF-002 CA-9: subagente conclui e sai (payload Kiro real sem tool_name) ──
+{
+  const sessao2 = { KIRO_SESSION_ID: 'sessao-kiro-2' };
+  const entrada2 = { stages: [{ name: 'rev', role: 'harness-review', prompt_template: 'T-2' }] };
+  hook('tool_call', 'kiro', 'harness-orchestrator', { hook_event_name: 'preToolUse', tool_name: 'subagent', tool_input: entrada2 }, sessao2);
+  const filho = central().find((e) => e.agentId === 'harness-review@kiro' && e.sessionId === 'sessao-kiro-2');
+  ok('CA-9 kiro: delegação gravada em thinking (sem done ainda)', filho?.phase === 'thinking', JSON.stringify(filho?.phase));
+  const semDone = !central().some((e) => e.agentId === 'harness-review@kiro' && e.sessionId === 'sessao-kiro-2' && e.phase === 'done');
+  ok('CA-9 kiro: antes do agent_end não há done (Kiro não manda postToolUse do subagent)', semDone);
+  // O pai termina o turno (agent_end). O hook deve fechar as delegações pendentes da sessão.
+  hook('agent_end', 'kiro', 'harness-orchestrator', { hook_event_name: 'stop' }, sessao2);
+  const done = central().filter((e) => e.agentId === 'harness-review@kiro' && e.sessionId === 'sessao-kiro-2' && e.phase === 'done');
+  ok('CA-9 kiro: agent_end do pai grava done para o subagente pendente', done.length >= 1, JSON.stringify(done.map((e) => e.phase)));
+  ok('CA-9 kiro: done mantém parentId/handoff (vira SubagentStop)', done[0]?.parentId === 'harness-orchestrator@kiro' && Boolean(done[0]?.handoff), JSON.stringify(done[0] ?? null));
+
+  // Mutação negativa: um subagente que já tinha `done` não é fechado de novo.
+  const antes = central().filter((e) => e.agentId === 'harness-review@kiro' && e.sessionId === 'sessao-kiro-2' && e.phase === 'done').length;
+  hook('old_tool_call', 'kiro', 'harness-orchestrator', { hook_event_name: 'preToolUse', tool_name: 'read', tool_input: {} }, sessao2);
+  const depois = central().filter((e) => e.agentId === 'harness-review@kiro' && e.sessionId === 'sessao-kiro-2' && e.phase === 'done').length;
+  ok('CA-9 kiro: subagente já concluído não recebe outro done', depois === antes, `${antes}→${depois}`);
+}
+
+
 // ── CA-4: delegação no Claude Code (Task) ──────────────────────────────────
 hook('tool_call', 'claude', null, { hook_event_name: 'PreToolUse', session_id: 'sessao-claude-1', tool_name: 'Task', tool_input: { subagent_type: 'code-reviewer', description: 'revisar', prompt: 'p' } });
 const claude = central().find((e) => e.agentId === 'code-reviewer@claude');

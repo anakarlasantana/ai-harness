@@ -76,6 +76,7 @@ ausente do CLI).
 | `ai ops models` | modelos que o endpoint expõe | relatório | implementado |
 | `ai ops index` | mapa do repositório | `.harness/context/repo-map.md` | implementado |
 | `ai ops dashboard` | sobe o agent-office-3d (4317) e a API/SSE do harness (3000); `/` redireciona para o office (`--no-office` desliga) | servidor HTTP | implementado |
+| `ai ops office state` | mostra o que o escritório 3D está exibindo por agente (`name · role · model · state · tool · task · tools · err`) e reprova fidelidade quebrada (exit 1) | relatório | implementado |
 | `ai ops lessons list` | lista a memória de erros (estado, ocorrências, prevenção) | leitura | implementado |
 | `ai ops lessons capture` | registra uma lição a partir de um achado | `.harness/memory/` | implementado |
 | `ai ops lessons promote <id>` | sugere o diff que vira a lição em regra | relatório | implementado |

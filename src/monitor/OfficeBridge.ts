@@ -4,6 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 import type { AgentEvent } from '../core/AgentEvent.js';
+import { isMetaAgent, policyAlertOf } from './OfficeMeta.js';
+import { officeHarnessPayload } from './OfficeHarness.js';
 
 /**
  * OfficeBridge — ponte do monitor do harness para o serviço `agent-office-3d`.
@@ -124,6 +126,8 @@ export function errorKindOf(error: string | undefined): string {
  * - `error` → PostToolUseFailure (se veio de ferramenta) ou StopFailure
  */
 export function hookEventOf(event: AgentEvent): string {
+  // OFF-002: meta-agente (`flow@*`) nunca vira erro de turno/ferramenta no office.
+  if (isMetaAgent(event.agentId)) return 'Notification';
   if (event.phase === 'session_end') return 'SessionEnd';
   if (event.phase === 'error') return event.tool ? 'PostToolUseFailure' : 'StopFailure';
   if (event.phase === 'done') return 'Stop';
@@ -148,19 +152,60 @@ export interface OfficePayload {
   is_interrupt?: boolean;
   session_title?: string;
   tool_detail?: Record<string, string>;
+  notification_type?: string;
+}
+
+/** Título curto da sessão: `<projeto> · <demanda>` quando há demanda (OFF-002); ≤ 80 chars. */
+function sessionTitleOf(event: AgentEvent): string | undefined {
+  const projeto = basenameOf(event.cwd);
+  if (!projeto) return undefined;
+  const trace = String(event.traceId ?? '').trim();
+  const sessao = String(event.sessionId ?? '').trim();
+  // Só mostra a "demanda" quando ela é diferente da sessão (e não o genérico `chat`).
+  const demanda = trace && trace !== sessao && trace !== 'chat' ? trace : '';
+  return (demanda ? `${projeto} · ${demanda}` : projeto).slice(0, 80);
 }
 
 /**
  * Traduz um `AgentEvent` para o payload do adapter Claude Code do agent-office-3d.
- * Devolve null quando não há `session_id` válido (nada a enviar).
+ * Devolve null quando não há `session_id` válido (nada a enviar) — e também para os
+ * meta-agentes de fluxo (`flow@*`) sem alerta: eles NÃO são sessão (OFF-002 CA-1).
  *
  * A delegação (evento filho com `parentId` e `handoff`) vira `SubagentStart`/
  * `SubagentStop`, com `agent_id` = id do filho e `agent_type` = persona.
  */
 export function toOfficePayload(event: AgentEvent): OfficePayload | null {
   if (!event || typeof event !== 'object') return null;
-  const sessionId = officeIdOf(event.sessionId ?? event.traceId);
+
+  // OFF-002 CA-1: meta-agente (`flow@<traceId>`) nunca cria sessão nem erro.
+  // Alerta de política (`alerta:`) vira `Notification policy_alert` (aviso, sem contagem de erro).
+  if (isMetaAgent(event.agentId)) {
+    const regra = policyAlertOf(event.persona);
+    if (!regra) return null; // transição de etapa (validated/approved) não vai ao office
+    const sid = officeIdOf(event.sessionId ?? event.traceId);
+    if (!sid) return null;
+    const alerta: OfficePayload = {
+      hook_event_name: 'Notification',
+      session_id: sid,
+      notification_type: 'policy_alert',
+      reason: 'policy_alert',
+      tool_detail: { description: `alerta: ${regra}`.slice(0, 120) },
+    };
+    if (typeof event.cwd === 'string' && event.cwd) alerta.cwd = event.cwd.slice(0, 1024);
+    const tituloAlerta = sessionTitleOf(event);
+    if (tituloAlerta) alerta.session_title = tituloAlerta;
+    return alerta;
+  }
+
+  // OFF-002 CA-6: chat sem `sessionId` cai em `traceId='chat'`; usar `chat_<projeto>`
+  // (nunca uma sessão `'chat'` global compartilhada entre projetos).
+  const rawSid = event.sessionId ?? event.traceId;
+  let sessionId = officeIdOf(rawSid);
   if (!sessionId) return null;
+  if (sessionId === 'chat') {
+    const proj = officeIdOf(basenameOf(event.cwd) ?? '');
+    sessionId = proj ? `chat_${proj}`.slice(0, 128) : 'chat';
+  }
 
   const isDelegation = Boolean(event.parentId && event.handoff);
   const hook_event_name = isDelegation
@@ -178,6 +223,9 @@ export function toOfficePayload(event: AgentEvent): OfficePayload | null {
     if (agentId) out.agent_id = agentId;
     const agentType = String(event.persona ?? '').slice(0, 64);
     if (agentType) out.agent_type = agentType;
+    // OFF-002 CA-3/CA-10: o adapter só lê `tool_detail.description`/`subagent_type`
+    // com `tool_name ∈ {Agent, Task}` — manda `Agent` para o `currentTask` aparecer.
+    out.tool_name = 'Agent';
   }
 
   // `tool_name` só faz sentido em eventos de ferramenta.
@@ -196,19 +244,27 @@ export function toOfficePayload(event: AgentEvent): OfficePayload | null {
   if (hook_event_name === 'SessionEnd') out.reason = 'session_end';
   // OFF-001: model real do chat (o hook do Cline grava 'chat' quando o payload
   // não traz modelo; o `model` do evento, quando real, é enviado).
-  if (typeof event.model === 'string' && event.model && event.model !== 'chat') {
+  // OFF-002 CA-5: `auto` (Kiro escolhe o modelo) não é exibido como se fosse modelo.
+  if (typeof event.model === 'string' && event.model && event.model !== 'chat' && event.model !== 'auto') {
     out.model = event.model.slice(0, 100);
   }
-  // OFF-001: título curto da sessão (o painel do office mostra; <= 80 chars).
-  const titulo = basenameOf(event.cwd)?.slice(0, 80);
+  // OFF-002 CA-4: título curto da sessão = `<projeto> · <demanda>` (≤ 80).
+  const titulo = sessionTitleOf(event);
   if (titulo) out.session_title = titulo;
 
   if (typeof event.evidence === 'string' && event.evidence) {
     const file = basenameOf(event.evidence);
     if (file) out.tool_detail = { file };
   }
-  if (isDelegation && event.handoff?.reason) {
-    out.tool_detail = { ...(out.tool_detail ?? {}), description: String(event.handoff.reason).slice(0, 100) };
+  if (isDelegation) {
+    // OFF-002 CA-3/CA-10: `currentTask` = `<demanda> · <etapa>` (e o motivo do handoff).
+    const demanda = String(event.traceId ?? '').trim();
+    const etapa = String(event.squad ?? '').trim();
+    const rotulo = [demanda && demanda !== 'chat' ? demanda : '', etapa].filter(Boolean).join(' · ');
+    const motivo = String(event.handoff?.reason ?? '').slice(0, 100);
+    const desc = (rotulo || motivo).slice(0, 120);
+    if (desc) out.tool_detail = { ...(out.tool_detail ?? {}), description: desc };
+    if (event.persona) out.tool_detail = { ...out.tool_detail, subagent_type: String(event.persona).slice(0, 64) };
   }
 
   return out;
@@ -226,6 +282,70 @@ export function officeBridgeEnabled(): boolean {
   return process.env.HARNESS_OFFICE_DISABLED !== '1' && process.env.AGENT_OFFICE_DISABLED !== '1';
 }
 
+// ── OFF-002 T-13: segmento do POST — `harness` quando o office anuncia o adapter ──
+let providerSegmentCache: string | null = null;
+let providerProbeStarted = false;
+
+/** `/api/health` do office → lista de `providers` (best-effort; [] se não responder). */
+function fetchOfficeProviders(port: number): Promise<string[]> {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v: string[]): void => {
+      if (done) return;
+      done = true;
+      resolve(v);
+    };
+    try {
+      const req = http.request({ host: '127.0.0.1', port, path: '/api/health', method: 'GET', agent: false }, (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => {
+          try {
+            const j = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { providers?: unknown };
+            finish(Array.isArray(j?.providers) ? j.providers.filter((x): x is string => typeof x === 'string') : []);
+          } catch {
+            finish([]);
+          }
+        });
+        res.on('error', () => finish([]));
+      });
+      req.setTimeout(600, () => { req.destroy(); finish([]); });
+      req.on('error', () => finish([]));
+      req.end();
+    } catch {
+      finish([]);
+    }
+  });
+}
+
+/**
+ * Segmento do POST: `harness` quando o office anuncia o adapter (o `harness-server`
+ * bundle, OFF-002 2A), senão `claude-code`. `HARNESS_OFFICE_PROVIDER` força.
+ * Síncrono (usa cache); a primeira chamada dispara a sondagem em background.
+ */
+export function officeProviderSegment(): string {
+  const env = process.env.HARNESS_OFFICE_PROVIDER?.trim();
+  if (env) return env;
+  if (providerSegmentCache) return providerSegmentCache;
+  if (!providerProbeStarted) {
+    providerProbeStarted = true;
+    const cfg = loadOfficeConfig();
+    if (cfg) {
+      void fetchOfficeProviders(cfg.port).then((provs) => {
+        providerSegmentCache = provs.includes('harness') ? 'harness' : OFFICE_PROVIDER_SEGMENT;
+      }).catch(() => undefined);
+    }
+  }
+  return providerSegmentCache ?? OFFICE_PROVIDER_SEGMENT;
+}
+
+/** Envelope do adapter `harness` (quando o segmento é `harness`). */
+export function toHarnessEnvelope(event: AgentEvent, now = Date.now()): Record<string, unknown> | null {
+  const payload = officeHarnessPayload(event);
+  if (!payload) return null;
+  return { v: 1, source: 'hook', ts: now, payload };
+}
+
 /**
  * Envia um evento do harness ao agent-office-3d. Fire-and-forget: retorna
  * imediatamente; o socket é `unref()` (não segura o processo) e todo erro é
@@ -236,7 +356,8 @@ export function sendOfficeEvent(event: AgentEvent, now = Date.now()): boolean {
   if (!officeBridgeEnabled()) return false;
   const cfg = loadOfficeConfig();
   if (!cfg) return false;
-  const envelope = toOfficeEnvelope(event, now);
+  const segment = officeProviderSegment();
+  const envelope = segment === 'harness' ? toHarnessEnvelope(event, now) : toOfficeEnvelope(event, now);
   if (!envelope) return false;
 
   try {
@@ -246,7 +367,7 @@ export function sendOfficeEvent(event: AgentEvent, now = Date.now()): boolean {
       {
         host: '127.0.0.1',
         port: cfg.port,
-        path: `/api/events/${OFFICE_PROVIDER_SEGMENT}`,
+        path: `/api/events/${segment}`,
         method: 'POST',
         headers: {
           'content-type': 'application/json',

@@ -23,9 +23,8 @@ export interface ViewFilter {
 export type ViewEvent = AgentEvent & { source: EventSource };
 
 /** Meta-agentes do fluxo (transição de etapa): alimentam a linha do tempo, não viram avatar. */
-export function isMetaAgent(agentId: string | undefined): boolean {
-  return /^(flow|stage)@/.test(String(agentId ?? ''));
-}
+import { isMetaAgent } from './OfficeMeta.js';
+export { isMetaAgent };
 
 const TERMINAIS = new Set(['done', 'error']);
 

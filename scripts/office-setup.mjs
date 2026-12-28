@@ -146,6 +146,13 @@ if (!has(path.join(VENDOR, 'dist-server', 'server.mjs'))) {
   log('dist-server/server.mjs já existe');
 }
 
+// 3b. OFF-002: bundle do harness-server (mesmo serviço + adapter `harness`)
+{
+  const r = run(process.execPath, [path.join(RAIZ, 'scripts', 'office-harness-server.mjs')], { cwd: RAIZ });
+  if (r.status !== 0) log('aviso: harness-server não gerado (o office sobe pelo server.mjs padrão)');
+  else log('dist-server/harness-server.mjs (adapter harness) ok');
+}
+
 // 4. config local (porta + token) via o módulo oficial de paths do vendor
 try {
   const paths = await import(path.join(VENDOR, 'scripts', 'lib', 'paths.mjs'));
