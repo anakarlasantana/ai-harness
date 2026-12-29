@@ -181,6 +181,15 @@ writeFileSync(
   ),
 );
 writeFileSync(path.join(pastaGate, 'tarefas.md'), tarefas(1));
+// PHASE-01B U5: o G1 exige um registro assinado (ApprovalService.verify). Cria o
+// registro para o sha atual no HARNESS_HOME temporário antes de conferir o gate.
+{
+  process.env.HARNESS_HOME = process.env.HARNESS_HOME ?? mkdtempSync(path.join(tmpdir(), 'harness-spec-home-'));
+  const AS = await import(path.join(RAIZ, 'dist', 'security', 'ApprovalService.js'));
+  AS.initKeys('teste');
+  const sha = readSpecDocument(pastaGate).sha;
+  AS.sign(AS.buildPayload({ target: AS.targetHash(alvoGate), kind: 'spec', id: 'FEAT-009', criteriaSha: sha, planSha: null, scopes: [], by: 'teste', oneShot: false }));
+}
 ok('gate: aprovado e plano sem risco passa', checkCodeGates(alvoGate, 'FEAT-009').ok, checkCodeGates(alvoGate, 'FEAT-009').motivos.join(' | '));
 
 const antes = readSpecDocument(pastaGate);

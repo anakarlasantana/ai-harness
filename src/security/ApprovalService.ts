@@ -175,3 +175,19 @@ export function revoke(cwd: string, nonce: string): void {
   if (!nonces.includes(nonce)) nonces.push(nonce);
   fs.writeFileSync(revoked, JSON.stringify({ nonces }, null, 2), 'utf8');
 }
+
+/** Lista os registros de aprovacao do alvo (pasta do target). */
+export function list(cwd: string): ApprovalPayload[] {
+  const dir = approvalsDir(cwd);
+  if (!fs.existsSync(dir)) return [];
+  const out: ApprovalPayload[] = [];
+  for (const f of fs.readdirSync(dir)) {
+    if (!f.endsWith('.json') || f === 'revoked.json') continue;
+    try {
+      out.push(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')) as ApprovalPayload);
+    } catch {
+      continue;
+    }
+  }
+  return out;
+}

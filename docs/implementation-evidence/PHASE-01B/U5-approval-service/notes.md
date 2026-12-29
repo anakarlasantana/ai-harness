@@ -18,3 +18,11 @@
   para a continuação da U5.
 - APV-03 (outra spec/alvo), APV-06 (nonce oneShot reusado), APV-08 (chave fora
   do allowed_signers), APV-10 (TTY fabricado) não testados nesta rodada.
+
+## Integracao no gate + CLI (continuacao)
+- Verificado: CodeGateCheck G1 exige registro assinado; T-GAP-14 invertido
+  (frontmatter forjado recusa); check-spec cria o registro assinado (temp HOME).
+- CLI ai ops approval init|grant|revoke|list criado; glossario atualizado (check-cli ok, 71 comandos).
+- NAO VERIFICADO: wiring de spec-commands/plan-commands (o `ai spec approve` ainda
+  nao chama ApprovalService.sign automaticamente); AuthorizationFile escopos assinados;
+  APV-03/06/08/10/11.

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { parseTaskPlan, evaluatePlanRisk } from './TaskPlan.js';
 import { readSpecDocument, type SpecDocument } from './SpecDocument.js';
 import { harnessSpecDir, harnessSpecDirRel } from './SpecPaths.js';
+import * as ApprovalService from '../security/ApprovalService.js';
 
 /**
  * O que precisa estar aprovado para o código começar.
@@ -36,6 +37,19 @@ export function checkCodeGates(cwd: string, specId: string): CodeGateResult {
   }
 
   const spec = readSpecDocument(path.join(dir, pasta));
+
+  // PHASE-01B U5 (D2, AUD-001): G1 exige REGISTRO ASSINADO válido (Ed25519) para
+  // o sha atual dos critérios. O frontmatter abaixo continua sendo conferido para
+  // leitura humana, mas a FONTE da decisão é a assinatura.
+  let registrado = false;
+  try {
+    registrado = ApprovalService.verify(cwd, 'spec', specId, spec.sha).ok;
+  } catch {
+    registrado = false;
+  }
+  if (!registrado) {
+    motivos.push(`G1: sem aprovação assinada válida para ${specId} (rode \`ai spec approve ${specId}\` no terminal)`);
+  }
 
   if (spec.front.estado !== 'aprovado') {
     motivos.push(`G1: estado "${spec.front.estado ?? 'skeleton'}" — rode \`ai spec approve ${specId}\``);

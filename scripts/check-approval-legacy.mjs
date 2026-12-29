@@ -38,7 +38,9 @@ const dir = mkdtempSync(path.join(tmpdir(), 'harness-approval-'));
   writeFileSync(path.join(specDir, 'requisito.md'), requisito, 'utf8');
 
   const gates = checkCodeGates(dir, specId);
-  c.legacy('AUD-001', 'approval: frontmatter forjado (estado+sha) libera G1', gates.ok === true, gates.motivos.join(' | '));
+  // PHASE-01B U5 (D2, AUD-001 invertido): frontmatter forjado NÃO libera mais o G1
+  // (sem registro assinado válido do ApprovalService).
+  c.ok('approval: frontmatter forjado (estado+sha) NÃO libera G1 (invertido)', gates.ok === false, gates.motivos.join(' | '));
 }
 
 // ── T-GAP-15 (INVERTIDO na U1): specApproved NÃO concede remote-write ──────

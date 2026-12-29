@@ -11,3 +11,9 @@ Novo `src/security/ApprovalService.ts`: `initKeys` (ssh-keygen ed25519),
 `buildPayload` (payload canônico, nonce/validade), `sign` (ssh-keygen -Y sign;
 recusa em HARNESS_SANDBOX=1), `verify` (assinatura + target + criteriaSha +
 validade + revogação), `revoke`. `check-approval-service` no `check:all`.
+
+Integracao no gate + CLI (continuacao da U5):
+- CodeGateCheck: G1 exige ApprovalService.verify(kind:'spec', id, criteriaSha).
+- check-approval-legacy: T-GAP-14 INVERTIDO (frontmatter forjado NAO libera G1).
+- check-spec: cria registro assinado (HARNESS_HOME temporario) p/ o gate passar.
+- CLI ai ops approval init|grant|revoke|list (src/cli/approval-commands.ts) + glossario.
