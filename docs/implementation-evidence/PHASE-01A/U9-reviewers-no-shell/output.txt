@@ -1,0 +1,30 @@
+  ok   agentes gerados -> check passa
+  ok   AUD-002 spec: tools inclui subagent
+  ok   AUD-002 spec: availableAgents tem context-gatherer
+  ok   AUD-002 spec: availableAgents tem risk-analyst
+  ok   AUD-002 spec: availableAgents tem test-engineer
+  ok   AUD-002 especialista context-gatherer.json existe na raiz
+  ok   AUD-002 especialista risk-analyst.json existe na raiz
+  ok   AUD-002 especialista test-engineer.json existe na raiz
+  ok   U9 (H10): context-gatherer NÃO tem shell
+  ok   U9 (H10): risk-analyst NÃO tem shell
+  ok   U9: test-engineer mantém shell (testa)
+  ok   AUD-002 debrief (sem specialists): NÃO ganha subagent
+  ok   AUD-007 code (com specialists): ganha subagent
+  ok   AUD-002 mutação: agente de etapa sem subagent reprova o check
+  ok   AUD-002 restaurado -> check passa
+  ok   agente em auto reprova (exit 1)
+  ok   etapa sem agente reprova
+  ok   orquestrador sem subagent reprova
+  ok   restaurado -> check passa de novo
+  ok   MCP: sem `mcpServers`, nenhum agente ganha @servidor (comportamento anterior)
+  ok   MCP: orquestrador recebe @azure-devops e @azure-devops-cni, sem duplicar
+  ok   MCP: agente de etapa mantém subagent e ganha @servidor
+  ok   MCP: especialista do fan-out não ganha MCP (continua read/shell)
+  ok   MCP por etapa: lista vazia em `code` remove o MCP global
+  ok   MCP por etapa: `qa` troca a lista global por @playwright
+  ok   MCP por etapa: etapa sem override herda a lista global
+  ok   MCP: agentes com @servidor passam no check-agents
+
+check-kiro-agents: tudo ok
+final exit=0

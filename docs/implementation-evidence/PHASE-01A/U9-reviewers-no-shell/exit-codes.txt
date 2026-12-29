@@ -1,0 +1,1 @@
+check-kiro-agents (ampliado U9): exit=0

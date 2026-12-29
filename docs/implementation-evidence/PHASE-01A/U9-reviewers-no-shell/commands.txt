@@ -1,0 +1,15 @@
+# U9 (PHASE-01A) — revisores do chat sem shell (H10, D12-chat): comandos
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm run build
+node scripts/check-kiro-agents.mjs   # ampliado: H10 sem shell
+```
+
+Mudança:
+- `KiroAgentSync.specialistFiles`: os 5 agentes de H10 (`adr-reviewer`,
+  `architecture-reviewer`, `estimation-analyst`, `risk-analyst`,
+  `context-gatherer`) usam `tools: ['read']` (sem `shell`); os demais mantêm
+  `['read','shell']` (ex.: `test-engineer`).
+- `check-kiro-agents` ampliado: H10 sem shell + test-engineer mantém shell.

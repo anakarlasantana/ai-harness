@@ -81,6 +81,15 @@ ok('AUD-002 spec: availableAgents tem test-engineer', specAv.includes('test-engi
 for (const g of ['context-gatherer', 'risk-analyst', 'test-engineer']) {
   ok(`AUD-002 especialista ${g}.json existe na raiz`, readFileSync(path.join(dir, `${g}.json`), 'utf8').length > 0);
 }
+// PHASE-01A U9 (H10, D12-chat): os agentes só-leitura perdem o `shell`.
+for (const g of ['context-gatherer', 'risk-analyst']) {
+  const ag = JSON.parse(readFileSync(path.join(dir, `${g}.json`), 'utf8'));
+  ok(`U9 (H10): ${g} NÃO tem shell`, !(ag.tools || []).includes('shell'), JSON.stringify(ag.tools));
+}
+{
+  const te = JSON.parse(readFileSync(path.join(dir, 'test-engineer.json'), 'utf8'));
+  ok('U9: test-engineer mantém shell (testa)', (te.tools || []).includes('shell'), JSON.stringify(te.tools));
+}
 const debAgent = JSON.parse(readFileSync(path.join(dir, 'harness-debrief.json'), 'utf8'));
 ok('AUD-002 debrief (sem specialists): NÃO ganha subagent', !(debAgent.tools || []).includes('subagent'), JSON.stringify(debAgent.tools));
 const codeAgent = JSON.parse(readFileSync(path.join(dir, 'harness-code.json'), 'utf8'));

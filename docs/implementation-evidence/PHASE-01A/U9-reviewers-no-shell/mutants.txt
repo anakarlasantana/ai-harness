@@ -1,0 +1,3 @@
+Mutação | Check | Resultado
+--- | --- | ---
+devolver `shell` aos agentes de H10 (remover SEM_SHELL) | check-kiro-agents | exit=1 — "context-gatherer NÃO tem shell"

@@ -203,12 +203,15 @@ export class KiroAgentSync {
 
   /** Arquivos de agente para cada especialista da etapa (na raiz, nome = persona). */
   private specialistFiles(stage: StageName, role: AgentRoleConfig): KiroAgentFile[] {
+    // PHASE-01A U9 (H10, D12-chat): agentes só-leitura sem teste perdem o `shell`.
+    const SEM_SHELL = new Set(['adr-reviewer', 'architecture-reviewer', 'estimation-analyst', 'risk-analyst', 'context-gatherer']);
     const recorrentes = this.specialistNames(stage, role);
     if (recorrentes.length === 0) return [];
 
     return recorrentes.map((persona) => {
       const cfg = (role.specialists ?? []).find((s) => s.agent === persona);
       const model = cfg?.model ?? (role.model as string);
+      const tools = SEM_SHELL.has(persona) ? ['read'] : ['read', 'shell'];
       return {
         name: persona,
         stage,
@@ -224,7 +227,7 @@ export class KiroAgentSync {
           model,
           effort: cfg?.effort ?? (cfg?.tier === 'fast' ? 'low' : 'high'),
           includeMcpJson: true,
-          tools: ['read', 'shell'],
+          tools,
           resources: this.resourcesFor(),
           welcomeMessage: `Especialista ${persona} (${model}) — etapa ${stage}.`,
         },
