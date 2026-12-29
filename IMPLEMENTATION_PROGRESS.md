@@ -22,7 +22,7 @@
 | Etapa | Estado | Depende de | Bloqueios (perguntas H) | Spec |
 | :--- | :--- | :--- | :--- | :--- |
 | PHASE-00 | `PASSED` | — | H8 ✓ (c8), H9 (adiada p/ FINAL) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-00-BASELINE.md` |
-| PHASE-01A | `TESTING` | PHASE-00 (`PASSED`) | H3 ✓, H4 ✓, H10 ✓, H11 ✓, H12 ✓, H13 ✓ | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01A-SECURITY-CORE.md` |
+| PHASE-01A | `PASSED` | PHASE-00 (`PASSED`) | H3 ✓, H4 ✓, H10 ✓, H11 ✓, H12 ✓, H13 ✓ | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01A-SECURITY-CORE.md` |
 | PHASE-01B | `NOT_STARTED` | PHASE-01A | H1, H2, H14; H6 (parcial) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01B-SANDBOX-APPROVAL.md` |
 | PHASE-01C | `NOT_STARTED` | PHASE-01A (não em paralelo com a 1B) | H5 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01C-DEPENDENCIES.md` |
 | PHASE-02 | `NOT_STARTED` | PHASE-01B, PHASE-01C | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-02-TOOL-RUNTIME.md` |
@@ -91,6 +91,7 @@
 | Etapa | Decisão (`PASSED`/`FAILED`) | Responsável | Data | Comentário | `gate.md` |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | PHASE-00 | **PASSED** | Ana Karla Santana | 29/12/2026 | aprovada no chat; `check:mutation` registrado como pendência fora do escopo (script desatualizado) | `docs/implementation-evidence/PHASE-00/gate.md` |
+| PHASE-01A | **PASSED** | Ana Karla Santana | 29/12/2026 | aprovada no chat; 10 unidades; 91 `tudo ok`; aplica mudanças no alvo IN (context.json/mcp.json/sync-agents) autorizadas | `docs/implementation-evidence/PHASE-01A/gate.md` |
 
 ## 6. Testes por etapa
 

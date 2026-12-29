@@ -23,3 +23,23 @@
 - Motivo: a contagem do `AGENTS.md` já estava divergente do `check:all` real (~87 comandos; 72 scripts imprimem "tudo ok") **antes** desta sessão. Ajustar só o número sem reconciliar a lista inteira seria uma edição parcial e enganosa.
 - Decisão registrada: a reconciliação completa da lista/contagem do `AGENTS.md` é tarefa de governança a tratar no gate da fase, não silenciosamente na U1.
 
+## 2026-12-29 18:20 — PHASE-01A: mudanças no alvo IN (autorizadas)
+- Autorizado pelo responsável ao aprovar a 1A. Backups datados criados:
+  - `IN/.harness/context.json.bak-01a-20261229`
+  - `IN/.kiro/agents.bak-01a-20261229/`
+  - `~/.kiro/settings/mcp.json.bak-01a-20261229`
+- `IN/.harness/context.json`: `mcpServers.playwright` fixado em
+  `@playwright/mcp@0.0.88` + `tools` (D5/H4: read/interact + deny de
+  `browser_run_code_unsafe`/`browser_evaluate`/`browser_file_upload`;
+  `browser_navigate` restrito a localhost/127.0.0.1). `mcpTools.e2e` corrigido
+  para nomes reais (`playwright.browser_navigate`, `playwright.browser_take_screenshot`).
+- `ai ops kiro sync-agents --emit` no IN: os 5 agentes de H10
+  (context-gatherer, architecture-reviewer, risk-analyst, adr-reviewer,
+  estimation-analyst) agora SEM `shell`; `test-engineer` mantém.
+- `~/.kiro/settings/mcp.json`: `@playwright/mcp@0.0.88` (era `@latest`);
+  removidos `browser_evaluate` e `browser_run_code` do `autoApprove`.
+- `ai ops umbrella check` no IN: ✓ (32 arquivos).
+- NÃO aplicado: bloco `security` (commands/credentials/failMode) no context.json
+  do IN — depende de decisão conjunta sobre quais variáveis de credencial o IN tem.
+
+

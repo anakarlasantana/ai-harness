@@ -55,7 +55,7 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Verdict (`PASSED`/`FAILED`) | _(a preencher pelo responsável)_ |
-| Responsável | |
-| Data | |
-| Comentário | |
+| Verdict (`PASSED`/`FAILED`) | **PASSED** |
+| Responsável | Ana Karla Santana |
+| Data | 29/12/2026 |
+| Comentário | Aprovada no chat. 10 unidades (U1–U10) commitadas; `npm run check` 91 `tudo ok`; `coverage:ratchet` ok. Mudanças no alvo IN autorizadas (context.json, mcp.json, sync-agents). |
