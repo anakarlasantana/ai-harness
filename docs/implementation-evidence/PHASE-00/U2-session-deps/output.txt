@@ -1,0 +1,37 @@
+› Stage "review" · task "u2-review" · provider "fake" · model "default"
+
+fim do roteiro
+
+--- Relatórios dos especialistas ---
+### security-auditor
+resultado de review
+
+### architecture-reviewer
+fim do roteiro
+
+✓ Concluído: stage=review iterações=1 toolCalls=0
+  ok   runStageForTest(review): grava status
+  ok   runStageForTest(review): grava executionTrace
+  ok   runStageForTest(review): grava cost
+› Stage "code" · task "u2-code" · provider "fake" · model "default"
+
+fim do roteiro
+
+--- Relatórios dos especialistas ---
+### test-engineer
+resultado de code
+
+### code-reviewer
+fim do roteiro
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+  ok   runStageForTest(code): grava status
+  ok   runStageForTest(code): grava executionTrace
+  ok   runStageForTest(code): grava cost
+  ok   check estático: factory é acessada via `deps.providerFactory`
+  ok   check estático: nenhuma variável de ambiente escolhe a factory
+  ok   check estático: nenhuma flag da CLI escolhe a factory
+  ok   check estático: o módulo não importa/instancia `FakeProvider`
+  ok   check estático: a factory não é lida do contrato (config)
+check-session-deps: tudo ok
+final exit=0

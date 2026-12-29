@@ -1,0 +1,21 @@
+# U2 — injeção por código (SessionDeps) + check-session-deps: comandos
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+# positivo
+npm run build                       # gera dist com runStageForTest/SessionDeps
+npm run typecheck
+node scripts/check-session-deps.mjs # integration review+code + static check
+npm run check:session-deps
+
+# mutação negativa (remover a injeção deps.providerFactory no fonte)
+#   → check estático "factory é acessada via deps.providerFactory" reprova (exit=1)
+#   aplicada com backup em /tmp/command-registry.orig.ts e restaurada em seguida
+```
+
+Mutação realizada sem alterar o repositório de forma permanente:
+- backup do original em `/tmp/command-registry.orig.ts`;
+- remoção do uso `deps.providerFactory` (resta só a declaração inerte do tipo);
+- `node scripts/check-session-deps.mjs` → exit=1;
+- restauração do original + `npm run build`.

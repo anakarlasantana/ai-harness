@@ -61,6 +61,8 @@
 | 29/12/2026 | PHASE-00 U1 | `node scripts/check-fakes.mjs` e `npm run check:fakes` | 24 `ok`, exit=0 | `docs/implementation-evidence/PHASE-00/U1-fakes/output.txt` |
 | 29/12/2026 | PHASE-00 U1 | mutação negativa (remover `clearTimeout`) | reproduz: exit=1 | `docs/implementation-evidence/PHASE-00/U1-fakes/mutants.txt` |
 | 29/12/2026 | PHASE-00 U1 | mutação negativa (4 mutantes reaplicados) | 4/4 reprovam: exit=1 | `docs/implementation-evidence/PHASE-00/U1-fakes/mutants.txt` |
+| 29/12/2026 | PHASE-00 U2 | `node scripts/check-session-deps.mjs` | 11 `ok`, exit=0 (review+code gravam status/trace/cost + checks estáticos) | `docs/implementation-evidence/PHASE-00/U2-session-deps/output.txt` |
+| 29/12/2026 | PHASE-00 U2 | mutação negativa (remover `deps.providerFactory`) | reprova: exit=1 | `docs/implementation-evidence/PHASE-00/U2-session-deps/mutants.txt` |
 
 ## 5. Gates aprovados
 
@@ -73,6 +75,7 @@
 | Etapa | Executados | Aprovados | Reprovados | Mutantes reprovados / total | Observação |
 | :--- | ---: | ---: | ---: | :--- | :--- |
 | PHASE-00 U1 | `check-fakes` (24 `ok`) | 24 | 0 | 4/4 | 4 mutantes reaplicados: erro do roteiro, registro MCP, isError, clearTimeout |
+| PHASE-00 U2 | `check-session-deps` (11 `ok`) | 11 | 0 | 1/1 | mutante remove `deps.providerFactory` → check estático reprova |
 
 ## 7. Riscos conhecidos
 

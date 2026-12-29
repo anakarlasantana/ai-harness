@@ -1,0 +1,8 @@
+Mutação | Resultado | Observação
+--- | --- | ---
+remover `deps.providerFactory ? deps.providerFactory(env, stage) :` (volta a só `createProvider`) | exit=1 (reprova) | "check estático: factory é acessada via `deps.providerFactory`"
+
+Nota: a mutação deixa a declaração do tipo `providerFactory?` (inerte) e remove o USO.
+O check estático (lê o fonte) reprova porque `deps.providerFactory` some. O integration
+test continua usando o `dist` anterior (não recompilado na mutação), o que é intencional:
+a detecção da regressão vem do check estático, que é o ponto que a mutação atinge.

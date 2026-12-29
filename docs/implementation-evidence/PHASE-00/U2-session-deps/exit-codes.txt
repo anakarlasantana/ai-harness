@@ -1,0 +1,2 @@
+check-session-deps (original): exit=0
+check-session-deps (mutante, sem deps.providerFactory): exit=1

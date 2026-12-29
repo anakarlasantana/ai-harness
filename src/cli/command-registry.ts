@@ -89,6 +89,20 @@ export interface CommonFlags {
   evidence?: string[];
 }
 
+/**
+ * U2 (PHASE-00): ponto de injeção POR CÓDIGO — nenhuma flag, variável de
+ * ambiente nem campo de contrato escolhe o dublê. Só quem importa este módulo
+ * (os checks) passa `deps`. Na CLI, `deps` é sempre `{}` e nada muda.
+ */
+export interface SessionDeps {
+  /** Substitui a criação do provedor (ex.: `FakeProvider` nos checks). */
+  providerFactory?: (env: AppEnv, stage: StageName) => LLMProvider;
+  /** Substitui a criação do `McpManager` (sem a tool nativa `repo_map`). */
+  mcpManagerFactory?: (registry: McpRegistry) => McpManager;
+  /** Relógio injetado para determinismo (custos/janelas). Padrão: `new Date()`. */
+  now?: () => Date;
+}
+
 interface Session {
   env: AppEnv;
   local: ReturnType<typeof LocalContextLoader.load>;
@@ -96,20 +110,24 @@ interface Session {
   assembler: ContextAssembler;
   provider: LLMProvider;
   registry: McpRegistry;
+  deps: SessionDeps;
 }
 
-function buildSession(env: AppEnv, flags: CommonFlags, stage: StageName): Session {
+function buildSession(env: AppEnv, flags: CommonFlags, stage: StageName, deps: SessionDeps = {}): Session {
   const local = LocalContextLoader.load(env.cwd);
   const fromContext = localProvider(local);
   // One provider per app; the model varies per stage. `auto` in context.json
-  // means "infer the wire format from the configured endpoint".
-  const provider = createProvider(env, {
-    override: flags.provider,
-    fromLocalContext:
-      fromContext && fromContext !== 'auto'
-        ? fromContext
-        : resolveStageProvider(stage, local.config, env),
-  });
+  // means "infer the wire format from the configured endpoint". Só a fábrica
+  // injetada (código) substitui isto; nunca flag/env/contrato.
+  const provider = deps.providerFactory
+    ? deps.providerFactory(env, stage)
+    : createProvider(env, {
+        override: flags.provider,
+        fromLocalContext:
+          fromContext && fromContext !== 'auto'
+            ? fromContext
+            : resolveStageProvider(stage, local.config, env),
+      });
   const assembler = new ContextAssembler({ templatesPath: flags.templates, local });
   const memory = new ExecutionMemory(env.cwd);
   const registry = McpRegistry.load({
@@ -117,7 +135,7 @@ function buildSession(env: AppEnv, flags: CommonFlags, stage: StageName): Sessio
     fromKiro: flags.mcpFromKiro,
     localServers: local.config.mcpServers,
   });
-  return { env, local, memory, assembler, provider, registry };
+  return { env, local, memory, assembler, provider, registry, deps };
 }
 
 
@@ -127,7 +145,9 @@ function buildSession(env: AppEnv, flags: CommonFlags, stage: StageName): Sessio
  * chamada) e responde "onde olhar" antes de o modelo ler arquivos.
  */
 function createMcpManager(session: Session): McpManager {
-  const mcp = new McpManager(session.registry);
+  const mcp = session.deps.mcpManagerFactory
+    ? session.deps.mcpManagerFactory(session.registry)
+    : new McpManager(session.registry);
   mcp.registerNativeTool(REPO_MAP_TOOL, async (args) => {
     const map = RepoIndex.readOrRefresh(session.env.cwd);
     const area = typeof args.area === 'string' ? args.area : undefined;
@@ -248,6 +268,8 @@ interface RunStageArgs {
   contextExtra?: string;
   /** OFF-003: chamado com o texto final (antes do output) — ex.: gravar `## Abordagem`. */
   onResult?: (text: string) => void;
+  /** U2 (PHASE-00): injeção por código para os checks. Ausente na CLI → `{}`. */
+  deps?: SessionDeps;
 }
 
 /**
@@ -349,7 +371,8 @@ function stageUsesRepoMap(stage: StageName): boolean {
 
 async function runStage(args: RunStageArgs): Promise<void> {
   const { env, flags, stage, taskId, userText } = args;
-  const session = buildSession(env, flags, stage);
+  const session = buildSession(env, flags, stage, args.deps ?? {});
+  const now = session.deps.now ?? (() => new Date());
 
   // In dry-run we don't need a persisted task; fall back to a synthetic one.
   let task: ExecutionRecord;
@@ -467,7 +490,7 @@ async function runStage(args: RunStageArgs): Promise<void> {
     traceId: flags.spec ?? taskId,
   };
 
-  const inicioEtapa = new Date().toISOString();
+  const inicioEtapa = now().toISOString();
 
   // MON-004: transição de etapa — a persona "sai" da sala anterior e "entra"
   // na sala desta etapa. Emitido no EventBus (mesmo JSONL do monitor) para o
@@ -504,7 +527,7 @@ async function runStage(args: RunStageArgs): Promise<void> {
     throw err;
   }
   emitStage(result.hitIterationCap ? 'blocked' : 'done');
-  const fimEtapa = new Date().toISOString();
+  const fimEtapa = now().toISOString();
 
   // MON-001: janela da etapa em `windows.json` → `ai ops cost --kiro` atribui o
   // crédito à etapa/persona (em vez de cair em `nao-atribuido`).
@@ -533,7 +556,7 @@ async function runStage(args: RunStageArgs): Promise<void> {
     effort: effort ?? alocado.effort,
     credits: creditFor(model ?? alocado.model, session.local.config.agents?.credits as Record<string, number>),
     units: 1,
-    at: new Date().toISOString(),
+    at: now().toISOString(),
   });
 
   // OFF-003: o resultado vai para o artefato da spec (ex.: `## Abordagem` no requisito).
@@ -1160,4 +1183,13 @@ export function gravarAbordagemNaSpec(
   } catch {
     // spec ausente/sem permissão: o rascunho segue só na saída do comando
   }
+}
+
+/**
+ * U2 (PHASE-00): reexporta `runStage` para os checks, SEM expor flag/env/contrato.
+ * É o único ponto pelo qual um teste injeta `deps` (`FakeProvider`, fábrica de
+ * MCP, relógio). A CLI continua usando `runStage` internamente, com `deps = {}`.
+ */
+export async function runStageForTest(args: RunStageArgs): Promise<void> {
+  await runStage(args);
 }
