@@ -13,7 +13,7 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Etapa atual | PHASE-00 `PASSED` (29/12/2026). Próxima candidata: PHASE-01A (bloqueada por H3, H4, H10, H11, H12, H13). |
+| Etapa atual | PHASE-00 `PASSED` (29/12/2026). Próxima candidata: PHASE-01A (`READY`, H3–H13 respondidas). |
 | Próxima etapa candidata | PHASE-01A |
 | Commit base do harness | `2906edb` |
 
@@ -22,7 +22,7 @@
 | Etapa | Estado | Depende de | Bloqueios (perguntas H) | Spec |
 | :--- | :--- | :--- | :--- | :--- |
 | PHASE-00 | `PASSED` | — | H8 ✓ (c8), H9 (adiada p/ FINAL) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-00-BASELINE.md` |
-| PHASE-01A | `NOT_STARTED` | PHASE-00 | H3, H4, H10, H11, H12, H13 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01A-SECURITY-CORE.md` |
+| PHASE-01A | `READY` | PHASE-00 (`PASSED`) | H3 ✓, H4 ✓, H10 ✓, H11 ✓, H12 ✓, H13 ✓ | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01A-SECURITY-CORE.md` |
 | PHASE-01B | `NOT_STARTED` | PHASE-01A | H1, H2, H14; H6 (parcial) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01B-SANDBOX-APPROVAL.md` |
 | PHASE-01C | `NOT_STARTED` | PHASE-01A (não em paralelo com a 1B) | H5 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01C-DEPENDENCIES.md` |
 | PHASE-02 | `NOT_STARTED` | PHASE-01B, PHASE-01C | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-02-TOOL-RUNTIME.md` |
@@ -39,17 +39,17 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | H1 | Tipo de chave de aprovação | 1B U5 | `ed25519` com senha · `ed25519-sk` · os dois por escopo | | |
 | H2 | Rede do host para MCP e Kiro até o proxy | 1B U2 | aceitar com risco registrado · exigir o proxy antes | | |
-| H3 | `approval.grantsScopes` junto da spec | 1A U1 | sim (explícito e assinado) · não (só frase e registro) | | |
-| H4 | Lista do Playwright e hosts do `browser_navigate` | 1A U3 | lista da validação D5 · ajustada | | |
+| H3 | `approval.grantsScopes` junto da spec | 1A U1 | sim (explícito e assinado) · não (só frase e registro) | **não (só frase + registro assinado)** — D3 recomenda remover a concessão; escopo operacional só por frase/registro | 29/12/2026 |
+| H4 | Lista do Playwright e hosts do `browser_navigate` | 1A U3 | lista da validação D5 · ajustada | **lista da validação D5** — `read`+`interact` propostas; negar `run_code_unsafe`/`evaluate`/`file_upload`; `browser_navigate` restrito a `localhost`/homologação | 29/12/2026 |
 | H5 | SDK `openai` | 1C passo 2 | remover (só `fetch`) · atualizar a versão maior | | |
 | H6 | Lançador do chat no IN | 1B U7 | recomendado · obrigatório para escrita (a partir de quando) | | |
 | H7 | Padrões de `agents.limits` | 4 U2 | valores a definir (`maxDepth`, `maxAgents`, `maxParallel`, orçamento) | | |
 | H8 | Relatório de cobertura | 0 U5 | `c8` devDependency · script próprio | **`c8` devDependency** (alternativa A) | 29/12/2026 |
 | H9 | Demandas reais e anonimização | 0 U7, FINAL | lista de 6 demandas · adiar para a FINAL | **adiada para a FINAL** (U7 entregue só com o sintético S1–S6) | 29/12/2026 |
-| H10 | Agentes do chat sem `shell` já | 1A U9 | lista sugerida na validação D12 · ajustada | | |
-| H11 | Remover `docker`/`node`/`python` genéricos do `execSafe` | 1A U5 | sim · manter com escopo (não recomendado) | | |
-| H12 | Restringir o `KIRO_CLI_BIN` | 1A U8 | lista `trustedBinaries` · só o `PATH` padrão | | |
-| H13 | Fixar a versão do Playwright no `~/.kiro/settings/mcp.json` | 1A U3 (alvo) | sim · não (registrar o risco) | | |
+| H10 | Agentes do chat sem `shell` já | 1A U9 | lista sugerida na validação D12 · ajustada | **lista da validação D12** — só-leitura sem teste: `adr-reviewer`, `architecture-reviewer`, `estimation-analyst`, `risk-analyst`, `context-gatherer` | 29/12/2026 |
+| H11 | Remover `docker`/`node`/`python` genéricos do `execSafe` | 1A U5 | sim · manter com escopo (não recomendado) | **sim (remover)** — comandos só via `security.commands` declarados; `docker` nunca volta | 29/12/2026 |
+| H12 | Restringir o `KIRO_CLI_BIN` | 1A U8 | lista `trustedBinaries` · só o `PATH` padrão | **lista `trustedBinaries`** — caminho em `security.trustedBinaries.kiro` ou o padrão do PATH | 29/12/2026 |
+| H13 | Fixar a versão do Playwright no `~/.kiro/settings/mcp.json` | 1A U3 (alvo) | sim · não (registrar o risco) | **sim (fixar)** — `@playwright/mcp@0.0.88`; requer autorização por ser arquivo pessoal | 29/12/2026 |
 | H14 | Reaprovação em lote das specs do IN | 1B U6 | reaprovar · marcar como legado | | |
 
 ## 4. Execuções e evidências
