@@ -1,0 +1,13 @@
+# U5 (PHASE-01B) — ApprovalService (Ed25519) — núcleo
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm run build
+node scripts/check-approval-service.mjs   # APV-01/02/04/05/07/09
+```
+
+Novo `src/security/ApprovalService.ts`: `initKeys` (ssh-keygen ed25519),
+`buildPayload` (payload canônico, nonce/validade), `sign` (ssh-keygen -Y sign;
+recusa em HARNESS_SANDBOX=1), `verify` (assinatura + target + criteriaSha +
+validade + revogação), `revoke`. `check-approval-service` no `check:all`.

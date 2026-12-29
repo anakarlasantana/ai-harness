@@ -1,0 +1,11 @@
+  ok   initKeys gera chave + allowed_signers
+  ok   APV-01: assinatura gravada
+  ok   APV-01: verify valido libera
+  ok   APV-02: spec sem registro assinado e recusada
+  ok   APV-04: criteriaSha diferente e recusado
+  ok   APV-05: assinatura expirada e recusada
+  ok   APV-07a: antes de revogar, verify libera
+  ok   APV-07b: depois de revogar, verify recusa
+  ok   APV-09: sign recusa dentro do sandbox (HARNESS_SANDBOX=1)
+check-approval-service: tudo ok
+final exit=0
