@@ -1,0 +1,30 @@
+=== check-security-policy ===
+  ok   ausência: política vazia, 0 problema
+  ok   contrato válido passa
+  ok   campo desconhecido reprova (strict)
+  ok   argv vazio reprova
+  ok   failModeFor default closed
+  ok   failModeFor respeita open
+check-security-policy: tudo ok
+
+=== check-redactor ===
+  ok   redigiu sk-
+  ok   redigiu ghp_
+  ok   redigiu github_pat_
+  ok   redigiu jwt
+  ok   redigiu bearer
+  ok   redigiu akia
+  ok   redigiu slack
+  ok   redigiu url
+  ok   texto comum preservado
+  ok   redactSecrets redige valor de variável marcada
+  ok   variável não marcada preservada
+check-redactor: tudo ok
+
+=== check-audit-log ===
+  ok   cadeia íntegra: 0 problema
+  ok   linha removida detectada (prevHash quebra)
+  ok   linha alterada detectada (hash não confere)
+check-audit-log: tudo ok
+
+final exit=0

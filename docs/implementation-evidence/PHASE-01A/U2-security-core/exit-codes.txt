@@ -1,0 +1,4 @@
+check-security-policy: exit=0
+check-redactor: exit=0
+check-audit-log: exit=0
+mutante (remover padrao sk-): exit=1

@@ -1,0 +1,7 @@
+Mutação | Check | Resultado
+--- | --- | ---
+remover o padrão `sk-` de `PADROES` | check-redactor | exit=1 — "redigiu sk-"
+
+`check-security-policy` e `check-audit-log` têm a mutação nativa nas próprias
+asserções negativas: campo desconhecido/enum inválido reprova (policy); linha
+removida e linha alterada são detectadas pelo `verifyAuditFile` (audit-log).

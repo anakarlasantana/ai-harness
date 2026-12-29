@@ -22,7 +22,7 @@
 | Etapa | Estado | Depende de | Bloqueios (perguntas H) | Spec |
 | :--- | :--- | :--- | :--- | :--- |
 | PHASE-00 | `PASSED` | — | H8 ✓ (c8), H9 (adiada p/ FINAL) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-00-BASELINE.md` |
-| PHASE-01A | `READY` | PHASE-00 (`PASSED`) | H3 ✓, H4 ✓, H10 ✓, H11 ✓, H12 ✓, H13 ✓ | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01A-SECURITY-CORE.md` |
+| PHASE-01A | `IN_PROGRESS` | PHASE-00 (`PASSED`) | H3 ✓, H4 ✓, H10 ✓, H11 ✓, H12 ✓, H13 ✓ | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01A-SECURITY-CORE.md` |
 | PHASE-01B | `NOT_STARTED` | PHASE-01A | H1, H2, H14; H6 (parcial) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01B-SANDBOX-APPROVAL.md` |
 | PHASE-01C | `NOT_STARTED` | PHASE-01A (não em paralelo com a 1B) | H5 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01C-DEPENDENCIES.md` |
 | PHASE-02 | `NOT_STARTED` | PHASE-01B, PHASE-01C | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-02-TOOL-RUNTIME.md` |
@@ -73,6 +73,8 @@
 | 29/12/2026 | PHASE-00 U6 | mutação negativa (janela no-op + exclusão de ID) | 2/2 reprovam: exit=1 | `docs/implementation-evidence/PHASE-00/U6-cost-attribution/mutants.txt` |
 | 29/12/2026 | PHASE-00 U7 | linha de base sintética (S1–S6, 5 execuções) | baseline.md gerado; H9 adiada p/ FINAL | `docs/implementation-evidence/PHASE-00/baseline.md` |
 | 29/12/2026 | PHASE-00 U8 | lacunas restantes (hook-adapter-timeout + approval-legacy) | 2 checks @legacy verdes (5 @legacy) | `docs/implementation-evidence/PHASE-00/U8-legacy-gaps/output.txt` |
+| 29/12/2026 | PHASE-01A U2 | PolicyStore + Redactor + AuditLog | 3 checks novos verdes | `docs/implementation-evidence/PHASE-01A/U2-security-core/output.txt` |
+| 29/12/2026 | PHASE-01A U2 | mutação negativa (remover padrão `sk-`) | reprova: exit=1 | `docs/implementation-evidence/PHASE-01A/U2-security-core/mutants.txt` |
 
 ## 5. Gates aprovados
 
@@ -91,6 +93,7 @@
 | PHASE-00 U5 | cobertura + catraca | 11 módulos-alvo | 0 | 1/1 | mutante esvazia check → cobertura cai e catraca reprova |
 | PHASE-00 U6 | atribuição de custo | check-kiro-usage ampliado | 0 | 2/2 | janela no-op e exclusão de ID reprovam |
 | PHASE-00 U8 | lacunas restantes | 2 checks @legacy | 0 | — | @legacy (a inversão é a evidência da correção) |
+| PHASE-01A U2 | PolicyStore + Redactor + AuditLog | 3 checks | 0 | 1/1 | remover padrão sk- reprova; policy/audit têm mutação nativa nas asserções |
 
 ## 7. Riscos conhecidos
 

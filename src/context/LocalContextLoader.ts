@@ -47,6 +47,17 @@ const LocalConfigSchema = z.object({
       excludeIds: z.array(z.string()).optional(),
     })
     .optional(),
+  /** PHASE-01A U2: política de segurança do alvo (PolicyStore). Campos opcionais. */
+  security: z
+    .object({
+      commands: z.record(z.string(), z.object({ argv: z.array(z.string().min(1)).min(1) })).optional(),
+      credentials: z.record(z.string(), z.array(z.string())).optional(),
+      baseEnv: z.array(z.string()).optional(),
+      failMode: z.record(z.enum(['remote-write', 'destructive', 'exec', 'read']), z.enum(['closed', 'open'])).optional(),
+      trustedBinaries: z.record(z.string(), z.array(z.string())).optional(),
+    })
+    .strict()
+    .optional(),
   /**
    * CLN-001: `providerId` do Cline por etapa (ex.: { spec: "anthropic",
    * code: "openai-compatible" }). É o nome que o Cline conhece

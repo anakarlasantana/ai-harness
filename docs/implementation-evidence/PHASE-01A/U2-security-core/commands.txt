@@ -1,0 +1,19 @@
+# U2 (PHASE-01A) — PolicyStore + Redactor + AuditLog: comandos
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm run build
+node scripts/check-security-policy.mjs
+node scripts/check-redactor.mjs
+node scripts/check-audit-log.mjs
+
+# mutação negativa: remover o padrão `sk-` do Redactor → "redigiu sk-" reprova
+```
+
+Novos arquivos `src/security/`:
+- `PolicyStore.ts` — schema `security` (zod `.strict()`), `loadPolicy`, `failModeFor`.
+- `Redactor.ts` — `redact` (padrões sk/ghp/github_pat/jwt/bearer/akia/slack/url) + `redactSecrets`.
+- `AuditLog.ts` — `appendAudit` (prevHash encadeado), `verifyAuditFile`, rotação diária.
+
+`LocalContextLoader.ts` ganhou o campo opcional `security` (mesmos subcampos).
