@@ -1,0 +1,15 @@
+# U8 (PHASE-01A) — KIRO_CLI_BIN restrito (H12, D4): comandos
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm run build
+node scripts/check-kiro-provider.mjs   # testes U6/U8 + 1 @legacy spawnSync
+```
+
+Mudança:
+- `KiroProvider` constructor: `KIRO_CLI_BIN` só é aceito se estiver em
+  `security.trustedBinaries.kiro` do contrato do alvo (`env.cwd`); fora disso,
+  RECUSA (lança). Sem `KIRO_CLI_BIN`, segue o PATH (CANDIDATE_BINARIES).
+- `check-kiro-provider`: `envCom` cria contrato com o bin confiável + teste
+  "KIRO_CLI_BIN fora de trustedBinaries é recusado".

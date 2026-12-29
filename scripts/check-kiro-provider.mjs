@@ -6,7 +6,7 @@
  * remove o rodapé. Negativo: saída vazia + código ≠ 0 lança.
  * `@legacy`: spawnSync bloqueia o event loop (timer paralelo não dispara).
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,8 +19,12 @@ const c = checker('check-kiro-provider');
 const dir = mkdtempSync(path.join(tmpdir(), 'harness-kiro-'));
 
 function envCom(bin) {
-  // KiroProvider construtor só lê KIRO_CLI_BIN; montamos um objeto mínimo.
-  return { KIRO_CLI_BIN: bin };
+  // PHASE-01A U8 (H12): KIRO_CLI_BIN só é aceito se em security.trustedBinaries.kiro.
+  // Cria um cwd com o contrato declarando o bin como confiável.
+  const cwd = mkdtempSync(path.join(tmpdir(), 'harness-kiro-ctx-'));
+  mkdirSync(path.join(cwd, '.harness'), { recursive: true });
+  writeFileSync(path.join(cwd, '.harness', 'context.json'), JSON.stringify({ security: { trustedBinaries: { kiro: [bin] } } }));
+  return { KIRO_CLI_BIN: bin, cwd };
 }
 
 // ── texto ────────────────────────────────────────────────────────────────────
@@ -69,6 +73,21 @@ function envCom(bin) {
   const durou = Date.now() - t0;
   // se spawnSync bloqueou, o timer de 100ms NÃO disparou antes da resposta voltar
   c.legacy('AUD-019', 'kiro: spawnSync bloqueia o event loop (timer paralelo não dispara)', timerDisparou === false && durou >= 900, `timerDisparou=${timerDisparou} durou=${durou}ms`);
+}
+
+// ── U8 (H12): KIRO_CLI_BIN fora de trustedBinaries é RECUSADO ────────────────
+{
+  const cwd = mkdtempSync(path.join(tmpdir(), 'harness-kiro-u8-'));
+  mkdirSync(path.join(cwd, '.harness'), { recursive: true });
+  writeFileSync(path.join(cwd, '.harness', 'context.json'), JSON.stringify({ security: { trustedBinaries: { kiro: ['/outro/permitido'] } } }));
+  let recusou = false;
+  try {
+    new KiroProvider({ KIRO_CLI_BIN: '/bin/kiro-cli-nao-confiado', cwd });
+  } catch {
+    recusou = true;
+  }
+  c.ok('U8: KIRO_CLI_BIN fora de trustedBinaries é recusado', recusou);
+  rmSync(cwd, { recursive: true, force: true });
 }
 
 rmSync(dir, { recursive: true, force: true });

@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import type { AppEnv } from '../config/env.js';
 import { log } from '../core/logger.js';
 import { stripAnsi } from '../core/tokens.js';
+import { LocalContextLoader } from '../context/LocalContextLoader.js';
 import type {
   ChatMessage,
   CompletionOptions,
@@ -58,6 +59,14 @@ export class KiroProvider implements LLMProvider {
 
   constructor(env: AppEnv) {
     const explicit = env.KIRO_CLI_BIN?.trim();
+    // PHASE-01A U8 (H12, D4): o KIRO_CLI_BIN só é aceito se estiver em
+    // `security.trustedBinaries.kiro` do contrato do alvo; fora disso, RECUSA.
+    if (explicit) {
+      const trusted = (LocalContextLoader.load(env.cwd ?? process.cwd()).config as { security?: { trustedBinaries?: Record<string, string[]> } }).security?.trustedBinaries?.kiro ?? [];
+      if (!trusted.includes(explicit)) {
+        throw new Error(`KIRO_CLI_BIN não confiável: "${explicit}" fora de security.trustedBinaries.kiro`);
+      }
+    }
     const candidates = explicit ? [explicit, ...CANDIDATE_BINARIES] : CANDIDATE_BINARIES;
 
     let found: string | null = null;

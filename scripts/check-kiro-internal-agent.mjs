@@ -8,7 +8,7 @@
  * hooks do alvo a cada chamada, eventos falsos de chat no monitor.
  * Prova com um binário falso que grava os argumentos (0 crédito).
  */
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,15 +20,19 @@ const falhas = [];
 const ok = (nome, c, d = '') => (c ? console.log(`  ok   ${nome}`) : falhas.push(`${nome}${d ? ` — ${d}` : ''}`));
 
 const dir = mkdtempSync(path.join(tmpdir(), 'harness-kiro-bin-'));
+// PHASE-01A U8 (H12): KIRO_CLI_BIN precisa estar em security.trustedBinaries.kiro.
+const cwdCtx = path.join(dir, 'ctx');
+mkdirSync(path.join(cwdCtx, '.harness'), { recursive: true });
 const bin = path.join(dir, 'kiro-falso');
 const registro = path.join(dir, 'args.json');
 writeFileSync(bin, `#!/usr/bin/env node\nrequire('fs').writeFileSync(${JSON.stringify(registro)}, JSON.stringify(process.argv.slice(2)));\nconsole.log('> OK');\n`);
 chmodSync(bin, 0o755);
+writeFileSync(path.join(cwdCtx, '.harness', 'context.json'), JSON.stringify({ security: { trustedBinaries: { kiro: [bin] } } }));
 const args = async (env = {}) => {
   const antes = process.env.HARNESS_KIRO_AGENT;
   if ('HARNESS_KIRO_AGENT' in env) process.env.HARNESS_KIRO_AGENT = env.HARNESS_KIRO_AGENT;
   else delete process.env.HARNESS_KIRO_AGENT;
-  await new KiroProvider({ KIRO_CLI_BIN: bin }).completion([{ role: 'user', content: 'oi' }], { model: 'm-x' });
+  await new KiroProvider({ KIRO_CLI_BIN: bin, cwd: cwdCtx }).completion([{ role: 'user', content: 'oi' }], { model: 'm-x' });
   if (antes === undefined) delete process.env.HARNESS_KIRO_AGENT; else process.env.HARNESS_KIRO_AGENT = antes;
   return JSON.parse(readFileSync(registro, 'utf8'));
 };

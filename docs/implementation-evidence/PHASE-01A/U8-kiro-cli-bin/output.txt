@@ -1,0 +1,8 @@
+  ok   kiro: texto via FakeKiroCli
+  ok   kiro: pseudo-JSON vira tool call
+  ok   kiro: saída vazia + código ≠ 0 lança
+  ok   cleanKiroOutput: remove ANSI e rodapé de créditos
+  legacy AUD-019: kiro: spawnSync bloqueia o event loop (timer paralelo não dispara)
+  ok   U8: KIRO_CLI_BIN fora de trustedBinaries é recusado
+check-kiro-provider: tudo ok (1 @legacy)
+final exit=0

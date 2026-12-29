@@ -1,0 +1,6 @@
+Mutação | Check | Resultado
+--- | --- | ---
+remover a verificação trust (aceitar qualquer KIRO_CLI_BIN) | check-kiro-provider | exit=1 — "fora de trustedBinaries é recusado"
+
+A U8 é a restrição nova (não havia @legacy do KIRO_CLI_BIN; o @legacy restante é
+o spawnSync da Fase 0, fora do escopo da U8).

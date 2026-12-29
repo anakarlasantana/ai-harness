@@ -83,6 +83,7 @@
 | 29/12/2026 | PHASE-01A U3 | MCP negação por padrão (AUD-008); 2 `@legacy` invertidos | check-mcp-runtime verde | `docs/implementation-evidence/PHASE-01A/U3-mcp-deny-by-default/output.txt` |
 | 29/12/2026 | PHASE-01A U5 | execSafe declarado (H11, AUD-009); genéricos removidos | check-exec-safe invertido verde; check-qa-loop/verify adaptados | `docs/implementation-evidence/PHASE-01A/U5-exec-declared/output.txt` |
 | 29/12/2026 | PHASE-01A U6 | failMode do adaptador (AUD-017); 2 `@legacy` invertidos | escrita+falha→exit 2 (fail-closed) | `docs/implementation-evidence/PHASE-01A/U6-failmode/output.txt` |
+| 29/12/2026 | PHASE-01A U8 | KIRO_CLI_BIN restrito (H12, D4) | bin fora de trustedBinaries recusado | `docs/implementation-evidence/PHASE-01A/U8-kiro-cli-bin/output.txt` |
 
 ## 5. Gates aprovados
 
