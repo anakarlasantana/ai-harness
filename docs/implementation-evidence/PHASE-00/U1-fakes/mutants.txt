@@ -1,0 +1,11 @@
+Mutação | Resultado | Observação
+--- | --- | ---
+remover `throw err` (erro do roteiro) | exit=1 (reprova) | "FakeProvider: erro com status"
+remover `appendFileSync` do CallTool (registro MCP) | exit=1 (reprova) | "FakeMcpServer: registra as chamadas recebidas"
+remover `isError: true` do comportamento isError | exit=1 (reprova) | "FakeMcpServer: isError devolvido"
+remover `this.timers.clearTimeout(t);` no handler de abort do delayMs | exit=1 (reprova) | "FakeProvider: abort chama clearTimeout exatamente 1x — 0 clearTimeout(s)"
+
+Nota: todas as 4 mutações foram reaplicadas e reexecutadas nesta retomada (2026-12-29).
+A mutação que antes sobrevivia (`clearTimeout(t)`) agora reprova de forma determinística,
+via injeção de timers (`timers` no construtor do `FakeProvider`), sem depender de tempo
+de parede nem de `process.getActiveResourcesInfo()`.

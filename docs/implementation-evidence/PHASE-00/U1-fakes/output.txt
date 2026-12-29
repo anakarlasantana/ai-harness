@@ -1,0 +1,26 @@
+  ok   FakeProvider: texto
+  ok   FakeProvider: tool call com id
+  ok   FakeProvider: erro com status
+  ok   FakeProvider: match consome o passo condicionado
+  ok   FakeProvider: roteiro esgotado usa o fallback
+  ok   FakeProvider: registra modelo e ferramentas da chamada
+  ok   FakeProvider: abort rejeita com AbortError
+  ok   FakeProvider: abort chama clearTimeout exatamente 1x
+  ok   FakeProvider: o timer do delay não disparou após o abort
+  ok   FakeMcpServer: lista as 3 ferramentas
+  ok   FakeMcpServer: chamada ok
+  ok   FakeMcpServer: isError devolvido
+  ok   FakeMcpServer: registra as chamadas recebidas
+  ok   FakeMcpServer: pid do processo stdio exposto pelo McpClient
+  ok   FakeMcpServer: servidor que sai na partida faz connect falhar
+  ok   FakeKiroCli: texto + rodapé de créditos
+  ok   FakeKiroCli: registra argumentos
+  ok   FakeKiroCli: pseudo-JSON de ferramenta
+  ok   FakeKiroCli: falha vazia
+  ok   FakeHttpLlm openai: 200 com chat.completion
+  ok   FakeHttpLlm openai: status configurado
+  ok   FakeHttpLlm: registra corpo e caminho
+  ok   FakeHttpLlm claude: formato messages
+check-fakes: tudo ok
+
+final exit=0

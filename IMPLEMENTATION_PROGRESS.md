@@ -1,0 +1,93 @@
+# IMPLEMENTATION_PROGRESS: Acompanhamento da evolução
+
+> **Regras deste arquivo:**
+> - O agente pode mudar o estado de uma etapa para `IN_PROGRESS`, `TESTING`, `FAILED` ou `BLOCKED` e registrar evidências.
+> - **Só o responsável** muda uma etapa para `PASSED` e libera a próxima, preenchendo nome, data e decisão na seção 5.
+> - O agente nunca inicia uma etapa sem pedido explícito, mesmo que ela esteja `READY`.
+>
+> Especificação central: `IMPLEMENTATION_MASTER_SPEC.md`.
+
+**Estados:** `NOT_STARTED`, `READY`, `IN_PROGRESS`, `TESTING`, `BLOCKED`, `PASSED`, `FAILED`. Só `PASSED` libera as dependências seguintes.
+
+## 1. Etapa atual
+
+| Campo | Valor |
+| :--- | :--- |
+| Etapa atual | PHASE-00 (autorizada pelo responsável em 29/12/2026 11:01; PHASE-01A bloqueada) |
+| Próxima etapa candidata | PHASE-00 |
+| Commit base do harness | `2906edb` |
+
+## 2. Estado das etapas
+
+| Etapa | Estado | Depende de | Bloqueios (perguntas H) | Spec |
+| :--- | :--- | :--- | :--- | :--- |
+| PHASE-00 | `IN_PROGRESS` | — | H8 (só U5, há alternativa), H9 (só U7, parte real) | `docs/implementation-specs/PHASE-00-BASELINE.md` |
+| PHASE-01A | `NOT_STARTED` | PHASE-00 | H3, H4, H10, H11, H12, H13 | `docs/implementation-specs/PHASE-01A-SECURITY-CORE.md` |
+| PHASE-01B | `NOT_STARTED` | PHASE-01A | H1, H2, H14; H6 (parcial) | `docs/implementation-specs/PHASE-01B-SANDBOX-APPROVAL.md` |
+| PHASE-01C | `NOT_STARTED` | PHASE-01A (não em paralelo com a 1B) | H5 | `docs/implementation-specs/PHASE-01C-DEPENDENCIES.md` |
+| PHASE-02 | `NOT_STARTED` | PHASE-01B, PHASE-01C | — | `docs/implementation-specs/PHASE-02-TOOL-RUNTIME.md` |
+| PHASE-03 | `NOT_STARTED` | PHASE-02 | — | `docs/implementation-specs/PHASE-03-TASK-RUNTIME.md` |
+| PHASE-04 | `NOT_STARTED` | PHASE-03; `CliAgentRuntime` condicional ao T-SBX-03 | H7 | `docs/implementation-specs/PHASE-04-SUPERVISOR.md` |
+| PHASE-05-06 | `NOT_STARTED` | PHASE-04 | — | `docs/implementation-specs/PHASE-05-06-PARALLELISM-OPTIMIZATION.md` |
+| FINAL | `NOT_STARTED` | PHASE-05-06 | H9 | `docs/implementation-specs/FINAL-VALIDATION.md` |
+
+**Ordem da 1B e da 1C:** a padrão é 1A → 1B → 1C. Alternativa permitida: 1A → 1C → 1B. Ordem escolhida: _(a registrar pelo responsável)_.
+
+## 3. Perguntas pendentes do responsável
+
+| ID | Pergunta | Bloqueia | Alternativas | Resposta | Data |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| H1 | Tipo de chave de aprovação | 1B U5 | `ed25519` com senha · `ed25519-sk` · os dois por escopo | | |
+| H2 | Rede do host para MCP e Kiro até o proxy | 1B U2 | aceitar com risco registrado · exigir o proxy antes | | |
+| H3 | `approval.grantsScopes` junto da spec | 1A U1 | sim (explícito e assinado) · não (só frase e registro) | | |
+| H4 | Lista do Playwright e hosts do `browser_navigate` | 1A U3 | lista da validação D5 · ajustada | | |
+| H5 | SDK `openai` | 1C passo 2 | remover (só `fetch`) · atualizar a versão maior | | |
+| H6 | Lançador do chat no IN | 1B U7 | recomendado · obrigatório para escrita (a partir de quando) | | |
+| H7 | Padrões de `agents.limits` | 4 U2 | valores a definir (`maxDepth`, `maxAgents`, `maxParallel`, orçamento) | | |
+| H8 | Relatório de cobertura | 0 U5 | `c8` devDependency · script próprio | | |
+| H9 | Demandas reais e anonimização | 0 U7, FINAL | lista de 6 demandas · adiar para a FINAL | | |
+| H10 | Agentes do chat sem `shell` já | 1A U9 | lista sugerida na validação D12 · ajustada | | |
+| H11 | Remover `docker`/`node`/`python` genéricos do `execSafe` | 1A U5 | sim · manter com escopo (não recomendado) | | |
+| H12 | Restringir o `KIRO_CLI_BIN` | 1A U8 | lista `trustedBinaries` · só o `PATH` padrão | | |
+| H13 | Fixar a versão do Playwright no `~/.kiro/settings/mcp.json` | 1A U3 (alvo) | sim · não (registrar o risco) | | |
+| H14 | Reaprovação em lote das specs do IN | 1B U6 | reaprovar · marcar como legado | | |
+
+## 4. Execuções e evidências
+
+| Data | Etapa / unidade | Comando(s) | Resultado | Evidência |
+| :--- | :--- | :--- | :--- | :--- |
+| 29/12/2026 | (preparação) | criação das specs | documentos criados; nenhum código alterado | `IMPLEMENTATION_MASTER_SPEC.md`, `docs/implementation-specs/*` |
+| 29/12/2026 | PHASE-00 | autorização de início | autorizada; condições 1–7 do responsável registradas em `docs/implementation-evidence/PHASE-00/authorization.md` | — |
+| 29/12/2026 | PHASE-00 U1 | `node scripts/check-fakes.mjs` e `npm run check:fakes` | 24 `ok`, exit=0 | `docs/implementation-evidence/PHASE-00/U1-fakes/output.txt` |
+| 29/12/2026 | PHASE-00 U1 | mutação negativa (remover `clearTimeout`) | reproduz: exit=1 | `docs/implementation-evidence/PHASE-00/U1-fakes/mutants.txt` |
+| 29/12/2026 | PHASE-00 U1 | mutação negativa (4 mutantes reaplicados) | 4/4 reprovam: exit=1 | `docs/implementation-evidence/PHASE-00/U1-fakes/mutants.txt` |
+
+## 5. Gates aprovados
+
+| Etapa | Decisão (`PASSED`/`FAILED`) | Responsável | Data | Comentário | `gate.md` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| — | — | — | — | — | — |
+
+## 6. Testes por etapa
+
+| Etapa | Executados | Aprovados | Reprovados | Mutantes reprovados / total | Observação |
+| :--- | ---: | ---: | ---: | :--- | :--- |
+| PHASE-00 U1 | `check-fakes` (24 `ok`) | 24 | 0 | 4/4 | 4 mutantes reaplicados: erro do roteiro, registro MCP, isError, clearTimeout |
+
+## 7. Riscos conhecidos
+
+| Risco | Origem | Mitigação prevista | Estado |
+| :--- | :--- | :--- | :--- |
+| A credencial do Kiro dentro do perfil `agent-cli` | Validação D1 | Nenhuma no harness; tempo de vida do token | aberto (residual) |
+| Loopback do host nos perfis com rede | Validação D1/H2 | Proxy de saída | aberto |
+| `mcp.json` global do Kiro fora do contrato | Validação D5 | Aviso no `umbrella check`; H13 | aberto |
+| Atualização da distribuição restringindo userns | Validação 8.2 | `probe` com falha fechada | aberto |
+| SSO do Kiro no bwrap | Validação D1 (hipótese) | T-SBX-03 | não testado |
+| `/proc/<pid>/environ` legível por processo do mesmo usuário até a 1B | PHASE-01A | Sandbox (1B) | aberto até a 1B |
+| Engenharia social na aprovação | Validação 8.2 | Payload legível na assinatura | aberto (residual) |
+
+## 8. Desvios de escopo e propostas de mudança
+
+| Data | Etapa | Descrição | Justificativa | Decisão |
+| :--- | :--- | :--- | :--- | :--- |
+| 29/12/2026 | PHASE-01A / 01C | O passo 1 de dependências (`cross-spawn`, `hono`, SDK MCP) foi colocado na 1A, conforme a validação D6, em vez de na 1C, como sugeriu o pedido | Corrige a vulnerabilidade crítica mais cedo, sem troca de versão maior | **confirmado pelo responsável em 29/12/2026**: fica na 1A; proibido antecipar na Fase 0 |

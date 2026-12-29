@@ -1,0 +1,2 @@
+check-fakes (original, com clearTimeout): exit=0
+check-fakes (mutante, sem clearTimeout): exit=1

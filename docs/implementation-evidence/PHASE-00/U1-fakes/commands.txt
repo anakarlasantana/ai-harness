@@ -1,0 +1,20 @@
+# U1 — fakes compartilhados + check-fakes: comandos executados
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+# positivo
+node scripts/check-fakes.mjs
+npm run check:fakes
+
+# mutação negativa (clearTimeout removido no handler de abort)
+grep -v 'this.timers.clearTimeout(t);' scripts/lib/fakes.mjs > scripts/lib/fakes.mjs  # aplicada em cópia temporária com backup, depois restaurada
+node scripts/check-fakes.mjs   # esperado exit=1
+cp /tmp/fakes.orig.mjs scripts/lib/fakes.mjs   # restauração
+```
+
+Processo da mutação realizado sem alterar o repositório de forma permanente:
+- backup do original em `/tmp/fakes.orig.mjs`;
+- versão mutante gravada em `scripts/lib/fakes.mjs` por um único comando;
+- check executado contra a versão mutante (exit=1);
+- restauração imediata do original (confirmado via `grep -c` = 1 ocorrência da linha).
