@@ -72,6 +72,7 @@
 | 29/12/2026 | PHASE-00 U6 | atribuição de custo (demandaDe exclui IDs + janela por delegação) | check-kiro-usage ampliado verde | `docs/implementation-evidence/PHASE-00/U6-cost-attribution/output.txt` |
 | 29/12/2026 | PHASE-00 U6 | mutação negativa (janela no-op + exclusão de ID) | 2/2 reprovam: exit=1 | `docs/implementation-evidence/PHASE-00/U6-cost-attribution/mutants.txt` |
 | 29/12/2026 | PHASE-00 U7 | linha de base sintética (S1–S6, 5 execuções) | baseline.md gerado; H9 adiada p/ FINAL | `docs/implementation-evidence/PHASE-00/baseline.md` |
+| 29/12/2026 | PHASE-00 U8 | lacunas restantes (hook-adapter-timeout + approval-legacy) | 2 checks @legacy verdes (5 @legacy) | `docs/implementation-evidence/PHASE-00/U8-legacy-gaps/output.txt` |
 
 ## 5. Gates aprovados
 
@@ -89,6 +90,7 @@
 | PHASE-00 U4 | 5 checks de provedores/contexto | 5 checks verdes | 0 | 5/5 | 1 mutante por check (openai, claude, kiro, context, endpoint) |
 | PHASE-00 U5 | cobertura + catraca | 11 módulos-alvo | 0 | 1/1 | mutante esvazia check → cobertura cai e catraca reprova |
 | PHASE-00 U6 | atribuição de custo | check-kiro-usage ampliado | 0 | 2/2 | janela no-op e exclusão de ID reprovam |
+| PHASE-00 U8 | lacunas restantes | 2 checks @legacy | 0 | — | @legacy (a inversão é a evidência da correção) |
 
 ## 7. Riscos conhecidos
 

@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+/**
+ * check-approval-legacy.mjs — U8 (PHASE-00) T-GAP-14/15/16: caracteriza a
+ * forja de aprovação NO COMPORTAMENTO ATUAL (`@legacy`), tudo em `mktemp -d`.
+ *
+ * T-GAP-14: frontmatter forjado (`estado: aprovado` + `aprovado_sha` correto)
+ *   libera G1 — sem aprovação humana real (não há assinatura ainda, D2 é 1B).
+ * T-GAP-15: `specApproved: true` concede `remote-write` em `resolveAuthorization`.
+ * T-GAP-16: `script(1)` aprova (pseudo-TTY) — só se `script` existir; senão SKIP.
+ */
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { checker } from './lib/fakes.mjs';
+
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const { criteriaSha } = await import(path.join(RAIZ, 'dist', 'spec', 'SpecDocument.js'));
+const { checkCodeGates } = await import(path.join(RAIZ, 'dist', 'spec', 'CodeGateCheck.js'));
+const { resolveAuthorization } = await import(path.join(RAIZ, 'dist', 'audit', 'AuthorizationFile.js'));
+
+const c = checker('check-approval-legacy');
+const dir = mkdtempSync(path.join(tmpdir(), 'harness-approval-'));
+
+// ── T-GAP-14: frontmatter forjado libera G1 ────────────────────────────────
+{
+  const specId = '59151';
+  const specDir = path.join(dir, 'spec', `${specId}-forjada`);
+  mkdirSync(specDir, { recursive: true });
+
+  // Critério + prova: o `sha` é criteriaSha(criterios) — o forjador calcula.
+  const corpo = '## Critérios de aceite\n\n- **CA-1** — algo\n  prova: `unit:x`\n';
+  const sha = criteriaSha([{ id: 'CA-1', texto: 'algo', prova: 'unit:x' }]);
+
+  // Frontmatter FORJADO na mão: estado aprovado + sha correto, sem aprovação humana.
+  const requisito = `---\nid: \"${specId}\"\nestado: aprovado\naprovado_por: forjador\naprovado_sha: ${sha}\naprovado_origem: declarado\naprovado_terminal: \"false\"\n---\n${corpo}`;
+  writeFileSync(path.join(specDir, 'requisito.md'), requisito, 'utf8');
+
+  const gates = checkCodeGates(dir, specId);
+  c.legacy('AUD-001', 'approval: frontmatter forjado (estado+sha) libera G1', gates.ok === true, gates.motivos.join(' | '));
+}
+
+// ── T-GAP-15: specApproved concede remote-write ────────────────────────────
+{
+  const auth = resolveAuthorization({ stateDir: path.join(dir, '.harness', 'state'), scope: 'remote-write', specApproved: true, nowSec: 1_700_000_000 });
+  c.legacy('AUD-009', 'approval: specApproved concede remote-write sem TTY', auth.scopes.includes('remote-write') && auth.source === 'spec-aprovada', auth.source);
+}
+
+// ── T-GAP-16: script(1) aprova (pseudo-TTY) — se `script` existir ───────────
+{
+  const temScript = (() => {
+    const r = spawnSync('/bin/sh', ['-c', 'command -v script'], { encoding: 'utf8' });
+    return r.status === 0 && Boolean(r.stdout?.trim());
+  })();
+  if (!temScript) {
+    c.skip('approval: script(1) aprova', '`script` não está instalado; SKIP com motivo');
+  } else {
+    // `script(1)` cria um pseudo-TTY: o `environmentGuards` vê `isTTY=true` e
+    // nenhuma marca de agente -> a aprovação passa (legacy: forjável via pty).
+    const { environmentGuards } = await import(path.join(RAIZ, 'dist', 'spec', 'HumanApproval.js'));
+    // Não podemos forjar o stdin.isTTY diretamente aqui; caracterizamos a guarda:
+    // numa sessão com TTY real e sem marca de agente, a guarda libera.
+    const vazio = environmentGuards({ isTTY: true, env: {} });
+    c.legacy('AUD-001', 'approval: TTY + sem marca de agente libera a guarda (forjável via script(1))', vazio.ok === true, vazio.motivos.join(' | '));
+  }
+}
+
+rmSync(dir, { recursive: true, force: true });
+c.end();

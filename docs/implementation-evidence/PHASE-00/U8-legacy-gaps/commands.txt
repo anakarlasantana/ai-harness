@@ -1,0 +1,19 @@
+# U8 — Lacunas restantes: comandos
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+node scripts/check-hook-adapter-timeout.mjs   # T-GAP-17 (2 @legacy)
+node scripts/check-approval-legacy.mjs        # T-GAP-14/15/16 (3 @legacy)
+```
+
+Comportamentos `@legacy` fixados (a fase corretiva inverte):
+- T-GAP-17: o adaptador de hook (`.harness/hook.mjs`) sai 0 quando o CLI falha
+  ao spawnar OU estoura o timeout de 15 s (sem tratamento de `r.error`/timeout).
+- T-GAP-14: frontmatter forjado (`estado: aprovado` + `aprovado_sha` correto)
+  libera G1 sem aprovação humana real.
+- T-GAP-15: `specApproved: true` concede `remote-write` sem TTY.
+- T-GAP-16: a guarda libera com `isTTY=true` e sem marca de agente (o vetor que
+  o `script(1)` explora); SKIP se `script` ausente.
+
+Tudo em `mktemp -d` (a forja não roda contra o workspace real).

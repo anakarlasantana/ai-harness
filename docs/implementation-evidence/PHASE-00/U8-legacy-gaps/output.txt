@@ -1,0 +1,14 @@
+=== check-hook-adapter-timeout ===
+  ok   adaptador: gera .harness/hook.mjs com spawnSync timeout 15000
+  ok   adaptador: repassa stdin para `ai ops hook`
+  legacy AUD-017: hook-adapter: CLI que falha ao spawnar (status null) ainda sai 0
+  legacy AUD-017: hook-adapter: sem tratamento explícito de timeout (sai 0 mascarando o estouro do 15s)
+check-hook-adapter-timeout: tudo ok (2 @legacy)
+
+=== check-approval-legacy ===
+  legacy AUD-001: approval: frontmatter forjado (estado+sha) libera G1
+  legacy AUD-009: approval: specApproved concede remote-write sem TTY
+  legacy AUD-001: approval: TTY + sem marca de agente libera a guarda (forjável via script(1))
+check-approval-legacy: tudo ok (3 @legacy)
+
+final exit=0

@@ -1,0 +1,2 @@
+check-hook-adapter-timeout: exit=0 (2 @legacy)
+check-approval-legacy: exit=0 (3 @legacy)
