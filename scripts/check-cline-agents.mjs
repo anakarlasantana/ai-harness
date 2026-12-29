@@ -91,6 +91,19 @@ if (existsSync(codeYaml)) {
 }
 const specYaml = path.join(ws, '.cline', 'agents', 'harness-spec.yaml');
 ok('CT-001 harness-spec: providerId=anthropic', existsSync(specYaml) && /providerId: anthropic/.test(readFileSync(specYaml, 'utf8')));
+
+// PHASE-01A U9 (H10, paridade Kiro↔Cline): etapas de revisão sem `bash`.
+for (const st of ['qa', 'review', 'debug', 'webperf', 'audit']) {
+  const f = path.join(ws, '.cline', 'agents', `harness-${st}.yaml`);
+  const t = existsSync(f) ? readFileSync(f, 'utf8') : '';
+  const toolsLine = (t.match(/^tools:\s*\[(.+)\]/m)?.[1] ?? '');
+  ok(`U9 (paridade): harness-${st} NÃO tem bash`, !/\bbash\b/.test(toolsLine), toolsLine);
+}
+{
+  const t = readFileSync(path.join(ws, '.cline', 'agents', 'harness-code.yaml'), 'utf8');
+  const toolsLine = (t.match(/^tools:\s*\[(.+)\]/m)?.[1] ?? '');
+  ok('U9 (paridade): harness-code mantém bash', /\bbash\b/.test(toolsLine), toolsLine);
+}
 ok('CT-001 harness-orchestrator.yaml existe', existsSync(path.join(ws, '.cline', 'agents', 'harness-orchestrator.yaml')));
 const orqYaml = readFileSync(path.join(ws, '.cline', 'agents', 'harness-orchestrator.yaml'), 'utf8');
 ok('CT-001 orquestrador tem providerId/modelId', /providerId: anthropic/.test(orqYaml) && /modelId: claude-sonnet-4-6/.test(orqYaml));

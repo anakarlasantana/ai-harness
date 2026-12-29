@@ -59,16 +59,18 @@ const TOOLS_BY_STAGE: Partial<Record<StageName, string[]>> = {
   spec: ['readFile', 'editor', 'bash'],
   plan: ['readFile', 'editor', 'bash'],
   code: ['readFile', 'editor', 'applyPatch', 'bash'],
-  qa: ['readFile', 'bash'],
-  review: ['readFile', 'bash'],
+  // PHASE-01A U9 (H10, D12-chat) — PARIDADE com o Kiro: as etapas de revisão/
+  // leitura (não testam) perdem o `bash` (o "shell" do Cline). Leitura por arquivo.
+  qa: ['readFile'],
+  review: ['readFile'],
   rework: ['readFile', 'editor', 'applyPatch', 'bash'],
-  debug: ['readFile', 'bash'],
+  debug: ['readFile'],
   sync: ['readFile', 'editor', 'applyPatch', 'bash'],
   simplify: ['readFile', 'editor', 'applyPatch', 'bash'],
   constraints: ['readFile'],
   ship: ['readFile', 'bash'],
-  webperf: ['readFile', 'bash'],
-  audit: ['readFile', 'bash'],
+  webperf: ['readFile'],
+  audit: ['readFile'],
 };
 
 /** Papel e contrato de saída por etapa (o mesmo do Kiro, sem produtor). */

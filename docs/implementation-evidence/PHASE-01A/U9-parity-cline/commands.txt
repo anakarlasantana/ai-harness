@@ -1,0 +1,14 @@
+# U9 (PHASE-01A) — paridade Cline (H10): comandos
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm run build
+node scripts/check-cline-agents.mjs   # + U9 (paridade): etapas de revisão sem bash
+```
+
+Correção do gap de generidade: a U9 (H10) tinha sido aplicada SÓ no
+`KiroAgentSync` (especialistas). Agora o `ClineAgentSync` (equivalente, como a
+spec U9 exige) também tira `bash` das etapas de revisão/leitura (qa, review,
+debug, webperf, audit) — mantendo `bash` em `code`/rework/sync/simplify/ship.
+Claude: não há geração de agentes por etapa com shell (só hooks) — não aplicável.

@@ -1,0 +1,1 @@
+check-cline-agents: exit=0 (U9 paridade: 5 etapas sem bash, code com bash)

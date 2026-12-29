@@ -1,0 +1,43 @@
+  ok   CT-001 sync --emit sai 0
+  ok   CT-001 harness-code.yaml existe
+  ok   CT-001 harness-code: providerId=openai-compatible
+  ok   CT-001 harness-code: modelId=deepseek-v4-flash
+  ok   CT-001 harness-code: tem tools
+  ok   CT-001 harness-code: frontmatter + corpo
+  ok   CT-001 harness-spec: providerId=anthropic
+  ok   U9 (paridade): harness-qa NÃO tem bash
+  ok   U9 (paridade): harness-review NÃO tem bash
+  ok   U9 (paridade): harness-debug NÃO tem bash
+  ok   U9 (paridade): harness-webperf NÃO tem bash
+  ok   U9 (paridade): harness-audit NÃO tem bash
+  ok   U9 (paridade): harness-code mantém bash
+  ok   CT-001 harness-orchestrator.yaml existe
+  ok   CT-001 orquestrador tem providerId/modelId
+  ok   CT-002 .clinerules/harness-roteamento.md existe
+  ok   CT-002 tem o bloco ORQUESTRADOR (marcadores)
+  ok   CT-002 manda delegar antes de responder
+  ok   CT-002 tabela etapa→agente→modelo→provedor
+  ok   CT-002 tabela tem code→openai-compatible
+  ok   CT-002 idempotente (re-sync não duplica)
+  ok   CT-003 tabela acompanha o byStage (qa=deepseek-v4-pro)
+  ok   CT-004 orchestrator-prompt sai 0
+  ok   CT-004 prompt tem a tabela e o ciclo
+  ok   CT-004 prompt manda delegar antes de responder
+  ok   CT-004 prompt não chama modelo (só texto)
+  ok   CT-005 sync sem providerByStage sai 0
+  ok   CT-005 YAML sem providerId (herda do chat)
+  ok   CT-005 YAML mantém modelId
+  ok   CT-005 check passa no modo 1-provedor
+  ok   CT-009 cline.delegationTools inclui spawn_agent
+  ok   CT-009 kiro continua com subagent (regressão)
+  ok   CT-006 mutação: sem bloco ORQUESTRADOR → exit 1
+  ok   CT-006 restaurado → check passa
+  ok   CT-007 mutação: modelId vazio → exit 1
+  ok   CT-008 mutação: providerId divergente → exit 1
+  ok   CT-008 restaurado → check passa
+  ok   CT-010 transcript com spawn_agent é PASS
+  ok   CT-010 transcript com harness-code é PASS
+  ok   CT-010 sem evidência é nao_verificado (não PASS)
+
+check-cline-agents: tudo ok
+final exit=0
