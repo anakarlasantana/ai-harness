@@ -45,7 +45,7 @@
 | H6 | Lançador do chat no IN | 1B U7 | recomendado · obrigatório para escrita (a partir de quando) | | |
 | H7 | Padrões de `agents.limits` | 4 U2 | valores a definir (`maxDepth`, `maxAgents`, `maxParallel`, orçamento) | | |
 | H8 | Relatório de cobertura | 0 U5 | `c8` devDependency · script próprio | **`c8` devDependency** (alternativa A) | 29/12/2026 |
-| H9 | Demandas reais e anonimização | 0 U7, FINAL | lista de 6 demandas · adiar para a FINAL | | |
+| H9 | Demandas reais e anonimização | 0 U7, FINAL | lista de 6 demandas · adiar para a FINAL | **adiada para a FINAL** (U7 entregue só com o sintético S1–S6) | 29/12/2026 |
 | H10 | Agentes do chat sem `shell` já | 1A U9 | lista sugerida na validação D12 · ajustada | | |
 | H11 | Remover `docker`/`node`/`python` genéricos do `execSafe` | 1A U5 | sim · manter com escopo (não recomendado) | | |
 | H12 | Restringir o `KIRO_CLI_BIN` | 1A U8 | lista `trustedBinaries` · só o `PATH` padrão | | |
@@ -71,6 +71,7 @@
 | 29/12/2026 | PHASE-00 U5 | mutação negativa (catraca COV-02) | reprova: exit=1 | `docs/implementation-evidence/PHASE-00/U5-coverage/mutants.txt` |
 | 29/12/2026 | PHASE-00 U6 | atribuição de custo (demandaDe exclui IDs + janela por delegação) | check-kiro-usage ampliado verde | `docs/implementation-evidence/PHASE-00/U6-cost-attribution/output.txt` |
 | 29/12/2026 | PHASE-00 U6 | mutação negativa (janela no-op + exclusão de ID) | 2/2 reprovam: exit=1 | `docs/implementation-evidence/PHASE-00/U6-cost-attribution/mutants.txt` |
+| 29/12/2026 | PHASE-00 U7 | linha de base sintética (S1–S6, 5 execuções) | baseline.md gerado; H9 adiada p/ FINAL | `docs/implementation-evidence/PHASE-00/baseline.md` |
 
 ## 5. Gates aprovados
 

@@ -1,0 +1,15 @@
+# U7 — Linha de base: comandos
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+node scripts/bench-harness.mjs           # 6 cenários × 5 execuções + npm audit + npm ls
+node scripts/bench-harness.mjs --runs 5  # idem (5 é o default)
+```
+
+A linha de base sintética (S1–S6) usa o `FakeProvider` (roteiro + latência fixa,
+0 crédito) via `runStageForTest` (U2). A seção de **demandas reais** ficou
+pendente (H9) e foi adiada para a FINAL-VALIDATION.
+
+Critério 8 (3.7): mediana/p90 de tempo total, nº de chamadas ao modelo e nº de
+agentes; além de `npm audit --omit=dev` (contagem por severidade) e `npm ls`.

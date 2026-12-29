@@ -1,0 +1,366 @@
+› Stage "code" · task "S1" · provider "fake" · model "default"
+
+fim do roteiro
+
+--- Relatórios dos especialistas ---
+### test-engineer
+resposta S1
+
+### code-reviewer
+fim do roteiro
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S1" · provider "fake" · model "default"
+
+fim do roteiro
+
+--- Relatórios dos especialistas ---
+### test-engineer
+resposta S1
+
+### code-reviewer
+fim do roteiro
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S1" · provider "fake" · model "default"
+
+fim do roteiro
+
+--- Relatórios dos especialistas ---
+### test-engineer
+resposta S1
+
+### code-reviewer
+fim do roteiro
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S1" · provider "fake" · model "default"
+
+fim do roteiro
+
+--- Relatórios dos especialistas ---
+### test-engineer
+resposta S1
+
+### code-reviewer
+fim do roteiro
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S1" · provider "fake" · model "default"
+
+fim do roteiro
+
+--- Relatórios dos especialistas ---
+### test-engineer
+resposta S1
+
+### code-reviewer
+fim do roteiro
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S2" · provider "fake" · model "default"
+
+fim do roteiro
+
+--- Relatórios dos especialistas ---
+### test-engineer
+plan S2
+
+### code-reviewer
+code S2
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S2" · provider "fake" · model "default"
+
+fim do roteiro
+
+--- Relatórios dos especialistas ---
+### test-engineer
+plan S2
+
+### code-reviewer
+code S2
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S2" · provider "fake" · model "default"
+
+fim do roteiro
+
+--- Relatórios dos especialistas ---
+### test-engineer
+plan S2
+
+### code-reviewer
+code S2
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S2" · provider "fake" · model "default"
+
+fim do roteiro
+
+--- Relatórios dos especialistas ---
+### test-engineer
+plan S2
+
+### code-reviewer
+code S2
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S2" · provider "fake" · model "default"
+
+fim do roteiro
+
+--- Relatórios dos especialistas ---
+### test-engineer
+plan S2
+
+### code-reviewer
+code S2
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S3" · provider "fake" · model "default"
+(node:1009604) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 exit listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:1009604) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGINT listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(node:1009604) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGTERM listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+
+t3
+
+--- Relatórios dos especialistas ---
+### test-engineer
+t1
+
+### code-reviewer
+t2
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S3" · provider "fake" · model "default"
+
+t3
+
+--- Relatórios dos especialistas ---
+### test-engineer
+t1
+
+### code-reviewer
+t2
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S3" · provider "fake" · model "default"
+
+t3
+
+--- Relatórios dos especialistas ---
+### test-engineer
+t1
+
+### code-reviewer
+t2
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S3" · provider "fake" · model "default"
+
+t3
+
+--- Relatórios dos especialistas ---
+### test-engineer
+t1
+
+### code-reviewer
+t2
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S3" · provider "fake" · model "default"
+
+t3
+
+--- Relatórios dos especialistas ---
+### test-engineer
+t1
+
+### code-reviewer
+t2
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S4" · provider "fake" · model "default"
+
+C
+
+--- Relatórios dos especialistas ---
+### test-engineer
+A
+
+### code-reviewer
+B
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S4" · provider "fake" · model "default"
+
+C
+
+--- Relatórios dos especialistas ---
+### test-engineer
+A
+
+### code-reviewer
+B
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S4" · provider "fake" · model "default"
+
+C
+
+--- Relatórios dos especialistas ---
+### test-engineer
+A
+
+### code-reviewer
+B
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S4" · provider "fake" · model "default"
+
+C
+
+--- Relatórios dos especialistas ---
+### test-engineer
+A
+
+### code-reviewer
+B
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S4" · provider "fake" · model "default"
+
+C
+
+--- Relatórios dos especialistas ---
+### test-engineer
+A
+
+### code-reviewer
+B
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S5" · provider "fake" · model "default"
+
+fim do roteiro
+
+--- Relatórios dos especialistas ---
+### test-engineer
+leu card S5
+
+### code-reviewer
+fim do roteiro
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S5" · provider "fake" · model "default"
+
+fim do roteiro
+
+--- Relatórios dos especialistas ---
+### test-engineer
+leu card S5
+
+### code-reviewer
+fim do roteiro
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S5" · provider "fake" · model "default"
+
+fim do roteiro
+
+--- Relatórios dos especialistas ---
+### test-engineer
+leu card S5
+
+### code-reviewer
+fim do roteiro
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S5" · provider "fake" · model "default"
+
+fim do roteiro
+
+--- Relatórios dos especialistas ---
+### test-engineer
+leu card S5
+
+### code-reviewer
+fim do roteiro
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S5" · provider "fake" · model "default"
+
+fim do roteiro
+
+--- Relatórios dos especialistas ---
+### test-engineer
+leu card S5
+
+### code-reviewer
+fim do roteiro
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S6" · provider "fake" · model "default"
+
+ok S6
+
+--- Relatórios dos especialistas ---
+### test-engineer
+Falha do provedor na iteração 1: falha 1
+
+### code-reviewer
+Falha do provedor na iteração 1: falha 2
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S6" · provider "fake" · model "default"
+
+ok S6
+
+--- Relatórios dos especialistas ---
+### test-engineer
+Falha do provedor na iteração 1: falha 1
+
+### code-reviewer
+Falha do provedor na iteração 1: falha 2
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S6" · provider "fake" · model "default"
+
+ok S6
+
+--- Relatórios dos especialistas ---
+### test-engineer
+Falha do provedor na iteração 1: falha 1
+
+### code-reviewer
+Falha do provedor na iteração 1: falha 2
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S6" · provider "fake" · model "default"
+
+ok S6
+
+--- Relatórios dos especialistas ---
+### test-engineer
+Falha do provedor na iteração 1: falha 1
+
+### code-reviewer
+Falha do provedor na iteração 1: falha 2
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+› Stage "code" · task "S6" · provider "fake" · model "default"
+
+ok S6
+
+--- Relatórios dos especialistas ---
+### test-engineer
+Falha do provedor na iteração 1: falha 1
+
+### code-reviewer
+Falha do provedor na iteração 1: falha 2
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+bench-harness: baseline em /home/sn-387116/Documents/ai-harness/docs/implementation-evidence/PHASE-00/baseline.md (6 cenários × 5 execuções)
+final exit=0
