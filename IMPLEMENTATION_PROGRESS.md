@@ -13,15 +13,15 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Etapa atual | PHASE-00 (autorizada pelo responsável em 29/12/2026 11:01; PHASE-01A bloqueada) |
-| Próxima etapa candidata | PHASE-00 |
+| Etapa atual | PHASE-00 `PASSED` (29/12/2026). Próxima candidata: PHASE-01A (bloqueada por H3, H4, H10, H11, H12, H13). |
+| Próxima etapa candidata | PHASE-01A |
 | Commit base do harness | `2906edb` |
 
 ## 2. Estado das etapas
 
 | Etapa | Estado | Depende de | Bloqueios (perguntas H) | Spec |
 | :--- | :--- | :--- | :--- | :--- |
-| PHASE-00 | `TESTING` | — | H8 ✓ (c8), H9 (adiada p/ FINAL) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-00-BASELINE.md` |
+| PHASE-00 | `PASSED` | — | H8 ✓ (c8), H9 (adiada p/ FINAL) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-00-BASELINE.md` |
 | PHASE-01A | `NOT_STARTED` | PHASE-00 | H3, H4, H10, H11, H12, H13 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01A-SECURITY-CORE.md` |
 | PHASE-01B | `NOT_STARTED` | PHASE-01A | H1, H2, H14; H6 (parcial) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01B-SANDBOX-APPROVAL.md` |
 | PHASE-01C | `NOT_STARTED` | PHASE-01A (não em paralelo com a 1B) | H5 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01C-DEPENDENCIES.md` |
@@ -78,7 +78,7 @@
 
 | Etapa | Decisão (`PASSED`/`FAILED`) | Responsável | Data | Comentário | `gate.md` |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| — | — | — | — | — | — |
+| PHASE-00 | **PASSED** | Ana Karla Santana | 29/12/2026 | aprovada no chat; `check:mutation` registrado como pendência fora do escopo (script desatualizado) | `docs/implementation-evidence/PHASE-00/gate.md` |
 
 ## 6. Testes por etapa
 

@@ -64,7 +64,7 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Verdict (`PASSED`/`FAILED`) | _(a preencher pelo responsável)_ |
-| Responsável | |
-| Data | |
-| Comentário | |
+| Verdict (`PASSED`/`FAILED`) | **PASSED** |
+| Responsável | Ana Karla Santana |
+| Data | 29/12/2026 |
+| Comentário | Aprovada no chat. O `check:mutation` do harness ficou como pendência fora do escopo (o `check-mutation.mjs` aponta para o local de auditoria migrado). Os 9 critérios de 3.7 e os gates de 3.10 foram conferidos com evidência. |
