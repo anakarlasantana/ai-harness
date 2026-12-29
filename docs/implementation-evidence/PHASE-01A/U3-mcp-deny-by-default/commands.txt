@@ -1,0 +1,16 @@
+# U3 (PHASE-01A) — MCP negação por padrão (D5, AUD-008): comandos
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm run build
+node scripts/check-mcp-runtime.mjs       # @legacy AUD-008 invertidos
+node scripts/check-orchestrator-core.mjs
+```
+
+Mudanças:
+- `McpRegistry.isToolApproved`: sem `autoApprove` → NEGA (só heurística read
+  `get_/list_/search_/read` aprova) — inverte o legado permissivo.
+- `McpRegistry.resolveServerForTool`: sem queda no 1º servidor → `undefined`.
+- `Orchestrator.executeOne`: `resolvedServer === undefined` → `unknown_tool`.
+- `check-mcp-runtime`: 2 `@legacy` AUD-008 invertidos para `ok`.

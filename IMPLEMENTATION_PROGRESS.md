@@ -80,6 +80,7 @@
 | 29/12/2026 | PHASE-01A U7 | redação/auditoria nos pontos existentes (AUD-013/014/015) | check-audit-log ampliado + hashArgs verde | `docs/implementation-evidence/PHASE-01A/U7-redaction-audit/output.txt` |
 | 29/12/2026 | PHASE-01A U10 | dependências sem versão maior (SDK 1.32.3, cross-spawn 7.1.2, hono 4.13.28) | `npm audit --omit=dev` critical=0 | `docs/implementation-evidence/PHASE-01A/U10-dependencies/commands.txt` |
 | 29/12/2026 | PHASE-01A U1 | remover concessão por spec aprovada (AUD-003); `@legacy` invertido | check-autonomy + check-approval-legacy verdes | `docs/implementation-evidence/PHASE-01A/U1-remove-spec-grant/output.txt` |
+| 29/12/2026 | PHASE-01A U3 | MCP negação por padrão (AUD-008); 2 `@legacy` invertidos | check-mcp-runtime verde | `docs/implementation-evidence/PHASE-01A/U3-mcp-deny-by-default/output.txt` |
 
 ## 5. Gates aprovados
 

@@ -81,7 +81,8 @@ process.env.FAKE_SECRET = 'sk-fake-nao-real';
     localServers: { s1: { command: 'node', args: ['--version'] } }, // sem autoApprove
   });
   const decisao = registry.isToolApproved('s1', 'update_x');
-  c.legacy('AUD-008', 'MCP: servidor sem autoApprove aprova update_x (política permissiva)', decisao.approved === true, decisao.reason);
+  // PHASE-01A U3 (D5, AUD-008 invertido): sem autoApprove, update_x NÃO é aprovada.
+  c.ok('MCP: servidor sem autoApprove NEGA update_x (negação por padrão)', decisao.approved === false, decisao.reason);
 }
 
 // ── @legacy: nome desconhecido cai no 1º servidor ────────────────────────────
@@ -94,7 +95,8 @@ process.env.FAKE_SECRET = 'sk-fake-nao-real';
     },
   });
   const resolvido = registry.resolveServerForTool('ferramenta_desconhecida');
-  c.legacy('AUD-008', 'MCP: nome desconhecido cai no 1º servidor', resolvido === 's1', `resolvido=${resolvido}`);
+  // PHASE-01A U3 (D5, AUD-008 invertido): NÃO cai no 1º servidor (→ undefined).
+  c.ok('MCP: nome desconhecido NÃO cai no 1º servidor (undefined)', resolvido === undefined, `resolvido=${resolvido}`);
 }
 
 delete process.env.FAKE_SECRET;

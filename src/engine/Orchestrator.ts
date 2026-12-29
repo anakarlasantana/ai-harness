@@ -248,7 +248,8 @@ export class Orchestrator {
     call: { id: string; name: string; arguments: Record<string, unknown> },
     onSuccess: () => void,
   ): Promise<void> {
-    const serverName = opts.registry.resolveServerForTool(call.name) ?? call.name;
+    const resolvedServer = opts.registry.resolveServerForTool(call.name);
+    const serverName = resolvedServer ?? call.name;
     const bareName = call.name.includes('.')
       ? call.name.split('.').slice(1).join('.')
       : call.name.includes('__')
@@ -269,7 +270,11 @@ export class Orchestrator {
       : 'writing';
     this.emitAgent(opts, { phase: toolPhase, tool: call.name });
 
-    const approval = opts.registry.isToolApproved(serverName, bareName);
+    // PHASE-01A U3 (D5, AUD-008): nome sem servidor correspondente → `unknown_tool`
+    // (nega antes de qualquer approvals; o resolveServerForTool não cai no 1º servidor).
+    const approval = resolvedServer === undefined
+      ? { approved: false, reason: `unknown_tool: "${call.name}" não resolve para um servidor existente (${'unknown_tool'})` }
+      : opts.registry.isToolApproved(serverName, bareName);
     if (!approval.approved) {
       ok = false;
       toolContent = `TOOL_BLOCKED: ${approval.reason}. Use outra ferramenta ou peca aprovacao ao usuario.`;

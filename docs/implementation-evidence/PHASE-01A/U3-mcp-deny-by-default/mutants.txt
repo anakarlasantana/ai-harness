@@ -1,0 +1,6 @@
+Mutação | Check | Resultado
+--- | --- | ---
+restaurar o grant permissivo (sem autoApprove → approved:true) | check-mcp-runtime | exit=1 — "NEGA update_x"
+restaurar a queda no 1º servidor em resolveServerForTool | check-mcp-runtime | exit=1 — "NÃO cai no 1º servidor"
+
+A inversão dos `@legacy` AUD-008 é a evidência da correção (spec 3.7.13).

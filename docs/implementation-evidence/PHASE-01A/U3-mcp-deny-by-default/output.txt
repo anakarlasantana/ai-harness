@@ -1,0 +1,21 @@
+=== check-mcp-runtime ===
+  ok   McpManager: sobe e lista ferramentas
+  ok   McpManager: killAll encerra o pid (kill -0 confirma)
+⚠ McpManager[morto]: falha ao iniciar — MCP error -32000: Connection closed
+  ok   McpManager: servidor que sai na partida não derruba os demais
+  ok   McpManager: sem servidores → lista vazia
+  ok   MCP: servidor sem autoApprove NEGA update_x (negação por padrão)
+  ok   MCP: nome desconhecido NÃO cai no 1º servidor (undefined)
+check-mcp-runtime: tudo ok
+
+=== check-orchestrator-core ===
+  ok   orchestrator: texto -> done
+  ok   orchestrator: tool call executada
+⚠ Orchestrator: modelo "primario" falhou; usando reserva "reserva".
+  ok   orchestrator: reserva apos model not found sem consumo extra
+  ok   orchestrator: teto de iteracoes
+  ok   orchestrator: 401 nao troca de modelo
+  legacy AUD-008: orchestrator: tool fora da whitelist executa (sem mcpTools)
+check-orchestrator-core: tudo ok (1 @legacy)
+
+final exit=0

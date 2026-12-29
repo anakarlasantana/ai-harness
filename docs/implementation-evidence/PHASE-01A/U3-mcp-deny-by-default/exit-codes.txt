@@ -1,0 +1,2 @@
+check-mcp-runtime: exit=0 (0 @legacy AUD-008)
+check-orchestrator-core: exit=0 (1 @legacy nativa)

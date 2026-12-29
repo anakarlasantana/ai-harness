@@ -147,9 +147,14 @@ export class McpRegistry {
       };
     }
 
-    // autoApprove ausente em servidor de leitura: comportamento legado.
+    // PHASE-01A U3 (D5, AUD-008): negação por padrão. Sem `autoApprove`
+    // explícito, a ferramenta NÃO é aprovada (inverte o legado permissivo).
+    // Exceção: heurística `get_/list_/search_/read` = leitura (D5 seção 3.4 item 3).
     if (server.autoApprove === undefined) {
-      return { approved: true, reason: 'servidor sem autoApprove (politica permissiva)' };
+      if (/^(get|list|search|read|find|describe|count|show)_?/i.test(bare)) {
+        return { approved: true, reason: 'heurística read (get_/list_/search_/read)' };
+      }
+      return { approved: false, reason: `"${bare}" sem autoApprove: negada por padrão (política AUD-008)` };
     }
 
     return { approved: false, reason: `"${bare}" nao esta em autoApprove` };
@@ -162,13 +167,12 @@ export class McpRegistry {
     if (serverPart && this.servers.has(serverPart)) return serverPart;
 
     // Tool nativa do harness (ex.: `harness.repo_map`): nao ha servidor MCP
-    // correspondente, e o fallback abaixo a rotearia para o PRIMEIRO servidor
-    // (filesystem), fazendo a chamada falhar. Preserva o prefixo.
+    // correspondente. Preserva o prefixo.
     if (serverPart === 'harness') return 'harness';
 
-    // Fallback: first server (single-server apps).
-    const first = this.servers.keys().next();
-    return first.done ? undefined : first.value;
+    // PHASE-01A U3 (D5, AUD-008): SEM queda no 1º servidor. Nome sem servidor
+    // correspondente devolve `undefined` → o `executeOne` gera `unknown_tool`.
+    return undefined;
   }
 }
 
