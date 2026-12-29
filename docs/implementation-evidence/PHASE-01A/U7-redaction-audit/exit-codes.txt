@@ -1,0 +1,1 @@
+check-audit-log (ampliado): exit=0

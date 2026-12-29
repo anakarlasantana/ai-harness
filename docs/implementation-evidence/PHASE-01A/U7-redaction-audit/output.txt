@@ -1,0 +1,7 @@
+  ok   cadeia íntegra: 0 problema
+  ok   linha removida detectada (prevHash quebra)
+  ok   linha alterada detectada (hash não confere)
+  ok   hashArgs determinístico (mesmo input → mesmo hash)
+  ok   hashArgs não vaza o valor (é hash, não JSON)
+check-audit-log: tudo ok
+final exit=0

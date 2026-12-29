@@ -11,6 +11,7 @@ import { checker } from './lib/fakes.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { appendAudit, verifyAuditFile, auditDir, auditFileFor } = await import(path.join(RAIZ, 'dist', 'security', 'AuditLog.js'));
+const { hashArgs } = await import(path.join(RAIZ, 'dist', 'engine', 'Orchestrator.js'));
 
 const c = checker('check-audit-log');
 const home = mkdtempSync(path.join(tmpdir(), 'harness-audit-'));
@@ -47,6 +48,14 @@ let file = '';
   writeFileSync(alterado, linhas.join('\n') + '\n', 'utf8');
   const problemas = verifyAuditFile(alterado);
   c.ok('linha alterada detectada (hash não confere)', problemas.length > 0, problemas.join(' | '));
+}
+
+// ── U7: hashArgs é determinístico e não vaza o valor (só hash) ─────────────
+{
+  const h1 = hashArgs({ password: 'segredo-ficticio', x: 1 });
+  const h2 = hashArgs({ password: 'segredo-ficticio', x: 1 });
+  c.ok('hashArgs determinístico (mesmo input → mesmo hash)', h1 === h2 && h1.length === 16, h1);
+  c.ok('hashArgs não vaza o valor (é hash, não JSON)', !h1.includes('segredo'), h1);
 }
 
 rmSync(home, { recursive: true, force: true });

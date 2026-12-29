@@ -1,0 +1,13 @@
+# U7 (PHASE-01A) — Redação e auditoria nos pontos existentes: comandos
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm run build
+node scripts/check-audit-log.mjs   # ampliado com o hashArgs (integração U7)
+```
+
+Mudanças:
+- `Orchestrator.ts`: `RunOptions.audit` (injetado); `executeOne` registra a chamada
+  de ferramenta (toolId, hash dos args, decisão, tamanho do resultado); `hashArgs`.
+- `command-registry.ts`: injeta `audit` (appendAudit com o nome do projeto) no runOpts.

@@ -1,0 +1,6 @@
+Mutação | Check | Resultado
+--- | --- | ---
+`hashArgs` retornar o JSON (vazar o valor) em vez do hash | check-audit-log | exit=1 — "não vaza o valor"
+
+A integração U7 (executeOne → audit) é coberta pelo teste de `hashArgs` (não vaza)
+e pelo `check-audit-log` (cadeia íntegra / linha removida / linha alterada).

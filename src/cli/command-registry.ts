@@ -28,6 +28,7 @@ import { buildFanOutPlan, renderFanOutLine } from '../context/FanOutPlan.js';
 import { log } from '../core/logger.js';
 import { EventBus, defaultEventLogPath, nextStageTransition, rememberStage, stageTransitionEvent } from '../core/AgentEvent.js';
 import { appendStageWindow } from '../audit/AuditFanOut.js';
+import { appendAudit } from '../security/AuditLog.js';
 import type { ExecutionRecord } from '../core/ExecutionRecord.js';
 import { createExecutionRecord } from '../core/ExecutionRecord.js';
 import { detectStack } from '../engine/StackDetector.js';
@@ -488,6 +489,8 @@ async function runStage(args: RunStageArgs): Promise<void> {
     // A demanda (fluxo no monitor) é a spec; `--demand` é o TIPO (User Story,
     // Ticket…) e virava traceId "User Story" para toda demanda daquele tipo.
     traceId: flags.spec ?? taskId,
+    // PHASE-01A U7: trilha de auditoria por execução (chamadas de ferramenta).
+    audit: (entry: { at: string; event: string; [k: string]: unknown }) => appendAudit(path.basename(env.cwd), entry),
   };
 
   const inicioEtapa = now().toISOString();

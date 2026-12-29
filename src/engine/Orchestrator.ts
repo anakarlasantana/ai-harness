@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { log } from '../core/logger.js';
 import { agentIdOf, type AgentEvent, type EventBus } from '../core/AgentEvent.js';
 import type { ExecutionTraceEntry, ExecutionRecord } from '../core/ExecutionRecord.js';
@@ -60,6 +61,8 @@ export interface RunOptions {
   traceId?: string;
   /** MON-001: agente pai (null = orquestrador; especialista = id do primário). */
   parentId?: string | null;
+  /** PHASE-01A U7: trilha de auditoria injetada (appendAudit) — opcional. */
+  audit?: (entry: { at: string; event: string; [k: string]: unknown }) => void;
 }
 
 export interface RunResult {
@@ -288,6 +291,25 @@ export class Orchestrator {
       name: call.name,
       content: toolContent,
     });
+
+    // PHASE-01A U7 (AUD-013/014): trilha de auditoria da chamada de ferramenta
+    // (toolId, hash dos argumentos, decisão, tamanho do resultado). Tolerante:
+    // falha de auditoria nunca derruba a execução.
+    try {
+      opts.audit?.({
+        at: new Date().toISOString(),
+        event: ok ? 'tool_executed' : 'tool_denied',
+        toolId: call.id,
+        tool: call.name,
+        server: serverName,
+        decision: ok ? 'allow' : 'deny',
+        argsHash: hashArgs(call.arguments),
+        resultSize: toolContent.length,
+        persona: opts.persona,
+      });
+    } catch {
+      // observabilidade nunca derruba
+    }
 
     await this.trace(opts, {
       timestamp: new Date().toISOString(),
@@ -543,5 +565,14 @@ export function isModelLevelFailure(message: string): boolean {
     m.includes('tokens per day') ||
     m.includes('quota')
   );
+}
+
+/** Hash determinístico dos argumentos de uma chamada de ferramenta (AUD-013). */
+export function hashArgs(args: Record<string, unknown>): string {
+  try {
+    return createHash('sha256').update(JSON.stringify(args ?? {})).digest('hex').slice(0, 16);
+  } catch {
+    return 'unsupported';
+  }
 }
 
