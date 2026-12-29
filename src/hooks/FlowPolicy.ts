@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 
+import { GuardConfigSchema } from './CommandGuard.js';
+
 /**
  * FlowPolicy — o harness avisa (ou recusa) quando o chat sai do combinado (MON-009).
  *
@@ -34,6 +36,8 @@ export const FlowConfigSchema = z
     productPaths: z.array(z.string().min(1)).default(['**/*', '!**/*.spec.*', '!**/*.test.*', '!**/*.md']),
     /** Globs do dos testes: revisão e escrita em teste não contam como produto. */
     testPaths: z.array(z.string().min(1)).default(['**/*.spec.*', '**/*.test.*', '**/__tests__/**']),
+    /** Guard de comandos/ferramentas/caminhos (`CommandGuard`): política do alvo, modo próprio. */
+    guard: GuardConfigSchema.optional(),
   })
   .optional();
 

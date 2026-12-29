@@ -24,6 +24,8 @@ export interface FileAuthorization {
   scopes: AuthScope[];
   /** Epoch em segundos até quando vale. */
   until: number;
+  /** Prazo próprio de cada escopo (`ate_<escopo>=`); sem ele, vale `until`. */
+  untilByScope?: Record<string, number>;
   /** Trecho da mensagem do usuário que autorizou (auditoria). */
   excerpt?: string;
   /** Origem legível (`arquivo`, `flag-tty`, `ausente`). */
@@ -42,9 +44,16 @@ export function parseAuthorizationFile(conteudo: string): FileAuthorization | nu
   const escopos = (campos.get('escopos') ?? '').split(/[\s,]+/).filter(Boolean) as AuthScope[];
   if (!Number.isFinite(ate) || escopos.length === 0) return null;
 
+  const untilByScope: Record<string, number> = {};
+  for (const escopo of escopos) {
+    const proprio = Number(campos.get(`ate_${escopo}`) ?? '');
+    if (campos.has(`ate_${escopo}`) && Number.isFinite(proprio)) untilByScope[escopo] = proprio;
+  }
+
   return {
     scopes: escopos,
     until: ate,
+    ...(Object.keys(untilByScope).length > 0 ? { untilByScope } : {}),
     excerpt: campos.get('trecho'),
     source: 'arquivo',
   };
@@ -64,12 +73,14 @@ export function readAuthorizationFile(stateDir: string, fileName = 'autorizacao'
 /** A autorização cobre o escopo e ainda está no prazo? */
 export function coversScope(
   auth: FileAuthorization | null,
-  scope: AuthScope,
+  scope: string,
   nowSec = Math.floor(Date.now() / 1000),
 ): boolean {
   if (!auth) return false;
-  if (auth.until < nowSec) return false;
-  return auth.scopes.includes(scope) || auth.scopes.includes('any');
+  const tem = auth.scopes.includes(scope as AuthScope);
+  const prazo = tem ? (auth.untilByScope?.[scope] ?? auth.until) : auth.until;
+  if (prazo < nowSec) return false;
+  return tem || auth.scopes.includes('any');
 }
 
 /**

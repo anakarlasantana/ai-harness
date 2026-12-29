@@ -170,3 +170,75 @@ exit 0, nenhum arquivo criado. Um repositório sem harness **não paga nada**.
   (o Cline CLI lê `.clinerules/hooks/`; o Kiro CLI lê o `hooks` do agente da
   sessão; o Claude lê `.claude/settings.json`). No Kiro, `/hooks` lista o que o
   agente atual carregou.
+
+
+## Guard de comandos (`flow.guard`) — recusar antes da ação
+
+O hook também **recusa** a ação (exit 2 no `preToolUse`/`PreToolUse`), por regras que
+o **alvo** declara em `flow.guard` no `.harness/context.json`. O motor
+(`src/hooks/CommandGuard.ts`) não traz regra nenhuma: o que é proibido, as frases de
+autorização e os caminhos protegidos são política do alvo.
+
+```json
+"flow": { "guard": {
+  "mode": "warn",
+  "authorizationFile": ".harness/state/autorizacao",
+  "protectedPaths": ["\\.harness/hooks/", "(^|[\\s/])AGENTS\\.md"],
+  "rules": [
+    { "id": "git-push", "on": "shell", "pattern": "(^|[\\s\"'(])git\\s+push(\\s|$)",
+      "requireScope": "push", "message": "push exige autorização", "fix": "peça a frase ao usuário" },
+    { "id": "remote-write", "on": "tool", "server": "azure", "action": "(^|_)(update|create)_",
+      "requireScope": "remote", "message": "escrita remota exige autorização" }
+  ]
+} }
+```
+
+- **Um motor, dois provedores.** `normalizeGuardCall` converte o payload do Kiro
+  (`execute_bash`, `fs_write`, `@srv/acao`, `srv___acao`, `mcp_srv_acao`) e do Claude
+  (`Bash`, `Write`, `mcp__srv__acao`) numa forma única. A regra do alvo não sabe qual
+  provedor chamou. Escreva `action` como `(^|_)verbo_objeto$`: alguns nomes do Kiro não
+  separam servidor de ação.
+- **Modo** `off` (default) | `warn` (avisa e permite) | `block` (exit 2). Cada regra pode
+  fixar o próprio `mode`. Comece em `warn` e passe a `block` depois de medir falso positivo.
+- **`shell`** casa o regex em cada comando simples (`a && b | c` vira três), sem mascarar
+  aspas: `bash -c "git push"` tem de ser pego. `unless` isenta o comando inteiro.
+- **`tool`** filtra por `server`/`action`; `whenInput` aplica a regra só se os campos casam;
+  `requireInput` aplica quando algum campo **não** casa (restringe o que o escopo permite).
+- **Autorização** é o arquivo `key=value` do alvo (`ate`, `escopos`, `ate_<escopo>`), gravado
+  por um hook a partir da frase do usuário. `requireScope` isenta a regra enquanto o escopo
+  estiver no prazo; cada escopo tem o próprio prazo. O arquivo é **sempre** protegido contra
+  escrita do agente (por ferramenta de arquivo ou shell), sem o alvo precisar listá-lo.
+- **Falha à vista:** contrato inválido avisa no stderr em vez de silenciar. Regex inválida
+  reprova na leitura do contrato.
+- **O que o guard não faz:** não reconhece o que as regras não descrevem, e quem escreve
+  script que grava fora do que o regex enxerga o contorna. Ele reduz erro do agente; não é
+  sandbox.
+
+Prova: `npm run check:guard` (mesmos casos com payload do Kiro e do Claude, hook real,
+prazo por escopo, mutações).
+
+### Autorização pela frase do usuário (`flow.guard.authorization`)
+
+Quem grava o arquivo de autorização é o hook de `user_prompt_submit`: só o texto que a
+**pessoa** digitou chega ali, então o agente não se autoriza (e o guard protege o arquivo).
+O motor (`src/hooks/PromptAuthorization.ts`) não traz frase nenhuma; o alvo declara:
+
+```json
+"authorization": {
+  "minutes": 60,
+  "grants": [{ "scope": "commit", "phrases": ["autorizo\\s+(o\\s+)?commits?"] }],
+  "revoke": ["revog[oa]r?\\s+(a\\s+)?autoriza"],
+  "deny":   ["(nao|sem|nunca)\\s+(te\\s+)?autoriz"],
+  "notice": "texto de regras do alvo anexado ao aviso"
+}
+```
+
+- Os regex são testados em minúsculas e **sem acento**.
+- Texto colado (`<pasted_content …>`, marca do Claude Code) não autoriza.
+- Negação (`deny`) não concede; `revoke` apaga tudo.
+- Cada escopo tem prazo próprio (`ate_<escopo>=`); frase nova **soma** aos escopos vigentes.
+- A frase vem de `payload.prompt` (Kiro CLI e Claude) ou da variável `USER_PROMPT` (Kiro IDE).
+- O aviso de concessão sai no stdout do hook, que os dois provedores injetam no contexto.
+  O log (`.harness/logs/authorization.log`) guarda escopo e hora, nunca o texto da mensagem.
+
+Prova: `npm run check:prompt-authorization`.

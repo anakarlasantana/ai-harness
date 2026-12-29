@@ -12,7 +12,7 @@ deles. O que muda por app é o `.harness/context.json` do alvo.
 ```
 cli · names · spec · plan · base · audit · contract · audit-sprint ·
 audit-impact · audit-plan · audit-budget · audit-visual · audit-findings ·
-audit-state · audit-gate · audit-guard · audit-cli · audit-inputs ·
+audit-state · audit-gate · audit-guard · guard · prompt-authorization · audit-cli · audit-inputs ·
 docs · pixel · genericity · lesson-improve · knowledge-router · kiro-agents · umbrella ·
 audit-verdict · bug-ledger · audit-autonomy · azure-cards · ct-runner · authorization · audit-prose
 ```

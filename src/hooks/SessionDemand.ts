@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { harnessSpecDir, KIRO_SPEC_DIR } from '../spec/SpecPaths.js';
+import { splitShellText } from './ShellSplit.js';
+
+export { splitShellText };
 
 /**
  * SessionDemand — a qual DEMANDA a conversa do chat pertence (MON-009 CA-1).
@@ -65,54 +68,6 @@ const FLAGS_COM_VALOR = new Set([
 
 /** Subcomandos que só LEEM: nunca criam vínculo com uma demanda. */
 const SUBCOMANDOS_LEITURA = new Set(['list', 'show', 'review', 'proofs', 'help']);
-
-/**
- * Quebra um texto de shell em comandos, em TEXTO (o redirecionamento importa:
- * `echo x > f` é escrita). Respeita aspas simples/duplas.
- */
-export function splitShellText(text: string): string[] {
-  const out: string[] = [];
-  let atual = '';
-  let quote: "'" | '"' | null = null;
-  const fecha = (): void => {
-    const t = atual.trim();
-    atual = '';
-    if (t) out.push(t);
-  };
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]!;
-    if (quote) {
-      if (c === quote) quote = null;
-      atual += c;
-      continue;
-    }
-    if (c === "'" || c === '"') {
-      quote = c;
-      atual += c;
-      continue;
-    }
-    if (c === '\\' && i + 1 < text.length) {
-      atual += c + text[++i]!;
-      continue;
-    }
-    if ((c === '&' && text[i + 1] === '&') || (c === '|' && text[i + 1] === '|')) {
-      fecha();
-      i++;
-      continue;
-    }
-    if (c === ';' || c === '\n' || c === '|') {
-      fecha();
-      continue;
-    }
-    if (c === '&' && (i + 1 >= text.length || text[i + 1] !== '>')) {
-      fecha();
-      continue;
-    }
-    atual += c;
-  }
-  fecha();
-  return out;
-}
 
 /** Tokeniza um comando simples (aspas removidas; redirecionamentos descartados). */
 function tokenize(cmd: string): string[] {

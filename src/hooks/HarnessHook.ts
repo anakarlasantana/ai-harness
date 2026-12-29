@@ -26,6 +26,8 @@ import {
   linkDemand,
   linkedDemand,
 } from './SessionDemand.js';
+import { evaluateGuard, normalizeGuardCall } from './CommandGuard.js';
+import { applyPromptAuthorization } from './PromptAuthorization.js';
 import { classifyShellCommand, type ShellClass } from './ShellCommandClass.js';
 import type { StageOrigin } from '../core/AgentEvent.js';
 import {
@@ -359,6 +361,24 @@ export function executarHook({
   let dashboard: boolean | undefined;
   let flowAction: 'ok' | 'warn' | 'block' | undefined;
   let flowMessage: string | undefined;
+
+  // Guard de comandos: recusa ANTES da ação, por regras do alvo (`flow.guard`). Independe de
+  // sessão e de gravar evento. Falha ao avaliar vira aviso (nunca derruba, nunca silencia).
+  let guardMessage: string | undefined;
+  let guardAction: 'ok' | 'warn' | 'block' = 'ok';
+  if (normalizado === 'tool_call') {
+    try {
+      const guardConfig = (LocalContextLoader.load(cwd).config as { flow?: { guard?: Parameters<typeof evaluateGuard>[0] } }).flow?.guard;
+      if (guardConfig && guardConfig.mode !== 'off') {
+        const veredito = evaluateGuard(guardConfig, normalizeGuardCall(payload, provedor), { cwd });
+        guardAction = veredito.action;
+        guardMessage = veredito.message;
+      }
+    } catch (erro) {
+      guardAction = 'warn';
+      guardMessage = `AVISO do guard do harness: não foi possível avaliar (${erro instanceof Error ? erro.message : String(erro)}). Confira flow.guard em .harness/context.json.`;
+    }
+  }
   const gravar = (ev: AgentEvent): void => {
     // MON-006: CENTRALIZADO — o monitor é um só (qualquer projeto).
     if (gravadorInjetado) gravarEvento(defaultEventLogPath(cwd), ev);
@@ -559,12 +579,31 @@ export function executarHook({
     }
   }
 
+  if (guardAction !== 'ok' && guardMessage) {
+    // block do guard vence; mensagens do fluxo e do guard se somam.
+    const juntas = [guardMessage, flowMessage].filter(Boolean).join('\n');
+    flowMessage = juntas;
+    flowAction = guardAction === 'block' || flowAction === 'block' ? 'block' : 'warn';
+  }
+
   let stdout = '';
   if (normalizado === 'session_start' || normalizado === 'user_prompt_submit') {
     try {
       stdout = contexto(cwd);
     } catch {
       stdout = '';
+    }
+  }
+
+  // A frase do usuário vira autorização (só o texto digitado chega neste evento).
+  if (normalizado === 'user_prompt_submit') {
+    const prompt = typeof payload.prompt === 'string' ? payload.prompt : (process.env.USER_PROMPT ?? '');
+    try {
+      const guard = (LocalContextLoader.load(cwd).config as { flow?: { guard?: Parameters<typeof applyPromptAuthorization>[0]['guard'] } }).flow?.guard;
+      const aviso = applyPromptAuthorization({ cwd, prompt, guard });
+      if (aviso) stdout = stdout ? `${stdout}\n${aviso}` : aviso;
+    } catch {
+      // contrato ilegível: o guard avisa no tool_call; aqui não há o que conceder
     }
   }
 
@@ -633,7 +672,7 @@ export function caminhosEditados(payload: Record<string, unknown> = {}): string[
       return;
     }
     const obj = no as Record<string, unknown>;
-    for (const chave of ['path', 'file', 'filePath', 'target', 'destination']) {
+    for (const chave of ['path', 'file', 'filePath', 'file_path', 'target', 'destination']) {
       const v = obj[chave];
       if (typeof v === 'string' && v.trim()) out.push(v.trim());
     }
