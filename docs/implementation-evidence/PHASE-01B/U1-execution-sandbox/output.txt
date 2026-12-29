@@ -1,0 +1,10 @@
+  ok   T-SBX-00: probe ok nesta máquina (bwrap funciona)
+  ok   T-SBX-01: não lê $HOME/.ssh/id_fake (tmpfs vazio)
+  ok   T-SBX-01: touch /usr bloqueado (ro-bind)
+  ok   T-SBX-01: touch fora da worktree bloqueado
+  ok   T-SBX-01: comando na worktree roda
+  ok   T-SBX-05: sem /sys montado
+  ok   T-SBX-05: /proc próprio (pid 1 não é o do host)
+  ok   buildBwrapArgs: inclui --unshare-all e --die-with-parent
+check-sandbox: tudo ok
+final exit=0

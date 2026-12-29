@@ -3,6 +3,7 @@ import { LocalContextLoader } from '../context/LocalContextLoader.js';
 import { STAGE_CONFIG, type StageName } from '../context/stages.js';
 import { log } from '../core/logger.js';
 import { maskSecret } from '../providers/EndpointProfile.js';
+import { probe } from '../security/ExecutionSandbox.js';
 import { resolveEndpoint, resolveProviderKind } from '../providers/EndpointResolver.js';
 import { normalizeOpenAIBaseUrl } from '../providers/url.js';
 
@@ -66,6 +67,13 @@ export function buildDoctorReport(env: AppEnv): DoctorReport {
     warnings.push(
       '.harness/context.json define models por stage — esses nomes vencem HARNESS_MODEL.',
     );
+  }
+  // PHASE-01B U1: o doctor mostra o resultado do probe do sandbox (bwrap).
+  try {
+    const sbx = probe();
+    if (!sbx.ok) warnings.push(`Sandbox (bwrap) indisponível: ${sbx.reason ?? 'probe falhou'} — execução em enforce recusa.`);
+  } catch {
+    // probe é diagnóstico; nunca quebra o doctor
   }
 
   return {

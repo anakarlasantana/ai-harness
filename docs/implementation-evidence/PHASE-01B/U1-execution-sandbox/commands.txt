@@ -1,0 +1,13 @@
+# U1 (PHASE-01B) — ExecutionSandbox + probe
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm run build
+node scripts/check-sandbox.mjs
+```
+
+Novo `src/security/ExecutionSandbox.ts`: `buildBwrapArgs` (argumentos fixos +
+perfil), `probe()` (bwrap … /bin/true), `runSandbox` (falha fechada se bwrap
+ausente). `diagnostics.ts` (doctor) mostra o probe.
+`check-sandbox` (T-SBX-00/01/05) ligado ao `check:all`.
