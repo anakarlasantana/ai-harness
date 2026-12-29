@@ -196,7 +196,7 @@ ok('hook: warn => exit 0 e avisa no stderr', rw.status === 0 && /AVISO do guard/
 
 // registro para medir falso positivo: regra e provedor, nunca o texto do comando
 {
-  const LOG = path.join(ws, '.harness', 'logs', 'guard.log');
+  const LOG = path.join(ws, '.harness', 'logs', 'command-guard.log');
   const lerLog = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8') : '');
   rmSync(LOG, { force: true });
   hook('claude', claude.bash('git commit -m "segredo-no-texto"'));

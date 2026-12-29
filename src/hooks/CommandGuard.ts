@@ -306,7 +306,7 @@ export function evaluateGuard(config: GuardConfig | undefined, call: GuardCall, 
 }
 
 /** Onde o guard registra o que disparou (relativo à raiz do alvo). */
-export const GUARD_LOG = '.harness/logs/guard.log';
+export const GUARD_LOG = '.harness/logs/command-guard.log';
 
 /**
  * Registra cada disparo do guard para medir falso positivo antes de passar de `warn` a `block`.
