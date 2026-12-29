@@ -222,6 +222,9 @@ autorização e os caminhos protegidos são política do alvo.
   escrita do agente (por ferramenta de arquivo ou shell), sem o alvo precisar listá-lo.
 - **Falha à vista:** contrato inválido avisa no stderr em vez de silenciar. Regex inválida
   reprova na leitura do contrato.
+- **Medição:** cada disparo (em `warn` ou `block`) vira uma linha em `.harness/logs/guard.log`
+  do alvo: hora, ação, provedor, tipo da chamada (`shell`, `write`, `mcp`) e regra. O texto do
+  comando e o caminho **não** são gravados. É a base para decidir quando passar de `warn` a `block`.
 - **O que o guard não faz:** não reconhece o que as regras não descrevem, e quem escreve
   script que grava fora do que o regex enxerga o contorna. Ele reduz erro do agente; não é
   sandbox.

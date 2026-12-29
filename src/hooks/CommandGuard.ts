@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 
@@ -302,4 +303,24 @@ export function evaluateGuard(config: GuardConfig | undefined, call: GuardCall, 
   const linhas = hits.map((h) => `- [${h.rule}] ${h.message}${h.fix ? ` → ${h.fix}` : ''}`);
   const rodape = action === 'block' ? '\nBloqueado = a ação não aconteceu. Não contorne com outro comando, script ou ferramenta; registre o bloqueio no relatório.' : '';
   return { action, hits, message: `${cab}:\n${linhas.join('\n')}${rodape}` };
+}
+
+/** Onde o guard registra o que disparou (relativo à raiz do alvo). */
+export const GUARD_LOG = '.harness/logs/guard.log';
+
+/**
+ * Registra cada disparo do guard para medir falso positivo antes de passar de `warn` a `block`.
+ * Uma linha por regra: hora, ação, provedor, tipo da chamada, regra. NUNCA o texto do comando
+ * nem o caminho (podem ter segredo ou dado pessoal). Nunca lança.
+ */
+export function logGuardVerdict(cwd: string, call: GuardCall, verdict: GuardVerdict, now: Date = new Date()): void {
+  if (verdict.action === 'ok' || verdict.hits.length === 0) return;
+  try {
+    const arquivo = path.join(cwd, GUARD_LOG);
+    fs.mkdirSync(path.dirname(arquivo), { recursive: true });
+    const linhas = verdict.hits.map((h) => [now.toISOString(), h.action, call.provider || '-', call.kind, h.rule].join('\t'));
+    fs.appendFileSync(arquivo, `${linhas.join('\n')}\n`, 'utf8');
+  } catch {
+    // registro é observabilidade: nunca derruba o hook
+  }
 }

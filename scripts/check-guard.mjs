@@ -17,7 +17,7 @@
  * 0 crédito; HARNESS_HOME temporário.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -193,6 +193,22 @@ ok('hook: independe de flow.mode (off) e de sessão', hook('kiro', kiro.bash('gi
 gravarContexto({ guard: W });
 const rw = hook('claude', claude.bash('git commit -m x'));
 ok('hook: warn => exit 0 e avisa no stderr', rw.status === 0 && /AVISO do guard/.test(rw.stderr), `status=${rw.status} ${rw.stderr}`);
+
+// registro para medir falso positivo: regra e provedor, nunca o texto do comando
+{
+  const LOG = path.join(ws, '.harness', 'logs', 'guard.log');
+  const lerLog = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8') : '');
+  rmSync(LOG, { force: true });
+  hook('claude', claude.bash('git commit -m "segredo-no-texto"'));
+  hook('kiro', kiro.bash('git status'));
+  const linhas = existsSync(LOG) ? readFileSync(LOG, 'utf8').trim().split('\n') : [];
+  ok('log: o disparo em warn é registrado (regra, ação, provedor, tipo)', linhas.length === 1 && /\twarn\tclaude\tshell\tgit-commit$/.test(linhas[0] ?? ''), linhas.join(' | '));
+  ok('log: não grava o texto do comando', !lerLog().includes('segredo-no-texto'));
+  ok('log: comando liberado não gera linha', linhas.length === 1);
+  gravarContexto({ guard: P });
+  hook('kiro', kiro.bash('git push origin x'));
+  ok('log: o bloqueio também é registrado', /\tblock\tkiro\tshell\tgit-push$/m.test(lerLog()));
+}
 
 gravarContexto({ guard: { ...P, mode: 'off' } });
 ok('hook: guard em off => exit 0', hook('kiro', kiro.bash('git commit -m x')).status === 0);

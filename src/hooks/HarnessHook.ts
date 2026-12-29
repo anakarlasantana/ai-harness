@@ -26,7 +26,7 @@ import {
   linkDemand,
   linkedDemand,
 } from './SessionDemand.js';
-import { evaluateGuard, normalizeGuardCall } from './CommandGuard.js';
+import { evaluateGuard, logGuardVerdict, normalizeGuardCall } from './CommandGuard.js';
 import { applyPromptAuthorization } from './PromptAuthorization.js';
 import { classifyShellCommand, type ShellClass } from './ShellCommandClass.js';
 import type { StageOrigin } from '../core/AgentEvent.js';
@@ -370,7 +370,9 @@ export function executarHook({
     try {
       const guardConfig = (LocalContextLoader.load(cwd).config as { flow?: { guard?: Parameters<typeof evaluateGuard>[0] } }).flow?.guard;
       if (guardConfig && guardConfig.mode !== 'off') {
-        const veredito = evaluateGuard(guardConfig, normalizeGuardCall(payload, provedor), { cwd });
+        const chamada = normalizeGuardCall(payload, provedor);
+        const veredito = evaluateGuard(guardConfig, chamada, { cwd });
+        logGuardVerdict(cwd, chamada, veredito);
         guardAction = veredito.action;
         guardMessage = veredito.message;
       }
