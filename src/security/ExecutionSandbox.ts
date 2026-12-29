@@ -77,7 +77,7 @@ export function buildBwrapArgs(spec: SandboxSpec): string[] {
     '--proc', '/proc',
     '--dev', '/dev',
     '--tmpfs', '/tmp',
-    '--tmpfs', os.homedir() || '/tmp/home-sandbox',
+    '--tmpfs', spec.env?.HOME || os.homedir() || '/tmp/home-sandbox',
     '--tmpfs', '/run',
   );
 

@@ -1,0 +1,15 @@
+# U2 (PHASE-01B) — perfis com rede (`mcp-net`, `agent-cli`)
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm run build
+node scripts/check-sandbox.mjs   # T-SBX-02, T-SBX-06, T-SBX-02b
+```
+
+Mudanças:
+- `ExecutionSandbox.buildBwrapArgs`: `--tmpfs` do HOME passa a usar `spec.env.HOME`
+  (o tmpfs vazio no HOME do sandbox, não o home real). `--share-net` só para
+  `mcp-net`/`agent-cli` (já existente).
+- `check-sandbox`: T-SBX-02 (env só do broker, $HOME tmpfs), T-SBX-06 (mcp-net
+  ALCANÇA 127.0.0.1 — prova o risco H2), T-SBX-02b (exec sem rede NÃO alcança).

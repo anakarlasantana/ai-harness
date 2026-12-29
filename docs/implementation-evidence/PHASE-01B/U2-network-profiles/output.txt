@@ -1,0 +1,15 @@
+  ok   T-SBX-00: probe ok nesta máquina (bwrap funciona)
+  ok   T-SBX-01: não lê $HOME/.ssh/id_fake (tmpfs vazio)
+  ok   T-SBX-01: touch /usr bloqueado (ro-bind)
+  ok   T-SBX-01: touch fora da worktree bloqueado
+  ok   T-SBX-01: comando na worktree roda
+  ok   T-SBX-05: sem /sys montado
+  ok   T-SBX-05: /proc próprio (pid 1 não é o do host)
+  ok   buildBwrapArgs: inclui --unshare-all e --die-with-parent
+  ok   T-SBX-02: só a variável do broker (FOO=do-broker)
+  ok   T-SBX-02: FAKE_SECRET não passa (clearenv; S vazio)
+  ok   T-SBX-02: $HOME é tmpfs vazio
+  ok   T-SBX-06: mcp-net alcança 127.0.0.1 (risco H2 provado, não fechado)
+  ok   T-SBX-02b: exec (sem rede) não alcança 127.0.0.1
+check-sandbox: tudo ok
+final exit=0

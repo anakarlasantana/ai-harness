@@ -9,7 +9,10 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checker } from './lib/fakes.mjs';
+import { checker, startFakeHttpLlm } from './lib/fakes.mjs';
+
+// prefixo do node (dir do executável) para rodar node dentro do sandbox.
+const nodePrefixP = () => path.dirname(process.execPath);
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { probe, runSandbox, buildBwrapArgs } = await import(path.join(RAIZ, 'dist', 'security', 'ExecutionSandbox.js'));
@@ -71,6 +74,36 @@ c.ok('T-SBX-00: probe ok nesta máquina (bwrap funciona)', probe().ok === true, 
 
 // ── runSandbox: falha fechada se bwrap ausente (simulado via buildBwrapArgs) ─
 c.ok('buildBwrapArgs: inclui --unshare-all e --die-with-parent', (() => { const a = buildBwrapArgs({ profile: 'exec', argv: ['/bin/true'], cwd: '/tmp' }); return a.includes('--unshare-all') && a.includes('--die-with-parent'); })());
+
+// ── T-SBX-02: mcp-net — env só do broker; $HOME tmpfs (vazio) ───────────────
+{
+  const spec = { profile: 'mcp-net', argv: ['/bin/sh', '-c', 'echo "HOME=$HOME"; echo "V=$FOO"; echo "S=$FAKE_SECRET"; ls -A "$HOME" | wc -l'], cwd: work, writable: [work], env: { PATH: '/usr/bin:/bin', HOME: home, FOO: 'do-broker' } };
+  const r = spawnSync('bwrap', buildBwrapArgs(spec), { encoding: 'utf8' });
+  c.ok('T-SBX-02: só a variável do broker (FOO=do-broker)', r.stdout.includes('V=do-broker'), r.stdout.trim());
+  c.ok('T-SBX-02: FAKE_SECRET não passa (clearenv; S vazio)', r.stdout.includes('S=\n') || /\bS=\s/.test(r.stdout), r.stdout.trim());
+  c.ok('T-SBX-02: $HOME é tmpfs vazio', /\bHOME=\//.test(r.stdout) && !r.stdout.includes('SEGREDO-HOME'), r.stdout.trim());
+}
+
+// ── T-SBX-06: mcp-net ALCANÇA 127.0.0.1 (risco de H2 documentado) ────────────
+{
+  const srv = await startFakeHttpLlm({ flavor: 'openai', responses: [{ status: 200 }] });
+  const porta = new URL(srv.url).port;
+  const js = `require('net').connect(${porta},'127.0.0.1',()=>{console.log('ALCANCOU');process.exit(0)}).on('error',e=>{console.log('NAO '+e.code);process.exit(0)})`;
+  const spec = { profile: 'mcp-net', argv: ['node', '-e', js], cwd: work, writable: [work], env: { PATH: nodePrefixP() + ':/usr/bin:/bin' } };
+  const r = spawnSync('bwrap', buildBwrapArgs(spec), { encoding: 'utf8', timeout: 8000 });
+  c.ok('T-SBX-06: mcp-net alcança 127.0.0.1 (risco H2 provado, não fechado)', r.stdout.includes('ALCANCOU'), r.stdout.trim());
+  await srv.close();
+}
+
+// ── T-SBX-02b: exec (sem rede) NÃO alcança 127.0.0.1 ────────────────────────
+{
+  const srv = await startFakeHttpLlm({ flavor: 'openai', responses: [{ status: 200 }] });
+  const porta = new URL(srv.url).port;
+  const spec = { profile: 'exec', argv: ['/bin/sh', '-c', `node -e "fetch('http://127.0.0.1:${porta}/').then(r=>console.log('ALCANCOU')).catch(e=>console.log('SEM_REDE'))"`], cwd: work, writable: [work], env: { PATH: nodePrefixP() + ':/usr/bin:/bin' } };
+  const r = spawnSync('bwrap', buildBwrapArgs(spec), { encoding: 'utf8' });
+  c.ok('T-SBX-02b: exec (sem rede) não alcança 127.0.0.1', !r.stdout.includes('ALCANCOU'), r.stdout.trim());
+  await srv.close();
+}
 
 rmSync(dir, { recursive: true, force: true });
 c.end();
