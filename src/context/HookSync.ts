@@ -100,7 +100,8 @@ export function renderHookScript(): string {
     '// TODOS chamam este script: node .harness/hook.mjs <evento> <provedor> [agente].',
     '// Ele repassa o payload do stdin para `ai ops hook`, que normaliza e age (0 crédito).',
     '//',
-    '// Best-effort: qualquer erro sai 0 — hook nunca quebra a sessão do chat.',
+    '// Best-effort: qualquer erro sai 0 — hook nunca quebra a sessão do chat. Única exceção: o `ai ops hook`',
+    '// sair com 2 (recusa deliberada da ação), que é repassado com o motivo.',
     'import { spawnSync } from "node:child_process";',
     'import { readFileSync } from "node:fs";',
     'import path from "node:path";',
@@ -125,6 +126,13 @@ export function renderHookScript(): string {
     '  timeout: 15000,',
     '});',
     'if (r.stdout) process.stdout.write(r.stdout);',
+    '// exit 2 é o contrato de BLOQUEIO dos provedores (Kiro preToolUse, Claude PreToolUse): sem repassar',
+    '// o código e o motivo (stderr), o guard e a política de fluxo `block` nunca recusariam nada.',
+    'if (r.status === 2) {',
+    '  if (r.stderr) process.stderr.write(r.stderr);',
+    '  process.exit(2);',
+    '}',
+    'if (r.stderr) process.stderr.write(r.stderr);',
     'process.exit(0);',
     '',
   ].join('\n');
@@ -156,11 +164,27 @@ export function mergeSettingsHooks(
   existing: Record<string, unknown> | null,
   dest: SettingsJsonDestination,
   provider: string,
+  importados: Record<string, SettingsHookGroup[]> = {},
+  importadosAntes: string[] = [],
 ): Record<string, unknown> {
   const base: Record<string, unknown> = { ...(existing ?? {}) };
   const hooks = { ...((base.hooks as Record<string, unknown>) ?? {}) };
+  // comandos que o harness importou (agora ou no sync anterior) saem antes de entrar de novo
+  const doAlvo = new Set([
+    ...Object.values(importados).flat().flatMap((g) => g.hooks.map((h) => h.command)),
+    ...importadosAntes.flatMap((c) => [c, comandoImportadoSettings(c, 'Stop')]),
+  ]);
+  const ehImportado = (e: unknown): boolean =>
+    Array.isArray((e as SettingsHookGroup)?.hooks) && (e as SettingsHookGroup).hooks.some((h) => doAlvo.has(h.command));
+  for (const nome of Object.keys(hooks)) {
+    if (dest.events[nome] || !Array.isArray(hooks[nome])) continue;
+    const resto = (hooks[nome] as unknown[]).filter((e) => !ehImportado(e));
+    if (resto.length) hooks[nome] = resto;
+    else delete hooks[nome];
+  }
   for (const [nome, evento] of Object.entries(dest.events)) {
-    const lista = (Array.isArray(hooks[nome]) ? (hooks[nome] as unknown[]) : []).filter((e) => !ehDoHarness(e));
+    const lista = (Array.isArray(hooks[nome]) ? (hooks[nome] as unknown[]) : []).filter((e) => !ehDoHarness(e) && !ehImportado(e));
+    lista.push(...(importados[nome] ?? []));
     lista.push({
       matcher: dest.toolEvents.includes(nome) ? '*' : '',
       hooks: [{ type: 'command', command: comandoDoHook(evento, provider), timeout: 20 }],
@@ -183,6 +207,53 @@ interface AgentHookEntry {
   command: string;
   matcher?: string;
   timeout_ms?: number;
+}
+
+/** Grupo de hook no formato do settings.json (Claude Code). */
+export interface SettingsHookGroup {
+  matcher: string;
+  hooks: Array<{ type: 'command'; command: string; timeout?: number }>;
+}
+
+/**
+ * Comando de um hook importado no settings.json. O formato `v1` é o do Kiro, e os protocolos diferem
+ * em um ponto: no `Stop`, o Kiro continua o turno com exit 1; o Claude Code só continua com exit 2
+ * (exit 1 lá é erro não bloqueante). Sem traduzir, o fechamento do alvo deixaria de forçar o review.
+ * O `PreToolUse` já é igual nos dois (exit 2 recusa) e não muda.
+ */
+export function comandoImportadoSettings(command: string, trigger?: string): string {
+  if (trigger !== 'Stop') return command;
+  return `${command}; c=$?; [ "$c" -eq 1 ] && exit 2; exit "$c"`;
+}
+
+/**
+ * Converte os hooks `version: v1` do alvo para grupos do settings.json, pelo nome do evento
+ * nativo (o `v1` já usa os nomes do Claude: SessionStart, UserPromptSubmit, PreToolUse, Stop).
+ */
+export function importV1HooksForSettings(
+  abs: string,
+  events: Record<string, HookEvent>,
+): Record<string, SettingsHookGroup[]> {
+  const saida: Record<string, SettingsHookGroup[]> = {};
+  let doc: { hooks?: unknown } | null = null;
+  try {
+    doc = JSON.parse(fs.readFileSync(abs, 'utf8')) as { hooks?: unknown };
+  } catch {
+    return saida;
+  }
+  const nativos = Object.keys(events);
+  for (const h of Array.isArray(doc?.hooks) ? doc.hooks : []) {
+    const item = h as { trigger?: string; matcher?: string; enabled?: boolean; timeout?: number; action?: { type?: string; command?: string; timeout?: number } };
+    if (item.enabled === false || item.action?.type !== 'command' || !item.action.command || !item.trigger) continue;
+    const evento = nativos.find((t) => t.toLowerCase() === item.trigger!.toLowerCase());
+    if (!evento) continue;
+    const timeout = item.action.timeout ?? item.timeout;
+    (saida[evento] ??= []).push({
+      matcher: item.matcher ?? '',
+      hooks: [{ type: 'command', command: comandoImportadoSettings(item.action.command, evento), ...(typeof timeout === 'number' ? { timeout } : {}) }],
+    });
+  }
+  return saida;
 }
 
 /**
@@ -368,10 +439,17 @@ export class HookSync {
       if (dest.kind === 'settings-json') {
         const abs = path.join(this.cwd, dest.path);
         const existente = fs.existsSync(abs) ? lerJson(abs) : null;
+        // os mesmos hooks do alvo que o Kiro recebe (`umbrella.importHooks`): os provedores ficam iguais
+        const importados: Record<string, SettingsHookGroup[]> = {};
+        for (const rel of this.config.importHooks ?? []) {
+          for (const [e, lista] of Object.entries(importV1HooksForSettings(path.join(this.cwd, rel), dest.events))) {
+            (importados[e] ??= []).push(...lista);
+          }
+        }
         files.push({
           provider,
           path: dest.path,
-          content: `${JSON.stringify(mergeSettingsHooks(existente, dest, provider), null, 2)}\n`,
+          content: `${JSON.stringify(mergeSettingsHooks(existente, dest, provider, importados, this.importadosAntes()), null, 2)}\n`,
           merge: existente !== null,
         });
       }

@@ -38,6 +38,18 @@ Provedor novo entra como uma linha dessa tabela.
 | **Claude Code** | objeto `hooks` do `.claude/settings.json` (merge, preserva hooks de outro dono) | `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop` | `Task` |
 | **Cursor / Copilot / Codex** | não têm hook de sessão: só a regra em texto (o `check` avisa) | — | — |
 
+**Paridade entre provedores.** Os hooks do alvo listados em `umbrella.importHooks`
+(formato `v1`, `action.type: command`) entram no Kiro (campo `hooks` de cada agente) **e** no
+Claude Code (`.claude/settings.json`), no evento de mesmo nome. Evento que o provedor não tem
+(ex.: `PostFileCreate`) e hook do tipo `agent` ficam fora nos dois. Única tradução: no `Stop`,
+o Kiro continua o turno com exit 1 e o Claude só com exit 2, então o comando importado no
+Claude é `<comando>; c=$?; [ "$c" -eq 1 ] && exit 2; exit "$c"`. Tirar um arquivo de
+`importHooks` remove o comando dos dois.
+
+**Bloqueio chega ao provedor.** O adaptador `.harness/hook.mjs` sai com 0 em qualquer erro,
+exceto quando o `ai ops hook` sai com 2 (recusa deliberada): aí repassa o 2 e o motivo no
+stderr. Até 29/12/2026 ele saía sempre com 0, e nenhum `block` do harness recusava nada.
+
 > Versões antigas gravavam o hook do Kiro em `.kiro/hooks/harness-sessao.*`, que o
 > Kiro CLI **não lê**. O `sync` remove esses arquivos e o `check` reprova se eles
 > voltarem. Hooks próprios do alvo nesse formato (`version: v1`) entram nos agentes

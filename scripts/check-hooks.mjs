@@ -74,7 +74,14 @@ agente('harness-code', 'modelo-barato');
 agente('outro-agente', 'qualquer');
 writeFileSync(
   path.join(ws, '.kiro', 'hooks', 'guarda.json'),
-  JSON.stringify({ version: 'v1', hooks: [{ name: 'guarda', trigger: 'PreToolUse', matcher: '*', action: { type: 'command', command: 'bash guarda.sh', timeout: 20 } }] }),
+  JSON.stringify({ version: 'v1', hooks: [
+    { name: 'guarda', trigger: 'PreToolUse', matcher: '*', action: { type: 'command', command: 'bash guarda.sh', timeout: 20 } },
+    { name: 'frase', trigger: 'UserPromptSubmit', action: { type: 'command', command: 'bash frase.sh', timeout: 10 } },
+    { name: 'fecha', trigger: 'Stop', action: { type: 'command', command: 'bash fecha.sh', timeout: 20 } },
+    { name: 'inicio', trigger: 'SessionStart', action: { type: 'command', command: 'bash inicio.sh' } },
+    { name: 'so-ide', trigger: 'PostFileCreate', action: { type: 'command', command: 'bash so-ide.sh' } },
+    { name: 'prompt', trigger: 'UserPromptSubmit', action: { type: 'agent', prompt: 'x' } },
+  ] }),
   'utf8',
 );
 writeFileSync(path.join(ws, '.kiro', 'hooks', 'harness-sessao.json'), '{"version":"v1","hooks":[]}', 'utf8');
@@ -112,6 +119,7 @@ ok('kiro: removeu .kiro/hooks/harness-sessao.* (destino que o Kiro CLI não lê)
 ok('kiro: hook próprio do alvo continua no lugar', existsSync(path.join(ws, '.kiro', 'hooks', 'guarda.json')));
 runCli(['ops', 'umbrella', 'sync', '--emit'], { cwd: ws });
 ok('kiro: 2º sync não duplica hooks', (lerAgente('harness-code').hooks.preToolUse ?? []).length === 2);
+ok('kiro: recebe os mesmos hooks do alvo que o Claude (frase, início, fecha)', JSON.stringify(lerAgente('harness-code').hooks.userPromptSubmit).includes('frase.sh') && JSON.stringify(lerAgente('harness-code').hooks.agentSpawn).includes('inicio.sh') && JSON.stringify(lerAgente('harness-code').hooks.stop).includes('bash fecha.sh'));
 // Tirar um arquivo de importHooks remove o comando dos agentes (não vira "hook de outro dono").
 contexto({ ...UMBRELLA, importHooks: [] });
 runCli(['ops', 'umbrella', 'sync', '--emit'], { cwd: ws });
@@ -119,6 +127,46 @@ ok('kiro: hook retirado de importHooks sai dos agentes', !JSON.stringify(lerAgen
 contexto(UMBRELLA);
 runCli(['ops', 'umbrella', 'sync', '--emit'], { cwd: ws });
 ok('kiro: hook reimportado volta', JSON.stringify(lerAgente('harness-code').hooks.preToolUse ?? []).includes('bash guarda.sh'));
+// Paridade: o Claude recebe os MESMOS hooks do alvo que o Kiro (umbrella.importHooks).
+const lerClaude = () => JSON.parse(readFileSync(path.join(ws, '.claude', 'settings.json'), 'utf8')).hooks ?? {};
+const comandosClaude = (ev) => (lerClaude()[ev] ?? []).flatMap((g) => (g.hooks ?? []).map((h) => h.command));
+ok('claude: recebe o guard importado no PreToolUse (matcher *)', comandosClaude('PreToolUse').includes('bash guarda.sh') && (lerClaude().PreToolUse ?? []).some((g) => g.matcher === '*' && JSON.stringify(g).includes('guarda.sh')));
+ok('claude: recebe o hook da frase no UserPromptSubmit', comandosClaude('UserPromptSubmit').includes('bash frase.sh'));
+ok('claude: recebe o hook de início no SessionStart', comandosClaude('SessionStart').includes('bash inicio.sh'));
+ok('claude: Stop traduz "exit 1 = continue" do Kiro para exit 2 do Claude', comandosClaude('Stop').some((c) => c.startsWith('bash fecha.sh;') && /exit 2/.test(c)));
+const traduzido = comandosClaude('Stop').find((c) => c.startsWith('bash fecha.sh;')) ?? '';
+const rodar = (codigo) => spawnSync('bash', ['-c', traduzido.replace('bash fecha.sh', `(exit ${codigo})`)]).status;
+ok('claude: tradução do Stop — 1 vira 2, 0 fica 0, 2 fica 2', rodar(1) === 2 && rodar(0) === 0 && rodar(2) === 2);
+ok('claude: o hook do harness continua em cada evento', ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop'].every((e) => comandosClaude(e).some((c) => c.includes('.harness/hook.mjs'))));
+ok('claude: hook de evento que o Claude não tem fica fora (PostFileCreate)', !JSON.stringify(lerClaude()).includes('so-ide.sh'));
+ok('claude: hook do tipo agent fica fora (igual ao Kiro)', !Object.keys(lerClaude()).some((e) => JSON.stringify(lerClaude()[e]).includes('"prompt"')));
+ok('claude: 2º sync não duplica', comandosClaude('PreToolUse').filter((c) => c === 'bash guarda.sh').length === 1 && comandosClaude('Stop').filter((c) => c.startsWith('bash fecha.sh')).length === 1);
+// hook de outro dono no settings do Claude sobrevive ao sync
+{
+  const abs = path.join(ws, '.claude', 'settings.json');
+  const atual = JSON.parse(readFileSync(abs, 'utf8'));
+  atual.hooks.PreToolUse.unshift({ matcher: 'Bash', hooks: [{ type: 'command', command: 'bash dono.sh' }] });
+  writeFileSync(abs, JSON.stringify(atual), 'utf8');
+}
+contexto({ ...UMBRELLA, importHooks: [] });
+runCli(['ops', 'umbrella', 'sync', '--emit'], { cwd: ws });
+ok('claude: hook retirado de importHooks sai do settings (inclusive o Stop traduzido)', !JSON.stringify(lerClaude()).includes('guarda.sh') && !JSON.stringify(lerClaude()).includes('fecha.sh'));
+ok('claude: hook de outro dono sobrevive', comandosClaude('PreToolUse').includes('bash dono.sh'));
+contexto(UMBRELLA);
+runCli(['ops', 'umbrella', 'sync', '--emit'], { cwd: ws });
+ok('claude: hook reimportado volta', comandosClaude('PreToolUse').includes('bash guarda.sh'));
+// O adaptador repassa o exit 2 (recusa) e o motivo; qualquer outro código vira 0.
+{
+  const fake = path.join(ws, 'ai-falso.sh');
+  writeFileSync(fake, '#!/bin/sh\ncat >/dev/null\necho "motivo do bloqueio" >&2\nexit "${CODIGO:-0}"\n', 'utf8');
+  spawnSync('chmod', ['+x', fake]);
+  const adaptador = (codigo) =>
+    spawnSync('node', [path.join(ws, '.harness', 'hook.mjs'), 'tool_call', 'claude'], { input: '{}', encoding: 'utf8', env: { ...process.env, AI_BIN: fake, CODIGO: String(codigo) } });
+  const b = adaptador(2);
+  ok('adaptador: exit 2 do harness chega ao provedor com o motivo', b.status === 2 && /motivo do bloqueio/.test(b.stderr), `status=${b.status}`);
+  ok('adaptador: erro comum (1) não derruba a sessão', adaptador(1).status === 0);
+  ok('adaptador: sucesso continua 0', adaptador(0).status === 0);
+}
 // Validação pelo próprio provedor, quando o binário existe na máquina.
 const kiroBin = spawnSync('sh', ['-c', 'command -v kiro-cli'], { encoding: 'utf8' }).stdout.trim();
 if (kiroBin) {
@@ -184,7 +232,7 @@ runCli(['ops', 'umbrella', 'sync', '--emit'], { cwd: ws });
 const depois = JSON.parse(readFileSync(settingsPath, 'utf8'));
 ok('merge guarda permissions de outro dono', JSON.stringify(depois.permissions) === '{"allow":["Bash(ls)"]}');
 ok('merge guarda hook PreToolUse de outro dono', JSON.stringify(depois.hooks.PreToolUse ?? []).includes('echo outro-dono'));
-ok('merge não duplica SessionStart em 2 syncs', (depois.hooks.SessionStart ?? []).length === 1);
+ok('merge não duplica SessionStart em 2 syncs', (depois.hooks.SessionStart ?? []).filter((g) => JSON.stringify(g).includes('.harness/hook.mjs')).length === 1 && (depois.hooks.SessionStart ?? []).filter((g) => JSON.stringify(g).includes('inicio.sh')).length === 1);
 ok('Claude usa o adaptador canônico no comando', JSON.stringify(depois.hooks.SessionStart ?? []).includes('.harness/hook.mjs'));
 ok('Claude recebe PreToolUse/PostToolUse do harness (delegação visível)', ['PreToolUse', 'PostToolUse'].every((n) => JSON.stringify(depois.hooks[n] ?? []).includes('.harness/hook.mjs')));
 ok('Claude: merge não duplica o PreToolUse do harness', (depois.hooks.PreToolUse ?? []).filter((e) => JSON.stringify(e).includes('.harness/hook.mjs')).length === 1);
