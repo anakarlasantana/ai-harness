@@ -21,7 +21,7 @@
 
 | Etapa | Estado | Depende de | Bloqueios (perguntas H) | Spec |
 | :--- | :--- | :--- | :--- | :--- |
-| PHASE-00 | `IN_PROGRESS` | — | H8 (só U5, há alternativa), H9 (só U7, parte real) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-00-BASELINE.md` |
+| PHASE-00 | `TESTING` | — | H8 ✓ (c8), H9 (adiada p/ FINAL) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-00-BASELINE.md` |
 | PHASE-01A | `NOT_STARTED` | PHASE-00 | H3, H4, H10, H11, H12, H13 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01A-SECURITY-CORE.md` |
 | PHASE-01B | `NOT_STARTED` | PHASE-01A | H1, H2, H14; H6 (parcial) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01B-SANDBOX-APPROVAL.md` |
 | PHASE-01C | `NOT_STARTED` | PHASE-01A (não em paralelo com a 1B) | H5 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01C-DEPENDENCIES.md` |
@@ -103,6 +103,7 @@
 | SSO do Kiro no bwrap | Validação D1 (hipótese) | T-SBX-03 | não testado |
 | `/proc/<pid>/environ` legível por processo do mesmo usuário até a 1B | PHASE-01A | Sandbox (1B) | aberto até a 1B |
 | Engenharia social na aprovação | Validação 8.2 | Payload legível na assinatura | aberto (residual) |
+| `check-mutation.mjs` aponta para `.harness/audit/59076` (formato que o gate rejeita) | Migração da auditoria (10/12) | Corrigir o script para o local migrado (`qa-harness/auditorias/`) + resolver o repo | **aberto (fora do escopo da Fase 0)** |
 
 ## 8. Desvios de escopo e propostas de mudança
 
