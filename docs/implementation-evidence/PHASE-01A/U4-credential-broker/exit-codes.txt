@@ -1,0 +1,2 @@
+check-credential-broker: exit=0
+mutante (herda tudo): exit=1

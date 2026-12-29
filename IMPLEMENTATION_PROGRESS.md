@@ -75,6 +75,8 @@
 | 29/12/2026 | PHASE-00 U8 | lacunas restantes (hook-adapter-timeout + approval-legacy) | 2 checks @legacy verdes (5 @legacy) | `docs/implementation-evidence/PHASE-00/U8-legacy-gaps/output.txt` |
 | 29/12/2026 | PHASE-01A U2 | PolicyStore + Redactor + AuditLog | 3 checks novos verdes | `docs/implementation-evidence/PHASE-01A/U2-security-core/output.txt` |
 | 29/12/2026 | PHASE-01A U2 | mutação negativa (remover padrão `sk-`) | reprova: exit=1 | `docs/implementation-evidence/PHASE-01A/U2-security-core/mutants.txt` |
+| 29/12/2026 | PHASE-01A U4 | CredentialBroker (AUD-006) | check verde (negação por padrão) | `docs/implementation-evidence/PHASE-01A/U4-credential-broker/output.txt` |
+| 29/12/2026 | PHASE-01A U4 | mutação negativa (herdar ambiente inteiro) | reprova: exit=1 | `docs/implementation-evidence/PHASE-01A/U4-credential-broker/mutants.txt` |
 
 ## 5. Gates aprovados
 
@@ -94,6 +96,7 @@
 | PHASE-00 U6 | atribuição de custo | check-kiro-usage ampliado | 0 | 2/2 | janela no-op e exclusão de ID reprovam |
 | PHASE-00 U8 | lacunas restantes | 2 checks @legacy | 0 | — | @legacy (a inversão é a evidência da correção) |
 | PHASE-01A U2 | PolicyStore + Redactor + AuditLog | 3 checks | 0 | 1/1 | remover padrão sk- reprova; policy/audit têm mutação nativa nas asserções |
+| PHASE-01A U4 | CredentialBroker | 1 check | 0 | 1/1 | herdar ambiente inteiro reprova (AUD-006) |
 
 ## 7. Riscos conhecidos
 

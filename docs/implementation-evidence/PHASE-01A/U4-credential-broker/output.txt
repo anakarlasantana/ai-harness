@@ -1,0 +1,9 @@
+  ok   baseEnv: PATH/HOME/LANG/TERM presentes
+  ok   FAKE_SECRET ausente sem declaração (negação por padrão)
+  ok   credencial declarada presente
+  ok   FAKE_SECRET continua ausente mesmo com credencial declarada
+  ok   curinga exec:* concede a credencial
+  ok   consumidor específico só com as credenciais DECLARADAS (não o curinga)
+  ok   sufixo `?` removido do nome
+check-credential-broker: tudo ok
+final exit=0

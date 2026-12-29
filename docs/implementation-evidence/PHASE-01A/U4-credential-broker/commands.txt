@@ -1,0 +1,14 @@
+# U4 (PHASE-01A) — CredentialBroker: comandos
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm run build
+node scripts/check-credential-broker.mjs
+
+# mutação negativa: trocar baseEnvNames por Object.keys (herda tudo)
+#   → FAKE_SECRET vaza → asserções de negação reprovam (exit=1)
+```
+
+Novo `src/security/CredentialBroker.ts`: `envFor(policy, consumer, fonte)` monta o
+ambiente mínimo (baseEnv + credenciais declaradas) — negação por padrão.

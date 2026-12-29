@@ -1,0 +1,5 @@
+Mutação | Check | Resultado
+--- | --- | ---
+trocar `baseEnvNames(policy)` por `Object.keys(fonte)` (herda o ambiente inteiro) | check-credential-broker | exit=1 — "FAKE_SECRET ausente" (2 asserções)
+
+A mutação inverte a negação por padrão e o check denuncia a regressão do AUD-006.
