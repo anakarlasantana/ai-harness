@@ -1,0 +1,18 @@
+# U6 — Atribuição de custo: comandos
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+node scripts/check-kiro-usage.mjs   # ampliado: demandaDe(excludeIds), janela por delegação
+
+# mutação negativa:
+# 1. appendStageWindow vira no-op (return)      -> "delegação grava janela" reprova (exit=1)
+# 2. demandaDe ignora a lista (ramo RW)         -> "RW excluído vira undefined" reprova (exit=1)
+```
+
+Mudanças de código (todas aditivas, sem alterar o comportamento existente):
+- `src/core/KiroUsage.ts`: `demandaDe(titulo, excludeIds=[])`, `turnosDeSessao` e
+  `lerTurnos` repassam `excludeIds`.
+- `src/context/LocalContextLoader.ts`: campo opcional `cost.excludeIds: string[]`.
+- `src/hooks/HarnessHook.ts`: grava `appendStageWindow` na delegação a `harness-<etapa>`.
+- `src/cli/lessons-commands.ts`: `cost --kiro` lê `cost.excludeIds` e repassa.

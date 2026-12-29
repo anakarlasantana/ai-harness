@@ -69,6 +69,8 @@
 | 29/12/2026 | PHASE-00 U4 | mutação negativa (5 mutantes, um por check) | 5/5 reprovam: exit=1 | `docs/implementation-evidence/PHASE-00/U4-providers-context/mutants.txt` |
 | 29/12/2026 | PHASE-00 U5 | cobertura (c8 + baseline) | 11 módulos-alvo; H8 = c8 devDependency | `docs/implementation-evidence/PHASE-00/coverage-baseline.json` |
 | 29/12/2026 | PHASE-00 U5 | mutação negativa (catraca COV-02) | reprova: exit=1 | `docs/implementation-evidence/PHASE-00/U5-coverage/mutants.txt` |
+| 29/12/2026 | PHASE-00 U6 | atribuição de custo (demandaDe exclui IDs + janela por delegação) | check-kiro-usage ampliado verde | `docs/implementation-evidence/PHASE-00/U6-cost-attribution/output.txt` |
+| 29/12/2026 | PHASE-00 U6 | mutação negativa (janela no-op + exclusão de ID) | 2/2 reprovam: exit=1 | `docs/implementation-evidence/PHASE-00/U6-cost-attribution/mutants.txt` |
 
 ## 5. Gates aprovados
 
@@ -85,6 +87,7 @@
 | PHASE-00 U3 | 6 checks de caracterização | 6 checks verdes | 0 | 6/6 | 1 mutante por check (orchestrator, retry, exec, mcp, memory, qa) |
 | PHASE-00 U4 | 5 checks de provedores/contexto | 5 checks verdes | 0 | 5/5 | 1 mutante por check (openai, claude, kiro, context, endpoint) |
 | PHASE-00 U5 | cobertura + catraca | 11 módulos-alvo | 0 | 1/1 | mutante esvazia check → cobertura cai e catraca reprova |
+| PHASE-00 U6 | atribuição de custo | check-kiro-usage ampliado | 0 | 2/2 | janela no-op e exclusão de ID reprovam |
 
 ## 7. Riscos conhecidos
 

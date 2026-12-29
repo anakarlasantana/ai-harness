@@ -1,0 +1,3 @@
+check-kiro-usage (ampliado): exit=0
+mutante appendStageWindow no-op: exit=1
+mutante demandaDe sem exclusao: exit=1

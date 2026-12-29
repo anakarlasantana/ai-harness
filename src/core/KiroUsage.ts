@@ -154,6 +154,7 @@ export function turnosDeSessao(
     title?: string;
   },
   arquivo: string,
+  excludeIds: string[] = [],
 ): TurnoKiro[] {
   const meta = (
     bruto.session_state as
@@ -166,7 +167,7 @@ export function turnosDeSessao(
   const sessao = bruto.session_id ?? path.basename(arquivo, '.json');
   const cwd = bruto.cwd ?? '';
   const titulo = bruto.title ?? '';
-  const demanda = demandaDe(titulo);
+  const demanda = demandaDe(titulo, excludeIds);
 
   const agentName = (
     (bruto.session_state as { agent_name?: string } | undefined)?.agent_name ?? undefined
@@ -263,12 +264,18 @@ export function relacoesDeSessao(home = process.env.HOME ?? ''): {
  * Casos reais: "Auditoria HU 46339" → 46339; "HU 59151: Validação..." → 59151;
  * "RW-2026-001" → RW-2026-001. Sem id: retorna undefined (nunca chuta).
  */
-export function demandaDe(titulo: string): string | undefined {
+export function demandaDe(titulo: string, excludeIds: string[] = []): string | undefined {
+  const excluidos = new Set(excludeIds.map((s) => s.trim()).filter(Boolean));
   const rw = /\bRW-\d{4}-\d{3,}\b/i.exec(titulo);
-  if (rw?.[0]) return rw[0].toUpperCase();
+  if (rw?.[0]) {
+    const v = rw[0].toUpperCase();
+    return excluidos.has(v) ? undefined : v;
+  }
   // id de 4-6 digitos (HU/HC/Improvement/Ticket) — evita ano (2026) e data.
   const m = /\b(\d{4,6})\b/.exec(titulo);
-  if (m?.[1] && m[1] !== String(new Date().getFullYear())) return m[1];
+  if (m?.[1] && m[1] !== String(new Date().getFullYear())) {
+    return excluidos.has(m[1]) ? undefined : m[1];
+  }
   return undefined;
 }
 
@@ -286,6 +293,8 @@ export interface LerTurnosOpts {
   sessao?: string;
   /** Raiz alternativa (testes). */
   home?: string;
+  /** U6: IDs do alvo que NÃO viram demanda (viram `sem-id`). */
+  excludeIds?: string[];
 }
 
 export interface LerTurnosResult {
@@ -328,7 +337,7 @@ export function lerTurnos(opts: LerTurnosOpts = {}): LerTurnosResult {
         continue;
       }
 
-      const doArquivo = turnosDeSessao(bruto, arquivo);
+      const doArquivo = turnosDeSessao(bruto, arquivo, opts.excludeIds ?? []);
       if (doArquivo.length === 0) continue;
 
       // Sessao que rodou mas nao mediu: registra como nao medido, nunca como 0.

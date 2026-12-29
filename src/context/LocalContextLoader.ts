@@ -40,6 +40,13 @@ const LocalConfigSchema = z.object({
   defaultModel: z.string().optional(),
   /** Optional provider override per stage (e.g. { code: "groq" }). */
   providerByStage: z.record(z.string(), z.enum(['auto', 'kiro', 'openai', 'claude'])).optional(),
+  /** U6: opções de custo (atribuição por etapa). */
+  cost: z
+    .object({
+      /** IDs que NÃO viram demanda no `ai ops cost --kiro` (viram `sem-id`). */
+      excludeIds: z.array(z.string()).optional(),
+    })
+    .optional(),
   /**
    * CLN-001: `providerId` do Cline por etapa (ex.: { spec: "anthropic",
    * code: "openai-compatible" }). É o nome que o Cline conhece

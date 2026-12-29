@@ -785,7 +785,10 @@ ${baratos}/${linhas.length} etapa(s) em perfil econômico; as de julgamento segu
       if (opts.kiro) {
         const raizWorkspace = local.dir ? path.dirname(local.dir) : process.cwd();
         const prefixo = opts.sub ? path.join(raizWorkspace, opts.sub) : raizWorkspace;
-        const lidos = lerTurnos({ workspacePrefixo: prefixo, desde: opts.desde });
+        // U6: IDs que o alvo declara em `.harness/context.json` `cost.excludeIds`
+        // não viram demanda (viram `sem-id`) — evita IDs falsos no custo.
+        const excludeIds = (local.config as { cost?: { excludeIds?: string[] } }).cost?.excludeIds ?? [];
+        const lidos = lerTurnos({ workspacePrefixo: prefixo, desde: opts.desde, excludeIds });
         const janelas = loadWindows(raizWorkspace);
         const atribuidos = atribuirEtapa(lidos.turnos, janelas);
         const turnos = opts.demanda

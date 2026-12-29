@@ -1,0 +1,48 @@
+  ok   soma uma unidade credit
+  ok   soma plural credits
+  ok   ignora unidade que nao e credito
+  ok   metering ausente vira 0
+  ok   le 2 turnos
+  ok   preserva o modelo do turno
+  ok   soma o credito do turno
+  ok   le o cwd da sessao
+  ok   sessao sem metadados devolve vazio
+  ok   prefixo casa a raiz
+  ok   prefixo casa subpasta
+  ok   prefixo NAO casa pasta vizinha
+  ok   prefixo NAO casa prefixo parcial
+  ok   le os turnos do disco
+  ok   conta sessao sem metering separadamente
+  ok   conta arquivo ilegivel
+  ok   filtro de prefixo exclui o que nao casa
+  ok   filtro --desde corta turno antigo
+  ok   turno dentro da janela herda a etapa
+  ok   atribuicao por execucao e declarada
+  ok   turno fora da janela cai na heuristica de modelo
+  ok   qwen3-coder-next vira code
+  ok   sessao harness-audit vira etapa audit
+  ok   persona do auditor e registrada
+  ok   sem sinal vira nao-atribuido
+  ok   resumo soma o total
+  ok   resumo declara a fonte
+  ok   resumo agrupa por etapa
+  ok   resumo agrupa por subpasta
+  ok   resumo agrupa por dia
+  ok   resumo agrupa por demanda (sem-id quando nao ha)
+  ok   demandaDe: "HU 59151" → 59151
+  ok   demandaDe: "Auditoria HU 46339" → 46339
+  ok   demandaDe: RW vence
+  ok   demandaDe: sem id -> undefined
+  ok   demandaDe: ano nao vira demanda
+  ok   demandaDe: ID excluído da lista vira undefined
+  ok   demandaDe: RW excluído vira undefined
+  ok   demandaDe: ID fora da lista segue
+  ok   demandaDe: lista vazia não muda
+  ok   U6: ID excluído → turno sem demanda (sem-id)
+  ok   U6: sem exclusão → demanda 59151
+  ok   U6: delegação a harness-code grava janela (etapa code)
+  ok   MON-009 CA-9: turno em duas etapas e misto, sem rateio
+  ok   MON-009 CA-9: turno em UMA etapa continua a etapa (nao e misto)
+
+check-kiro-usage: tudo ok
+final exit=0

@@ -1,0 +1,6 @@
+Mutação | Check | Resultado
+--- | --- | ---
+appendStageWindow vira no-op (`return`) | check-kiro-usage | exit=1 — "delegação a harness-code grava janela (etapa code) — []"
+demandaDe ignora a lista de exclusão (ramo RW) | check-kiro-usage | exit=1 — "RW excluído vira undefined"
+
+2 mutações negativas reprovam (a janela e a exclusão de IDs).

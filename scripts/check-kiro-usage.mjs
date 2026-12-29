@@ -14,7 +14,7 @@
  *   5. atribuicao: execucao > persona > modelo > nao-atribuido
  *   6. JSON corrompido nao derruba a leitura
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +23,18 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { creditosDe, turnosDeSessao, lerTurnos, casaPrefixo, atribuirEtapa, resumirUso, demandaDe } = await import(
   path.join(RAIZ, 'dist', 'core', 'KiroUsage.js')
 );
+const { executarHook } = await import(path.join(RAIZ, 'dist', 'hooks', 'HarnessHook.js'));
+
+// Lê `.harness/audit/windows.json` (janelas de execução) — helper do teste U6.
+function lerJanelas(cwd) {
+  try {
+    const f = path.join(cwd, '.harness', 'audit', 'windows.json');
+    if (!existsSync(f)) return [];
+    return JSON.parse(readFileSync(f, 'utf8'));
+  } catch {
+    return [];
+  }
+}
 
 const falhas = [];
 const ok = (nome, condicao, detalhe = '') => {
@@ -125,6 +137,58 @@ ok('demandaDe: "Auditoria HU 46339" → 46339', demandaDe('Auditoria HU 46339') 
 ok('demandaDe: RW vence', demandaDe('fix RW-2026-001 no 71354') === 'RW-2026-001');
 ok('demandaDe: sem id -> undefined', demandaDe('New Session') === undefined);
 ok('demandaDe: ano nao vira demanda', demandaDe('Revisão 2026') === undefined);
+
+// ── 7b. U6: demandaDe ignora os IDs da lista de exclusão ────────────────────
+ok('demandaDe: ID excluído da lista vira undefined', demandaDe('HU 59151', ['59151']) === undefined);
+ok('demandaDe: RW excluído vira undefined', demandaDe('fix RW-2026-001', ['RW-2026-001']) === undefined);
+ok('demandaDe: ID fora da lista segue', demandaDe('HU 59151', ['99999']) === '59151');
+ok('demandaDe: lista vazia não muda', demandaDe('HU 59151', []) === '59151');
+
+// ── 7c. U6: lerTurnos repassa excludeIds → turno vira sem-id ─────────────────
+{
+  const home2 = mkdtempSync(path.join(tmpdir(), 'kiro-usage-excl-'));
+  const cli2 = path.join(home2, '.kiro', 'sessions', 'cli');
+  mkdirSync(cli2, { recursive: true });
+  writeFileSync(
+    path.join(cli2, 'excl.json'),
+    JSON.stringify({
+      session_id: 'excl',
+      cwd: '/w/sin.backend',
+      title: 'Trabalho na HU 59151',
+      session_state: { conversation_metadata: { user_turn_metadatas: [{ model: 'auto', metering_usage: [{ value: 0.5, unit: 'credit' }] }] } },
+    }),
+  );
+  const comExclusao = lerTurnos({ home: home2, workspacePrefixo: '/w', excludeIds: ['59151'] });
+  ok('U6: ID excluído → turno sem demanda (sem-id)', comExclusao.turnos[0]?.demanda === undefined, String(comExclusao.turnos[0]?.demanda));
+  const semExclusao = lerTurnos({ home: home2, workspacePrefixo: '/w' });
+  ok('U6: sem exclusão → demanda 59151', semExclusao.turnos[0]?.demanda === '59151', String(semExclusao.turnos[0]?.demanda));
+  rmSync(home2, { recursive: true, force: true });
+}
+
+// ── 7d. U6: delegação a harness-<etapa> grava a janela de custo ─────────────
+{
+  const cwd2 = mkdtempSync(path.join(tmpdir(), 'kiro-usage-del-'));
+  mkdirSync(path.join(cwd2, '.harness'), { recursive: true });
+  writeFileSync(path.join(cwd2, '.harness', 'context.json'), JSON.stringify({}) + '\n');
+
+  // Delegação (cline spawn_agent) a um agente de etapa: harness-code.
+  executarHook({
+    cwd: cwd2,
+    provedor: 'cline',
+    evento: 'PreToolUse',
+    agente: 'orchestrator',
+    payload: {
+      tool_name: 'spawn_agent',
+      tool_input: { subagent_type: 'harness-code' },
+    },
+    garantirDashboard: () => false,
+  });
+
+  const janelas = lerJanelas(cwd2);
+  ok('U6: delegação a harness-code grava janela (etapa code)', janelas.some((j) => j.etapa === 'code'), JSON.stringify(janelas.map((j) => j.etapa)));
+
+  rmSync(cwd2, { recursive: true, force: true });
+}
 
 // MON-009 CA-9: um turno dentro de DUAS janelas de etapa e `misto` (sem rateio).
 const dois = atribuirEtapa([{ ...turnos[0], fim: '2026-12-21T12:05:00.000Z' }], [

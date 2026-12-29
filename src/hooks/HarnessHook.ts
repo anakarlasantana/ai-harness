@@ -18,6 +18,7 @@ import { LocalContextLoader } from '../context/LocalContextLoader.js';
 import { agentModelOf, delegatedAgents, hookSpecOf, isDelegationTool } from '../context/ProviderHookTable.js';
 import { clineChatModel } from '../monitor/OfficeBridge.js';
 import { pendingSubagents, subagentDoneEvent } from '../monitor/SubagentPending.js';
+import { appendStageWindow } from '../audit/AuditFanOut.js';
 import { STAGE_CONFIG } from '../context/stages.js';
 import {
   demandFromCommand,
@@ -497,6 +498,20 @@ export function executarHook({
         });
         // Delegação a um agente de ETAPA = passo do fluxo (timeline da demanda).
         if (papelFilho.stage) {
+          // U6: grava a janela de custo da delegação. O `ai ops cost --kiro`
+          // lê `.harness/audit/windows.json` e atribui o turno à etapa/persona
+          // (em vez de `nao-atribuido`).
+          const agora = new Date().toISOString();
+          try {
+            appendStageWindow(cwd, {
+              etapa: papelFilho.stage,
+              persona: delegado,
+              inicio: agora,
+              fim: agora,
+            });
+          } catch {
+            // observabilidade nunca derruba o hook
+          }
           const tr = nextStageTransition(cwd, traceId, papelFilho.stage);
           gravar(
             stageTransitionEvent({
