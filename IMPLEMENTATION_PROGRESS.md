@@ -5,7 +5,7 @@
 > - **Só o responsável** muda uma etapa para `PASSED` e libera a próxima, preenchendo nome, data e decisão na seção 5.
 > - O agente nunca inicia uma etapa sem pedido explícito, mesmo que ela esteja `READY`.
 >
-> Especificação central: `IMPLEMENTATION_MASTER_SPEC.md`.
+> Especificação central: `spec/EVOLUCAO-AGENTIC/IMPLEMENTATION_MASTER_SPEC.md`.
 
 **Estados:** `NOT_STARTED`, `READY`, `IN_PROGRESS`, `TESTING`, `BLOCKED`, `PASSED`, `FAILED`. Só `PASSED` libera as dependências seguintes.
 
@@ -21,15 +21,15 @@
 
 | Etapa | Estado | Depende de | Bloqueios (perguntas H) | Spec |
 | :--- | :--- | :--- | :--- | :--- |
-| PHASE-00 | `IN_PROGRESS` | — | H8 (só U5, há alternativa), H9 (só U7, parte real) | `docs/implementation-specs/PHASE-00-BASELINE.md` |
-| PHASE-01A | `NOT_STARTED` | PHASE-00 | H3, H4, H10, H11, H12, H13 | `docs/implementation-specs/PHASE-01A-SECURITY-CORE.md` |
-| PHASE-01B | `NOT_STARTED` | PHASE-01A | H1, H2, H14; H6 (parcial) | `docs/implementation-specs/PHASE-01B-SANDBOX-APPROVAL.md` |
-| PHASE-01C | `NOT_STARTED` | PHASE-01A (não em paralelo com a 1B) | H5 | `docs/implementation-specs/PHASE-01C-DEPENDENCIES.md` |
-| PHASE-02 | `NOT_STARTED` | PHASE-01B, PHASE-01C | — | `docs/implementation-specs/PHASE-02-TOOL-RUNTIME.md` |
-| PHASE-03 | `NOT_STARTED` | PHASE-02 | — | `docs/implementation-specs/PHASE-03-TASK-RUNTIME.md` |
-| PHASE-04 | `NOT_STARTED` | PHASE-03; `CliAgentRuntime` condicional ao T-SBX-03 | H7 | `docs/implementation-specs/PHASE-04-SUPERVISOR.md` |
-| PHASE-05-06 | `NOT_STARTED` | PHASE-04 | — | `docs/implementation-specs/PHASE-05-06-PARALLELISM-OPTIMIZATION.md` |
-| FINAL | `NOT_STARTED` | PHASE-05-06 | H9 | `docs/implementation-specs/FINAL-VALIDATION.md` |
+| PHASE-00 | `IN_PROGRESS` | — | H8 (só U5, há alternativa), H9 (só U7, parte real) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-00-BASELINE.md` |
+| PHASE-01A | `NOT_STARTED` | PHASE-00 | H3, H4, H10, H11, H12, H13 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01A-SECURITY-CORE.md` |
+| PHASE-01B | `NOT_STARTED` | PHASE-01A | H1, H2, H14; H6 (parcial) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01B-SANDBOX-APPROVAL.md` |
+| PHASE-01C | `NOT_STARTED` | PHASE-01A (não em paralelo com a 1B) | H5 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01C-DEPENDENCIES.md` |
+| PHASE-02 | `NOT_STARTED` | PHASE-01B, PHASE-01C | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-02-TOOL-RUNTIME.md` |
+| PHASE-03 | `NOT_STARTED` | PHASE-02 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-03-TASK-RUNTIME.md` |
+| PHASE-04 | `NOT_STARTED` | PHASE-03; `CliAgentRuntime` condicional ao T-SBX-03 | H7 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-04-SUPERVISOR.md` |
+| PHASE-05-06 | `NOT_STARTED` | PHASE-04 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-05-06-PARALLELISM-OPTIMIZATION.md` |
+| FINAL | `NOT_STARTED` | PHASE-05-06 | H9 | `spec/EVOLUCAO-AGENTIC/fases/FINAL-VALIDATION.md` |
 
 **Ordem da 1B e da 1C:** a padrão é 1A → 1B → 1C. Alternativa permitida: 1A → 1C → 1B. Ordem escolhida: _(a registrar pelo responsável)_.
 
@@ -56,7 +56,7 @@
 
 | Data | Etapa / unidade | Comando(s) | Resultado | Evidência |
 | :--- | :--- | :--- | :--- | :--- |
-| 29/12/2026 | (preparação) | criação das specs | documentos criados; nenhum código alterado | `IMPLEMENTATION_MASTER_SPEC.md`, `docs/implementation-specs/*` |
+| 29/12/2026 | (preparação) | criação das specs | documentos criados; nenhum código alterado | `spec/EVOLUCAO-AGENTIC/IMPLEMENTATION_MASTER_SPEC.md`, `spec/EVOLUCAO-AGENTIC/fases/*` |
 | 29/12/2026 | PHASE-00 | autorização de início | autorizada; condições 1–7 do responsável registradas em `docs/implementation-evidence/PHASE-00/authorization.md` | — |
 | 29/12/2026 | PHASE-00 U1 | `node scripts/check-fakes.mjs` e `npm run check:fakes` | 24 `ok`, exit=0 | `docs/implementation-evidence/PHASE-00/U1-fakes/output.txt` |
 | 29/12/2026 | PHASE-00 U1 | mutação negativa (remover `clearTimeout`) | reproduz: exit=1 | `docs/implementation-evidence/PHASE-00/U1-fakes/mutants.txt` |
