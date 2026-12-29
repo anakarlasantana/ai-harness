@@ -1,0 +1,1 @@
+check: 91 tudo ok, 0 FALHOU (ver final-check/check.log)

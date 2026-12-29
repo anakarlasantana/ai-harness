@@ -83,6 +83,9 @@ process.env.FAKE_SECRET = 'sk-fake-nao-real';
   const decisao = registry.isToolApproved('s1', 'update_x');
   // PHASE-01A U3 (D5, AUD-008 invertido): sem autoApprove, update_x NÃO é aprovada.
   c.ok('MCP: servidor sem autoApprove NEGA update_x (negação por padrão)', decisao.approved === false, decisao.reason);
+  // U3 (D5 3.4 item 3): heurística read (get_/list_/search_) aprova sem autoApprove.
+  const read = registry.isToolApproved('s1', 'list_items');
+  c.ok('MCP: heurística read (list_) aprova sem autoApprove', read.approved === true, read.reason);
 }
 
 // ── @legacy: nome desconhecido cai no 1º servidor ────────────────────────────
