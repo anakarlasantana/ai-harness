@@ -1,0 +1,5 @@
+Mutação | Check | Resultado
+--- | --- | ---
+restaurar o `if (specApproved)` do grant (reintroduzir a concessão) | check-approval-legacy | exit=1 — "spec aprovada NÃO concede remote-write"
+
+A inversão do `@legacy` é a evidência da correção (spec 3.7.13).

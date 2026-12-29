@@ -41,10 +41,11 @@ const dir = mkdtempSync(path.join(tmpdir(), 'harness-approval-'));
   c.legacy('AUD-001', 'approval: frontmatter forjado (estado+sha) libera G1', gates.ok === true, gates.motivos.join(' | '));
 }
 
-// ── T-GAP-15: specApproved concede remote-write ────────────────────────────
+// ── T-GAP-15 (INVERTIDO na U1): specApproved NÃO concede remote-write ──────
 {
   const auth = resolveAuthorization({ stateDir: path.join(dir, '.harness', 'state'), scope: 'remote-write', specApproved: true, nowSec: 1_700_000_000 });
-  c.legacy('AUD-009', 'approval: specApproved concede remote-write sem TTY', auth.scopes.includes('remote-write') && auth.source === 'spec-aprovada', auth.source);
+  // PHASE-01A U1 (D3, AUD-003): spec aprovada não concede escopo. source=ausente.
+  c.ok('approval: spec aprovada NÃO concede remote-write (invertido) ', auth.scopes.length === 0 && auth.source === 'ausente', auth.source);
 }
 
 // ── T-GAP-16: script(1) aprova (pseudo-TTY) — se `script` existir ───────────

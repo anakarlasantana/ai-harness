@@ -1,0 +1,26 @@
+=== check-approval-legacy ===
+  legacy AUD-001: approval: frontmatter forjado (estado+sha) libera G1
+  ok   approval: spec aprovada NÃO concede remote-write (invertido) 
+  legacy AUD-001: approval: TTY + sem marca de agente libera a guarda (forjável via script(1))
+check-approval-legacy: tudo ok (2 @legacy)
+
+=== check-autonomy ===
+  ok   sem autonomy.enabled -> --auto bloqueado
+  ok   sem --auto -> bloqueado (mesmo com autonomy)
+  ok   autonomy.enabled -> --auto liberado
+  ok   applyAutoApproval: estado aprovado
+  ok   applyAutoApproval: origem auto
+  ok   applyAutoApproval: aprovado_sha presente
+  ok   CLI --auto (autonomy.enabled) aprova
+  ok   CLI --auto: frontmatter tem origem auto
+  ok   mutação: sem autonomy.enabled, --auto reprova
+  ok   mutação: spec continua skeleton
+  ok   spec aprovada -> flag --auto liberada mesmo sem autonomy.enabled
+  ok   spec aprovada -> specApproved true
+  ok   spec aprovada -> remote-write NÃO autorizado (ausente)
+  ok   mutação: spec skeleton + sem autonomy -> --auto bloqueado
+  ok   mutação: spec skeleton -> autenticação ausente
+
+check-autonomy: tudo ok
+
+final exit=0

@@ -96,9 +96,9 @@ export function resolveAuthorization(input: {
   env?: NodeJS.ProcessEnv;
   nowSec?: number;
   /**
-   * A spec da demanda já foi aprovada pelo humano (o único gate do fluxo).
-   * Depois disso o downstream — inclusive publicar no card (remote-write) —
-   * roda em auto, sem precisar de TTY outra vez (pedido 16/12/2026).
+   * PHASE-01A U1 (D3, AUD-003): a spec aprovada NÃO concede escopo operacional.
+   * Mantido por compatibilidade de assinatura; é ignorado na decisão (o escopo
+   * vem só da frase/registro assinado).
    */
   specApproved?: boolean;
 }): FileAuthorization {
@@ -107,10 +107,10 @@ export function resolveAuthorization(input: {
   const arquivo = readAuthorizationFile(input.stateDir);
   if (coversScope(arquivo, input.scope, nowSec)) return arquivo!;
 
-  // Spec aprovada = autenticação automática para o escopo pedido.
-  if (input.specApproved === true) {
-    return { scopes: [input.scope as AuthScope], until: nowSec + 3600, source: 'spec-aprovada' };
-  }
+  // PHASE-01A U1 (D3, AUD-003): REMOVIDO o grant automático por spec aprovada.
+  // Escopo operacional (incluindo `remote-write`) nasce SÓ da frase do usuário
+  // (arquivo de autorização) ou, na 1B, do registro assinado. `specApproved`
+  // continua a liberar a AUTONOMIA funcional (`--auto`), nunca o escopo.
 
   const flag = (input.authorizedFlag ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   const env = input.env ?? process.env;

@@ -124,7 +124,8 @@ writeFileSync(reqS, specAprovado, 'utf8');
 ok('spec aprovada -> flag --auto liberada mesmo sem autonomy.enabled', autoAllowed(ws2, true, 'AUD-S').ok === true);
 ok('spec aprovada -> specApproved true', specApproved(ws2, 'AUD-S') === true);
 const auth = resolveAuthorization({ stateDir: path.join(ws2, '.harness', 'state'), scope: 'remote-write', specApproved: autoAllowed(ws2, true, 'AUD-S').ok === true, isTTY: false, env: { CI: '1' } });
-ok('spec aprovada -> remote-write autorizado (spec-aprovada)', auth.source === 'spec-aprovada', auth.source);
+// PHASE-01A U1 (D3, AUD-003): spec aprovada NÃO concede escopo (invertido).
+ok('spec aprovada -> remote-write NÃO autorizado (ausente)', auth.source === 'ausente' && !auth.scopes.includes('remote-write'), auth.source);
 
 // mutação: spec skeleton + sem autonomy -> nada liberado
 writeFileSync(reqS, specSkeleton, 'utf8');

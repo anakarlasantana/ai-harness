@@ -1,0 +1,16 @@
+# U1 (PHASE-01A) — Remover concessão por spec aprovada (D3, AUD-003): comandos
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm run build
+node scripts/check-approval-legacy.mjs   # o @legacy AUD-009 foi invertido p/ ok
+```
+
+Mudanças:
+- `src/audit/AuthorizationFile.ts`: removido o `if (specApproved) return {scopes:[scope]}`.
+  `specApproved` ficou só na assinatura (compatibilidade), ignorado na decisão.
+- `scripts/check-approval-legacy.mjs`: T-GAP-15 invertido (`c.legacy` → `c.ok`),
+  afirma "spec aprovada NÃO concede remote-write".
+- `scripts/check-autonomy.mjs`: caso "spec aprovada -> remote-write autorizado
+  (spec-aprovada)" INVERTIDO para "NÃO autorizado (ausente)".
