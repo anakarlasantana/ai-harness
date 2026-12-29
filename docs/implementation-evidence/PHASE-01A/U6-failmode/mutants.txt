@@ -1,0 +1,5 @@
+Mutação | Check | Resultado
+--- | --- | ---
+remover o tratamento de falha/timeout (voltar exit 0 sempre) | check-hook-adapter-timeout | exit=1 — "escrita + CLI falha -> exit 2"
+
+A inversão dos `@legacy` AUD-017 é a evidência da correção (spec 3.7.13).

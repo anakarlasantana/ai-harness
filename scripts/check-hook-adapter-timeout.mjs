@@ -25,29 +25,35 @@ const dir = mkdtempSync(path.join(tmpdir(), 'harness-adapter-'));
   c.ok('adaptador: repassa stdin para `ai ops hook`', codigo.includes('"ops", "hook"') && codigo.includes('AI_BIN'));
 }
 
-// ── @legacy: CLI falha (status null) → adaptador sai 0 ─────────────────────
+// ── U6 (invertido): leitura falha (status null) sai 0; escrita falha sai 2 ──
 {
   mkdirSync(path.join(dir, '.harness'), { recursive: true });
   const hookPath = path.join(dir, HARNESS_HOOK);
   writeFileSync(hookPath, renderHookScript(), 'utf8');
+  const AI = path.join(dir, 'nao-existe-ai');
 
-  // `AI_BIN` inexistente: o spawnSync interno retorna status null (ENOENT).
-  // O adaptador não distingue isso de sucesso e sai 0.
-  const r = spawnSync(process.execPath, [hookPath, 'tool_call', 'kiro'], {
-    cwd: dir,
-    encoding: 'utf8',
-    input: '',
-    env: { ...process.env, AI_BIN: path.join(dir, 'nao-existe-ai') },
+  // leitura (payload sem comando de escrita) + CLI falha -> ainda sai 0
+  const rLeitura = spawnSync(process.execPath, [hookPath, 'tool_call', 'kiro'], {
+    cwd: dir, encoding: 'utf8',
+    input: JSON.stringify({ tool_name: 'read_file', tool_input: { path: 'a.ts' } }),
+    env: { ...process.env, AI_BIN: AI },
   });
-  c.legacy('AUD-017', 'hook-adapter: CLI que falha ao spawnar (status null) ainda sai 0', r.status === 0, `status=${r.status}`);
+  c.ok('hook-adapter (U6): leitura + CLI falha -> exit 0', rLeitura.status === 0, `status=${rLeitura.status}`);
+
+  // escrita (comando de escrita no payload) + CLI falha -> exit 2 (fail-closed)
+  const rEscrita = spawnSync(process.execPath, [hookPath, 'tool_call', 'kiro'], {
+    cwd: dir, encoding: 'utf8',
+    input: JSON.stringify({ tool_name: 'shell', tool_input: { command: 'rm -rf /tmp/x' } }),
+    env: { ...process.env, AI_BIN: AI },
+  });
+  c.ok('hook-adapter (U6): escrita + CLI falha -> exit 2 (fail-closed)', rEscrita.status === 2, `status=${rEscrita.status}`);
 }
 
-// ── @legacy: o adaptador não tem tratamento de timeout (estrutural) ─────────
+// ── U6 (invertido): o adaptador TEM tratamento de timeout/falha ─────────────
 {
   const codigo = renderHookScript();
-  // Não há branch para `r.error` (ETIMEDOUT) nem para `r.status === null`.
-  const trataTimeout = /r\.signal|ETIMEDOUT|r\.error|status\s*===?\s*null/i.test(codigo);
-  c.legacy('AUD-017', 'hook-adapter: sem tratamento explícito de timeout (sai 0 mascarando o estouro do 15s)', trataTimeout === false);
+  const trataTimeout = /r\.error/.test(codigo) && /status\s*===?\s*null/.test(codigo);
+  c.ok('hook-adapter (U6): trata timeout/falha (r.error + status null)', trataTimeout);
 }
 
 rmSync(dir, { recursive: true, force: true });

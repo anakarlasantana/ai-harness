@@ -1,0 +1,7 @@
+  ok   adaptador: gera .harness/hook.mjs com spawnSync timeout 15000
+  ok   adaptador: repassa stdin para `ai ops hook`
+  ok   hook-adapter (U6): leitura + CLI falha -> exit 0
+  ok   hook-adapter (U6): escrita + CLI falha -> exit 2 (fail-closed)
+  ok   hook-adapter (U6): trata timeout/falha (r.error + status null)
+check-hook-adapter-timeout: tudo ok
+final exit=0

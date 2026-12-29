@@ -1,0 +1,14 @@
+# U6 (PHASE-01A) — failMode (AUD-017): comandos
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm run build
+node scripts/check-hook-adapter-timeout.mjs
+```
+
+Mudanças:
+- `HookSync.renderHookScript` (adaptador): em falha/timeout do `ai` (`r.status
+  === null || r.error`), se a chamada é ESCRITA (heurística inline), sai **2**
+  (fail-closed); leitura segue 0.
+- `check-hook-adapter-timeout`: 2 `@legacy` AUD-017 invertidos para `ok`.
