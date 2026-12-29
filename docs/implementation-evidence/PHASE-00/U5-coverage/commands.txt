@@ -1,0 +1,17 @@
+# U5 — Cobertura (c8 + catraca): comandos
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm install --save-dev c8            # H8 = A (decisão do responsável 29/12/2026)
+npm run coverage                     # gera coverage-baseline.json (13 checks + c8)
+npm run coverage:ratchet             # catraca: compara atual vs baseline
+
+# mutação negativa (COV-02): esvaziar um check reduz a cobertura e reprova
+#   (check-retry-policy saiu imediatamente -> RetryPolicy.ts caiu 233->192 stmts)
+#   -> check-coverage-ratchet exit=1; restaurado em seguida
+```
+
+Decisão H8: `c8` como devDependency (formato do relatório mapeia dist/*.js ->
+src/*.ts via source maps). Baseline gerada só com os checks focados da Fase 0
+(decisão do responsável), cobrindo os módulos-alvo da seção 3.2.

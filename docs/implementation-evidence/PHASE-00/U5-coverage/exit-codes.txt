@@ -1,0 +1,3 @@
+coverage (baseline): exit=0 (11 módulos)
+check-coverage-ratchet (atual==baseline): exit=0
+mutante (esvaziar check-retry-policy): exit=1

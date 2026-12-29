@@ -1,0 +1,207 @@
+{
+  "generatedAt": "2026-12-29T17:56:32.903Z",
+  "checks": [
+    "check:fakes",
+    "check:session-deps",
+    "check:orchestrator-core",
+    "check:retry-policy",
+    "check:exec-safe",
+    "check:mcp-runtime",
+    "check:execution-memory",
+    "check:qa-loop",
+    "check:openai-provider",
+    "check:claude-provider",
+    "check:kiro-provider",
+    "check:context-assembler",
+    "check:endpoint-resolver"
+  ],
+  "files": {
+    "src/engine/CommandRunner.ts": {
+      "statements": {
+        "total": 152,
+        "covered": 140,
+        "pct": 92.11
+      },
+      "branches": {
+        "total": 25,
+        "covered": 24,
+        "pct": 96
+      },
+      "functions": {
+        "total": 2,
+        "covered": 2,
+        "pct": 100
+      }
+    },
+    "src/engine/Orchestrator.ts": {
+      "statements": {
+        "total": 546,
+        "covered": 470,
+        "pct": 86.08
+      },
+      "branches": {
+        "total": 89,
+        "covered": 64,
+        "pct": 71.91
+      },
+      "functions": {
+        "total": 13,
+        "covered": 11,
+        "pct": 84.62
+      }
+    },
+    "src/mcp/McpClient.ts": {
+      "statements": {
+        "total": 93,
+        "covered": 81,
+        "pct": 87.1
+      },
+      "branches": {
+        "total": 17,
+        "covered": 10,
+        "pct": 58.82
+      },
+      "functions": {
+        "total": 7,
+        "covered": 7,
+        "pct": 100
+      }
+    },
+    "src/mcp/McpManager.ts": {
+      "statements": {
+        "total": 170,
+        "covered": 142,
+        "pct": 83.53
+      },
+      "branches": {
+        "total": 25,
+        "covered": 19,
+        "pct": 76
+      },
+      "functions": {
+        "total": 10,
+        "covered": 8,
+        "pct": 80
+      }
+    },
+    "src/mcp/McpRegistry.ts": {
+      "statements": {
+        "total": 206,
+        "covered": 164,
+        "pct": 79.61
+      },
+      "branches": {
+        "total": 38,
+        "covered": 24,
+        "pct": 63.16
+      },
+      "functions": {
+        "total": 9,
+        "covered": 7,
+        "pct": 77.78
+      }
+    },
+    "src/memory/ExecutionMemory.ts": {
+      "statements": {
+        "total": 189,
+        "covered": 140,
+        "pct": 74.07
+      },
+      "branches": {
+        "total": 23,
+        "covered": 22,
+        "pct": 95.65
+      },
+      "functions": {
+        "total": 20,
+        "covered": 13,
+        "pct": 65
+      }
+    },
+    "src/providers/ClaudeProvider.ts": {
+      "statements": {
+        "total": 150,
+        "covered": 135,
+        "pct": 90
+      },
+      "branches": {
+        "total": 34,
+        "covered": 23,
+        "pct": 67.65
+      },
+      "functions": {
+        "total": 4,
+        "covered": 4,
+        "pct": 100
+      }
+    },
+    "src/providers/KiroProvider.ts": {
+      "statements": {
+        "total": 344,
+        "covered": 273,
+        "pct": 79.36
+      },
+      "branches": {
+        "total": 67,
+        "covered": 29,
+        "pct": 43.28
+      },
+      "functions": {
+        "total": 14,
+        "covered": 13,
+        "pct": 92.86
+      }
+    },
+    "src/providers/OpenAIProvider.ts": {
+      "statements": {
+        "total": 261,
+        "covered": 203,
+        "pct": 77.78
+      },
+      "branches": {
+        "total": 47,
+        "covered": 19,
+        "pct": 40.43
+      },
+      "functions": {
+        "total": 10,
+        "covered": 8,
+        "pct": 80
+      }
+    },
+    "src/providers/ProviderFactory.ts": {
+      "statements": {
+        "total": 52,
+        "covered": 23,
+        "pct": 44.23
+      },
+      "branches": {
+        "total": 0,
+        "covered": 0,
+        "pct": 0
+      },
+      "functions": {
+        "total": 1,
+        "covered": 0,
+        "pct": 0
+      }
+    },
+    "src/providers/RetryPolicy.ts": {
+      "statements": {
+        "total": 257,
+        "covered": 233,
+        "pct": 90.66
+      },
+      "branches": {
+        "total": 62,
+        "covered": 51,
+        "pct": 82.26
+      },
+      "functions": {
+        "total": 11,
+        "covered": 9,
+        "pct": 81.82
+      }
+    }
+  }
+}

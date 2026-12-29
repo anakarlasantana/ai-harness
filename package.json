@@ -82,6 +82,8 @@
     "check:kiro-provider": "node scripts/check-kiro-provider.mjs",
     "check:context-assembler": "node scripts/check-context-assembler.mjs",
     "check:endpoint-resolver": "node scripts/check-endpoint-resolver.mjs",
+    "coverage": "node scripts/coverage-report.mjs",
+    "coverage:ratchet": "node scripts/check-coverage-ratchet.mjs",
     "check:umbrella": "node scripts/check-umbrella.mjs",
     "check:audit-verdict": "node scripts/check-audit-verdict.mjs",
     "check:bug-ledger": "node scripts/check-bug-ledger.mjs",
@@ -139,6 +141,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "c8": "^12.0.0",
     "tsx": "^4.19.2",
     "typescript": "^5.9.3"
   }

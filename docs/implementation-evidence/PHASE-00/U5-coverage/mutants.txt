@@ -1,0 +1,5 @@
+Mutação | Check | Resultado
+--- | --- | ---
+esvaziar `check-retry-policy` (process.exit(0) antes das asserções) | check-coverage-ratchet | exit=1 — RetryPolicy.ts: statements 233→192, branches 51→19
+
+A catraca reprova a queda de cobertura de um módulo-alvo quando um teste é removido (COV-02).

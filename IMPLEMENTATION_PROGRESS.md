@@ -44,7 +44,7 @@
 | H5 | SDK `openai` | 1C passo 2 | remover (só `fetch`) · atualizar a versão maior | | |
 | H6 | Lançador do chat no IN | 1B U7 | recomendado · obrigatório para escrita (a partir de quando) | | |
 | H7 | Padrões de `agents.limits` | 4 U2 | valores a definir (`maxDepth`, `maxAgents`, `maxParallel`, orçamento) | | |
-| H8 | Relatório de cobertura | 0 U5 | `c8` devDependency · script próprio | | |
+| H8 | Relatório de cobertura | 0 U5 | `c8` devDependency · script próprio | **`c8` devDependency** (alternativa A) | 29/12/2026 |
 | H9 | Demandas reais e anonimização | 0 U7, FINAL | lista de 6 demandas · adiar para a FINAL | | |
 | H10 | Agentes do chat sem `shell` já | 1A U9 | lista sugerida na validação D12 · ajustada | | |
 | H11 | Remover `docker`/`node`/`python` genéricos do `execSafe` | 1A U5 | sim · manter com escopo (não recomendado) | | |
@@ -67,6 +67,8 @@
 | 29/12/2026 | PHASE-00 U3 | mutação negativa (6 mutantes, um por check) | 6/6 reprovam: exit=1 | `docs/implementation-evidence/PHASE-00/U3-core-characterization/mutants.txt` |
 | 29/12/2026 | PHASE-00 U4 | 5 checks de provedores/contexto | exit=0 (85 `tudo ok` no check completo) | `docs/implementation-evidence/PHASE-00/U4-providers-context/output.txt` |
 | 29/12/2026 | PHASE-00 U4 | mutação negativa (5 mutantes, um por check) | 5/5 reprovam: exit=1 | `docs/implementation-evidence/PHASE-00/U4-providers-context/mutants.txt` |
+| 29/12/2026 | PHASE-00 U5 | cobertura (c8 + baseline) | 11 módulos-alvo; H8 = c8 devDependency | `docs/implementation-evidence/PHASE-00/coverage-baseline.json` |
+| 29/12/2026 | PHASE-00 U5 | mutação negativa (catraca COV-02) | reprova: exit=1 | `docs/implementation-evidence/PHASE-00/U5-coverage/mutants.txt` |
 
 ## 5. Gates aprovados
 
@@ -82,6 +84,7 @@
 | PHASE-00 U2 | `check-session-deps` (11 `ok`) | 11 | 0 | 1/1 | mutante remove `deps.providerFactory` → check estático reprova |
 | PHASE-00 U3 | 6 checks de caracterização | 6 checks verdes | 0 | 6/6 | 1 mutante por check (orchestrator, retry, exec, mcp, memory, qa) |
 | PHASE-00 U4 | 5 checks de provedores/contexto | 5 checks verdes | 0 | 5/5 | 1 mutante por check (openai, claude, kiro, context, endpoint) |
+| PHASE-00 U5 | cobertura + catraca | 11 módulos-alvo | 0 | 1/1 | mutante esvazia check → cobertura cai e catraca reprova |
 
 ## 7. Riscos conhecidos
 
