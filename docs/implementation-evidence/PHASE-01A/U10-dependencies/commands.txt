@@ -1,0 +1,16 @@
+# U10 (PHASE-01A) — Dependências sem versão maior (D6 passo 1, AUD-010): comandos
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm install @modelcontextprotocol/sdk@^1.32.3   # SDK MCP de 1.32.2 → 1.32.3
+npm install                                      # aplica overrides
+npm audit --omit=dev --json                       # critério: critical=0
+npm ls @modelcontextprotocol/sdk cross-spawn hono  # versões finais
+```
+
+`package.json`:
+- `@modelcontextprotocol/sdk`: `^1.32.2` → `^1.32.3` (direta).
+- `overrides`: `cross-spawn: ^7.1.2`, `hono: ^4.13.26` (transitivas).
+
+Resultado: SDK 1.32.3, cross-spawn 7.1.2, hono 4.13.28.

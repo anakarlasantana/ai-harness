@@ -78,6 +78,7 @@
 | 29/12/2026 | PHASE-01A U4 | CredentialBroker (AUD-006) | check verde (negação por padrão) | `docs/implementation-evidence/PHASE-01A/U4-credential-broker/output.txt` |
 | 29/12/2026 | PHASE-01A U4 | mutação negativa (herdar ambiente inteiro) | reprova: exit=1 | `docs/implementation-evidence/PHASE-01A/U4-credential-broker/mutants.txt` |
 | 29/12/2026 | PHASE-01A U7 | redação/auditoria nos pontos existentes (AUD-013/014/015) | check-audit-log ampliado + hashArgs verde | `docs/implementation-evidence/PHASE-01A/U7-redaction-audit/output.txt` |
+| 29/12/2026 | PHASE-01A U10 | dependências sem versão maior (SDK 1.32.3, cross-spawn 7.1.2, hono 4.13.28) | `npm audit --omit=dev` critical=0 | `docs/implementation-evidence/PHASE-01A/U10-dependencies/commands.txt` |
 
 ## 5. Gates aprovados
 
