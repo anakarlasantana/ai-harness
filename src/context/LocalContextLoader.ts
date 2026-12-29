@@ -55,6 +55,8 @@ const LocalConfigSchema = z.object({
       baseEnv: z.array(z.string()).optional(),
       failMode: z.record(z.enum(['remote-write', 'destructive', 'exec', 'read']), z.enum(['closed', 'open'])).optional(),
       trustedBinaries: z.record(z.string(), z.array(z.string())).optional(),
+      /** PHASE-01B U3: sandbox `bwrap` — enforce|warn|none. */
+      sandbox: z.object({ mode: z.enum(['enforce', 'warn', 'none']).optional() }).optional(),
     })
     .strict()
     .optional(),

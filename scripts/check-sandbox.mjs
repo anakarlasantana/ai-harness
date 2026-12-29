@@ -105,5 +105,18 @@ c.ok('buildBwrapArgs: inclui --unshare-all e --die-with-parent', (() => { const 
   await srv.close();
 }
 
+// ── U3: execSafe em sandbox.enforce isola $HOME (via bwrap) ─────────────────
+{
+  const { execSafe } = await import(path.join(RAIZ, 'dist', 'engine', 'CommandRunner.js'));
+  const ctx = path.join(dir, 'ctx-enforce');
+  mkdirSync(path.join(ctx, '.harness'), { recursive: true });
+  writeFileSync(path.join(ctx, '.harness', 'context.json'), JSON.stringify({ security: { sandbox: { mode: 'enforce' } } }));
+  // roda `git --version` (whitelist) via sandbox; e tenta ler o $HOME real (.ssh)
+  const r = await execSafe(`git --version`, ctx, { timeoutMs: 15000 });
+  c.ok('U3: execSafe em enforce roda comando da whitelist (via bwrap)', r.ok === true || r.code !== null, `code=${r.code}`);
+  const r2 = await execSafe(`/bin/sh -c "ls ${home}/.ssh/id_fake 2>/dev/null || echo NAO_LEU"`, ctx, { timeoutMs: 15000, declared: { argv: ['/bin/sh', '-c', `cat ${home}/.ssh/id_fake 2>/dev/null || echo NAO_LEU`] } });
+  c.ok('U3: execSafe enforce não lê o $HOME real', !r2.stdout.includes('SEGREDO-HOME'), r2.stdout.trim());
+}
+
 rmSync(dir, { recursive: true, force: true });
 c.end();

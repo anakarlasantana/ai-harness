@@ -1,5 +1,17 @@
 import { spawn } from 'node:child_process';
 import { clipSmart } from '../core/tokens.js';
+import { runSandbox } from '../security/ExecutionSandbox.js';
+import { LocalContextLoader } from '../context/LocalContextLoader.js';
+
+/** PHASE-01B U3: modo do sandbox do contrato do alvo (default `none`). */
+function sandboxMode(cwd: string): 'enforce' | 'warn' | 'none' {
+  try {
+    const s = (LocalContextLoader.load(cwd).config as { security?: { sandbox?: { mode?: 'enforce' | 'warn' | 'none' } } }).security;
+    return s?.sandbox?.mode ?? 'none';
+  } catch {
+    return 'none';
+  }
+}
 
 /**
  * Safe local command runner.
@@ -68,12 +80,30 @@ export async function execSafe(
 
   const timeoutMs = opts.timeoutMs ?? 5 * 60 * 1000;
 
+  // PHASE-01B U3: sandbox `bwrap` por perfil `exec` quando o contrato do alvo
+  // liga `security.sandbox.mode: enforce`. `warn`/`none`/ausente mantêm o
+  // comportamento atual (spawn direto) — nada muda até o alvo optar.
+  const modo = sandboxMode(cwd);
+  const useSandbox = modo === 'enforce';
+
   return new Promise<CommandResult>((resolve) => {
-    const child = spawn(root, argv.slice(1), {
-      cwd,
-      shell: false,
-      env: { ...process.env, ...opts.env },
-    });
+    let child;
+    if (useSandbox) {
+      const spec = {
+        profile: 'exec' as const,
+        argv: [root, ...argv.slice(1)],
+        cwd,
+        writable: [cwd],
+        env: Object.fromEntries(Object.entries(opts.env ?? {}).filter(([, v]) => typeof v === 'string')) as Record<string, string>,
+      };
+      child = runSandbox(spec);
+    } else {
+      child = spawn(root, argv.slice(1), {
+        cwd,
+        shell: false,
+        env: { ...process.env, ...opts.env },
+      });
+    }
 
     let stdout = '';
     let stderr = '';

@@ -1,0 +1,14 @@
+# U3 (PHASE-01B) — integrar o sandbox no execSafe (modo enforce)
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm run build
+node scripts/check-sandbox.mjs   # + U3: execSafe em enforce isola $HOME
+```
+
+Mudanças:
+- `LocalContextLoader`: `security.sandbox.mode` (enforce|warn|none, opcional).
+- `CommandRunner.execSafe`: quando `sandbox.mode === 'enforce'`, lança via `bwrap`
+  (perfil `exec`, `writable: [cwd]`); `warn`/`none`/ausente = comportamento atual.
+- `check-sandbox`: U3 (execSafe enforce roda via bwrap; não lê o $HOME real).

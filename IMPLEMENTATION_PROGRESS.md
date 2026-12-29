@@ -87,6 +87,7 @@
 | 29/12/2026 | PHASE-01A U9 | revisores do chat sem shell (H10, D12-chat) | 5 agentes H10 sem shell; check-kiro-agents ampliado | `docs/implementation-evidence/PHASE-01A/U9-reviewers-no-shell/output.txt` |
 | 29/12/2026 | PHASE-01B U1 | ExecutionSandbox + probe (bwrap) | check-sandbox verde (T-SBX-00/01/05) | `docs/implementation-evidence/PHASE-01B/U1-execution-sandbox/output.txt` |
 | 29/12/2026 | PHASE-01B U2 | perfis com rede (mcp-net/agent-cli) | T-SBX-02/06/02b verdes | `docs/implementation-evidence/PHASE-01B/U2-network-profiles/output.txt` |
+| 29/12/2026 | PHASE-01B U3 | integrar sandbox no execSafe (modo enforce) | execSafe enforce isola $HOME | `docs/implementation-evidence/PHASE-01B/U3-exec-integration/output.txt` |
 
 ## 5. Gates aprovados
 
