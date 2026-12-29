@@ -1,0 +1,12 @@
+  ok   comando da whitelist roda (git)
+  ok   comando declarado roda
+  ok   timeoutMs mata (SIGKILL)
+  ok   clipped corta saída longa (200>150)
+  ok   recusa genérico removido: "node -e 1"
+  ok   recusa genérico removido: "docker ps"
+  ok   recusa genérico removido: "python3 -c 1"
+  ok   raiz fora da whitelist lança
+  ok   `;` não encadeia (root com `;` não casa whitelist)
+  legacy AUD-019: execSafe: ambiente completo herdado (FAKE_SECRET aparece no filho)
+check-exec-safe: tudo ok (1 @legacy)
+final exit=0

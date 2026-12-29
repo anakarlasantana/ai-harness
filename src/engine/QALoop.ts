@@ -2,7 +2,7 @@ import { log } from '../core/logger.js';
 import type { ExecutionRecord } from '../core/ExecutionRecord.js';
 import { ExecutionMemory } from '../memory/ExecutionMemory.js';
 import type { LLMProvider } from '../providers/LLMProvider.js';
-import { execSafe, type CommandResult } from './CommandRunner.js';
+import { execSafe, tokenize, type CommandResult } from './CommandRunner.js';
 import type { Orchestrator } from './Orchestrator.js';
 import type { StackInfo } from './StackDetector.js';
 import type { ChatMessage } from '../providers/LLMProvider.js';
@@ -59,7 +59,9 @@ export class QALoop {
 
       let allOk = true;
       for (const cmd of commands) {
-        const res = await execSafe(cmd, opts.cwd);
+        // PHASE-01A U5: lint/test vêm do contrato/StackDetector = declarados
+        // implícitos do alvo — rodam como `declared` (fora da whitelist de genéricos).
+        const res = await execSafe(cmd, opts.cwd, { declared: { argv: tokenize(cmd) } });
         results.push(res);
         if (!res.ok) {
           allOk = false;

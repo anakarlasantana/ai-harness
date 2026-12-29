@@ -1,0 +1,6 @@
+Mutação | Check | Resultado
+--- | --- | ---
+recolocar `node` na ALLOWED_ROOTS | check-exec-safe | exit=1 — "recusa genérico removido: node -e 1"
+remover o caminho `declared` | check-exec-safe | exit=1 — "comando declarado roda"
+
+A inversão dos `@legacy` (node -e/docker) é a evidência da correção (spec 3.7.13).

@@ -4,7 +4,7 @@ import type { AppEnv } from '../config/env.js';
 import { LocalContextLoader } from '../context/LocalContextLoader.js';
 import { log } from '../core/logger.js';
 import type { TestRun } from '../core/ExecutionRecord.js';
-import { execSafe } from '../engine/CommandRunner.js';
+import { execSafe, tokenize } from '../engine/CommandRunner.js';
 import { detectStack } from '../engine/StackDetector.js';
 import { E2ERunner, writeRunArtifacts } from '../engine/e2e/E2ERunner.js';
 import { buildDigest, causaDoFalha } from '../engine/e2e/EvidenceDigest.js';
@@ -207,7 +207,9 @@ async function runReadiness(args: RunReadinessArgs): Promise<void> {
   }
 
   const t0 = Date.now();
-  const res = await execSafe(command, cwd, { timeoutMs: stack.readinessTimeoutMs ?? 300_000 });
+  // PHASE-01A U5: `verification.readiness.command` é DECLARADO pelo alvo no
+  // contrato — roda como `declared` (fora da whitelist de genéricos).
+  const res = await execSafe(command, cwd, { timeoutMs: stack.readinessTimeoutMs ?? 300_000, declared: { argv: tokenize(command) } });
   const step: E2EStep = {
     name: 'readiness',
     command,

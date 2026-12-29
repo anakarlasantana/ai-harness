@@ -25,11 +25,8 @@ const ALLOWED_ROOTS = new Set([
   'pnpm',
   'yarn',
   'npx',
-  'node',
   'go',
   'cargo',
-  'python',
-  'python3',
   'pytest',
   'ruff',
   'mvn',
@@ -42,20 +39,23 @@ const ALLOWED_ROOTS = new Set([
   'prettier',
   'vitest',
   'jest',
-  // Necessários para a verificação ponta-a-ponta declarada pelo alvo:
-  // `docker compose logs` (log no digest) e `git rev-parse` (commit no digest).
-  'docker',
+  // PHASE-01A U5 (H11, AUD-009): `node`, `python`, `python3`, `docker` genéricos
+  // REMOVIDOS (superfície ampla; docker+grupo=root). `git` fica (uso de leitura
+  // e o `checkout -b` do fix); comandos arbitrários só via `security.commands`.
   'git',
 ]);
 
 export async function execSafe(
   command: string,
   cwd: string,
-  opts: { timeoutMs?: number; env?: NodeJS.ProcessEnv } = {},
+  opts: { timeoutMs?: number; env?: NodeJS.ProcessEnv; declared?: { argv: string[] } } = {},
 ): Promise<CommandResult> {
-  const argv = tokenize(command);
+  // PHASE-01A U5 (H11): `declared` = comando declarado no contrato (`security.commands`)
+  // com argv fixo; roda sem pasar pela whitelist (é a via legítima fora dos genéricos).
+  const argv = opts.declared ? [...opts.declared.argv] : tokenize(command);
   const root = argv[0] ?? '';
   const isAllowed =
+    opts.declared !== undefined ||
     ALLOWED_ROOTS.has(root) ||
     root.startsWith('./mvnw') ||
     root.startsWith('./gradlew') ||
@@ -122,7 +122,7 @@ export async function execSafe(
 }
 
 /** Split a command string into argv, honoring simple quotes. No shell eval. */
-function tokenize(command: string): string[] {
+export function tokenize(command: string): string[] {
   const out: string[] = [];
   let cur = '';
   let quote: '"' | "'" | null = null;

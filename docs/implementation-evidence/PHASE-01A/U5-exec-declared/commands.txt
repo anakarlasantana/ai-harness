@@ -1,0 +1,18 @@
+# U5 (PHASE-01A) — execSafe com comandos declarados (H11, AUD-009)
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm run build
+node scripts/check-exec-safe.mjs
+```
+
+Mudanças:
+- `CommandRunner.ALLOWED_ROOTS`: removidos `node`, `python`, `python3`, `docker`
+  genéricos (git/npm/npx/tsc/eslint/vitest… ficam).
+- `CommandRunner.execSafe`: novo `opts.declared = { argv }` — comando declarado no
+  contrato roda sem passar pela whitelist (via legítima); `tokenize` exportado.
+- `verify-commands.ts`: `verification.readiness.command` (do contrato) roda como
+  `declared` (não quebra os comandos declarados pelo alvo).
+- `check-exec-safe` invertido: `node -e`, `docker ps`, `python3 -c 1` lançam;
+  `declared` roda; permanece 1 `@legacy` (ambiente herdado, AUD-006/na 1A).

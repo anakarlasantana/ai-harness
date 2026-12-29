@@ -1,0 +1,1 @@
+check-exec-safe: exit=0 (1 @legacy restante)
