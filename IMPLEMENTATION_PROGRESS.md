@@ -13,8 +13,8 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Etapa atual | PHASE-00 `PASSED` (29/12/2026). Próxima candidata: PHASE-01A (`READY`, H3–H13 respondidas). |
-| Próxima etapa candidata | PHASE-01A |
+| Etapa atual | PHASE-01A `PASSED` (29/12/2026). Próximas: PHASE-01B (H1/H2/H6/H14) e PHASE-01C (H5) — escolha do responsável. |
+| Próxima etapa candidata | PHASE-01B ou PHASE-01C |
 | Commit base do harness | `2906edb` |
 
 ## 2. Estado das etapas
