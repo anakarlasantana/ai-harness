@@ -1,0 +1,2 @@
+6 checks (original): exit=0
+6 mutantes (fonte mutado): exit=1 (cada)

@@ -63,6 +63,8 @@
 | 29/12/2026 | PHASE-00 U1 | mutação negativa (4 mutantes reaplicados) | 4/4 reprovam: exit=1 | `docs/implementation-evidence/PHASE-00/U1-fakes/mutants.txt` |
 | 29/12/2026 | PHASE-00 U2 | `node scripts/check-session-deps.mjs` | 11 `ok`, exit=0 (review+code gravam status/trace/cost + checks estáticos) | `docs/implementation-evidence/PHASE-00/U2-session-deps/output.txt` |
 | 29/12/2026 | PHASE-00 U2 | mutação negativa (remover `deps.providerFactory`) | reprova: exit=1 | `docs/implementation-evidence/PHASE-00/U2-session-deps/mutants.txt` |
+| 29/12/2026 | PHASE-00 U3 | 6 checks de caracterização do núcleo | exit=0 (80 `tudo ok` no check completo) | `docs/implementation-evidence/PHASE-00/U3-core-characterization/output.txt` |
+| 29/12/2026 | PHASE-00 U3 | mutação negativa (6 mutantes, um por check) | 6/6 reprovam: exit=1 | `docs/implementation-evidence/PHASE-00/U3-core-characterization/mutants.txt` |
 
 ## 5. Gates aprovados
 
@@ -76,6 +78,7 @@
 | :--- | ---: | ---: | ---: | :--- | :--- |
 | PHASE-00 U1 | `check-fakes` (24 `ok`) | 24 | 0 | 4/4 | 4 mutantes reaplicados: erro do roteiro, registro MCP, isError, clearTimeout |
 | PHASE-00 U2 | `check-session-deps` (11 `ok`) | 11 | 0 | 1/1 | mutante remove `deps.providerFactory` → check estático reprova |
+| PHASE-00 U3 | 6 checks de caracterização | 6 checks verdes | 0 | 6/6 | 1 mutante por check (orchestrator, retry, exec, mcp, memory, qa) |
 
 ## 7. Riscos conhecidos
 

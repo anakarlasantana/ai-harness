@@ -1,0 +1,71 @@
+=== check-orchestrator-core ===
+  ok   orchestrator: texto -> done
+  ok   orchestrator: tool call executada
+⚠ Orchestrator: modelo "primario" falhou; usando reserva "reserva".
+  ok   orchestrator: reserva apos model not found sem consumo extra
+  ok   orchestrator: teto de iteracoes
+  ok   orchestrator: 401 nao troca de modelo
+  legacy AUD-008: orchestrator: tool fora da whitelist executa (sem mcpTools)
+check-orchestrator-core: tudo ok (1 @legacy)
+
+=== check-retry-policy ===
+  ok   transient: retryable, atraso da tabela
+  ok   transient: 2º retry usa 3s
+  ok   rate_limit (429): retryable, atraso 5s/15s/45s
+  ok   server (5xx): retryable, atraso da tabela transient
+  ok   auth (401): não retryable
+  ok   billing (402): não retryable
+  ok   model_not_found (404): não retryable
+  ok   fatal (400): não retryable
+  ok   maxAttemptsFor: fatal = 0, server = 2, rate_limit = 3
+  ok   withRetry maxTries=1: não repete
+  ok   withRetry: erro auth não repete (independente do maxTries)
+check-retry-policy: tudo ok
+
+=== check-exec-safe ===
+  ok   comando da whitelist roda (ok)
+  ok   timeoutMs mata (SIGKILL) antes do teto
+  ok   clipped corta saída longa (200 > 150 → head+tail+marcador)
+  ok   raiz fora da whitelist lança
+  ok   `;` não encadeia (sem shell: root com `;` não casa whitelist)
+  legacy AUD-019: execSafe: ambiente completo herdado (FAKE_SECRET aparece no filho)
+  legacy AUD-019: execSafe: `node -e` aceito (execução arbitrária)
+  legacy AUD-004: execSafe: `docker` aceito pela whitelist
+check-exec-safe: tudo ok (3 @legacy)
+
+=== check-mcp-runtime ===
+  ok   McpManager: sobe e lista ferramentas
+  ok   McpManager: killAll encerra o pid (kill -0 confirma)
+⚠ McpManager[morto]: falha ao iniciar — MCP error -32000: Connection closed
+  ok   McpManager: servidor que sai na partida não derruba os demais
+  ok   McpManager: sem servidores → lista vazia
+  legacy AUD-008: MCP: servidor sem autoApprove aprova update_x (política permissiva)
+  legacy AUD-008: MCP: nome desconhecido cai no 1º servidor
+check-mcp-runtime: tudo ok (2 @legacy)
+
+=== check-execution-memory ===
+  ok   50 appendTrace concorrentes → 50 entradas
+  ok   arquivo da tarefa é JSON válido (atomically written)
+  ok   após gravação, load retorna registro coerente
+check-execution-memory: tudo ok
+
+=== check-qa-loop ===
+› QALoop: tentativa 1/3 — rodando node -e "process.exit(0)"
+✓ QALoop: "node -e "process.exit(0)"" passou.
+  ok   QALoop: passa na 1ª
+› QALoop: tentativa 1/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-4QZ4gn/corrigido.flag') ? process.exit(0) : process.exit(1)"
+⚠ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-4QZ4gn/corrigido.flag') ? process.exit(0) : process.exit(1)"" falhou (code=1, timedOut=false).
+› QALoop: tentativa 2/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-4QZ4gn/corrigido.flag') ? process.exit(0) : process.exit(1)"
+✓ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-4QZ4gn/corrigido.flag') ? process.exit(0) : process.exit(1)"" passou.
+  ok   QALoop: falha → runFix chamado → passa
+› QALoop: tentativa 1/3 — rodando node -e "process.exit(1)"
+⚠ QALoop: "node -e "process.exit(1)"" falhou (code=1, timedOut=false).
+› QALoop: tentativa 2/3 — rodando node -e "process.exit(1)"
+⚠ QALoop: "node -e "process.exit(1)"" falhou (code=1, timedOut=false).
+› QALoop: tentativa 3/3 — rodando node -e "process.exit(1)"
+⚠ QALoop: "node -e "process.exit(1)"" falhou (code=1, timedOut=false).
+  ok   QALoop: 3 falhas → passed:false
+  ok   QALoop: falha registrada no qaFeedbackHistory
+check-qa-loop: tudo ok
+
+final exit=0

@@ -1,0 +1,11 @@
+Mutação | Check | Resultado
+--- | --- | ---
+isModelLevelFailure sempre `false` | check-orchestrator-core | exit=1 ("reserva apos model not found")
+isTransportError desligado (`false &&`) | check-retry-policy | exit=1 ("transient: retryable" e "2º retry usa 3s")
+remover `'node'` da whitelist | check-exec-safe | exit=1 (`node -e` deixa de rodar)
+fallback `resolveServerForTool` => `undefined` | check-mcp-runtime | exit=1 (@legacy "nome desconhecido cai no 1º servidor")
+`appendTrace` vira no-op | check-execution-memory | exit=1 ("50 concorrentes → 0 entradas")
+forçar `allOk=true` (ignora falha) | check-qa-loop | exit=1 ("falha → runFix" e "3 falhas → passed:false")
+
+Todos aplicados com backup + rebuild, confirmado `exit=1` e restaurados em seguida.
+6/6 checks têm mutante negativo que reprova.

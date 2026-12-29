@@ -1,0 +1,24 @@
+# U3 — caracterização do núcleo: comandos executados
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+# positivo (6 checks novos)
+node scripts/check-orchestrator-core.mjs
+node scripts/check-retry-policy.mjs
+node scripts/check-exec-safe.mjs
+node scripts/check-mcp-runtime.mjs
+node scripts/check-execution-memory.mjs
+node scripts/check-qa-loop.mjs
+
+# mutação negativa (fonte mutado -> rebuild -> check reprova -> restaura)
+# M1 orchestrator: isModelLevelFailure sempre false           -> check-orchestrator-core reprova
+# M2 retry-policy: isTransportError desligado (false && ...)  -> check-retry-policy reprova
+# M3 exec-safe:   remove 'node' da whitelist                  -> check-exec-safe reprova
+# M4 mcp-runtime: fallback resolveServerForTool => undefined  -> check-mcp-runtime reprova
+# M5 execution-memory: appendTrace vira no-op                 -> check-execution-memory reprova
+# M6 qa-loop:     force allOk=true (ignora falha)             -> check-qa-loop reprova
+# cada mutação: backup em /tmp/*.orig.ts, npm run build, rodar check, restaurar, rebuild
+```
+
+`npm run check` completo (integração) → 80 `tudo ok`, 0 falhas, exit=0.
