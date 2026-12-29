@@ -1,0 +1,20 @@
+# U4 — caracterização dos provedores e do contexto: comandos
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+node scripts/check-openai-provider.mjs
+node scripts/check-claude-provider.mjs
+node scripts/check-kiro-provider.mjs
+node scripts/check-context-assembler.mjs
+node scripts/check-endpoint-resolver.mjs
+```
+
+Mutação negativa (fonte mutado -> `npm run build` -> check reprova -> restaura):
+- M1 endpoint-resolver: `resolveModelFallbacks` sem qualificar (`.map(m=>m)`)  -> reprova
+- M2 kiro:        `cleanKiroOutput` sem `stripAnsi`                          -> reprova
+- M3 context:     `architectureRules` vira `[]`                              -> reprova
+- M4 claude:      `name.replace('__','.')` vira `replace('__','__')`         -> reprova
+- M5 openai:      `tc.function.name.replace('__','.')` vira `__`             -> reprova
+
+`npm run check` completo -> 85 `tudo ok`, 0 falhas.

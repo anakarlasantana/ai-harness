@@ -1,0 +1,9 @@
+Mutação | Check | Resultado
+--- | --- | ---
+resolveModelFallbacks não qualifica (.map(m=>m)) | check-endpoint-resolver | exit=1 ("fallbacks qualificados")
+cleanKiroOutput sem stripAnsi | check-kiro-provider | exit=1 ("remove ANSI e rodapé")
+architectureRules vira [] | check-context-assembler | exit=1 ("regras do alvo entram")
+Claude name.replace('__','.') vira '__' | check-claude-provider | exit=1 ("tool_use vira tool call")
+OpenAI tc.function.name.replace('__','.') vira '__' | check-openai-provider | exit=1 ("tool_calls normalizado")
+
+5/5 mutações reprovam. Todas com backup + build + restauração confirmados.

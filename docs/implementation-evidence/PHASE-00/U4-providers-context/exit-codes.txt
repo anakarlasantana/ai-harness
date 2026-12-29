@@ -1,0 +1,2 @@
+5 checks (original): exit=0
+5 mutantes (fonte mutado): exit=1 (cada)

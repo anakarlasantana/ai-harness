@@ -1,0 +1,42 @@
+=== check-openai-provider ===
+  ok   openai: texto via FakeHttpLlm
+  ok   openai: endpoint /chat/completions usado
+  ok   openai: tool_calls normalizado (server.tool)
+  ok   openai: 400 não repete (barra na 1ª, sem retry)
+check-openai-provider: tudo ok
+
+=== check-claude-provider ===
+  ok   claude: texto via FakeHttpLlm
+  ok   claude: endpoint /v1/messages usado
+  ok   claude: tool_use vira tool call normalizado
+  ok   claude: 401 não repete (1 requisição só)
+check-claude-provider: tudo ok
+
+=== check-kiro-provider ===
+  ok   kiro: texto via FakeKiroCli
+  ok   kiro: pseudo-JSON vira tool call
+  ok   kiro: saída vazia + código ≠ 0 lança
+  ok   cleanKiroOutput: remove ANSI e rodapé de créditos
+  legacy AUD-019: kiro: spawnSync bloqueia o event loop (timer paralelo não dispara)
+check-kiro-provider: tudo ok (1 @legacy)
+
+=== check-context-assembler ===
+  ok   core.md: sempre carregado (não é placeholder de ausência)
+  ok   skills da etapa entram no prompt base
+  ok   regras do alvo entram (architectureRules)
+  ok   etapa sync monta sem agentPath
+  legacy AUD-019: context: conteúdo do repo entra sem envelope de dado confiável
+check-context-assembler: tudo ok (1 @legacy)
+
+=== check-endpoint-resolver ===
+  ok   precedência: HARNESS_* vence OPENAI_*
+  ok   precedência: OPENAI_* vence ANTHROPIC_* (auto infere openai)
+  ok   ANTHROPIC_* (sem HARNESS/OPENAI) → claude
+  ok   sem endpoint HTTP → fallback kiro
+  ok   base URL normalizada (não cola /v1/chat/completions)
+  ok   qualifica modelo groq
+  ok   slug unknown não mexe
+  ok   fallbacks: vírgula e vazio ignorados, qualificados
+check-endpoint-resolver: tudo ok
+
+final exit=0

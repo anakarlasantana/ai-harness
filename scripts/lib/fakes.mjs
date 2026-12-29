@@ -192,8 +192,12 @@ export async function startFakeHttpLlm({ responses = [], flavor = 'openai' } = {
         flavor === 'openai'
           ? { id: 'x', object: 'chat.completion', choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }] }
           : { id: 'x', type: 'message', role: 'assistant', content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn' };
-      res.writeHead(status, { 'content-type': 'application/json' });
-      res.end(JSON.stringify(r.body ?? (status === 200 ? padrao : { error: { message: `erro ${status}` } })));
+      const corpo = JSON.stringify(r.body ?? (status === 200 ? padrao : { error: { message: `erro ${status}` } }));
+      // `content-length` + `connection: close`: sem isto, o SDK `openai` (undici)
+      // lê a resposta como `Premature close` e re-executa — o fake precisa ser
+      // fiel a um servidor HTTP real para a caracterização do provedor (U4).
+      res.writeHead(status, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(corpo), connection: 'close' });
+      res.end(corpo);
     });
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
