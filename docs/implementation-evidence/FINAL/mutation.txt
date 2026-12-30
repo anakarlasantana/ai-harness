@@ -4,30 +4,18 @@
 
   ok   workspace real: portão reprova (o pacote tem lacunas)
        › repo: NÃO RESOLVIDO (sem --repo, sem filha com prefixo mapeado e sem repo declarado na spec)
+  ok   workspace com n/a e execução: portão passa
   ok   mutação M1: captura de CT apagada sem n/a reprova
   ok   mutação M2: apagar insp eção reprova
   ok   mutação M3: CT sem resultado reprova
   ok   mutação M4: seção obrigatória ausente reprova
   ok   mutação M5: laudo termina perguntando reprova
   ok   mutação M6: área sem CT e sem n/a reprova
+  ok   mutação M6: a pendência é de impacto
   ok   mutação M7: captura clara nomeada "escuro" reprova (pixel)
+  ok   mutação M7: a lacuna é de pixel (theme-mismatch)
   ok   mutação M8: sem execução registrada reprova
 
        8 mutações testadas · 8/8 reprovaram
 
-check-mutation: 11 falha(s)
-  - workspace com n/a e execução: portão passa — 1: › repo: NÃO RESOLVIDO (sem --repo, sem filha com prefixo mapeado e sem repo declarado na spec) | ⚠ resultado: sem resultado-ct.json: nenhum caso tem resultado de execução | ⚠ card: sem card.json: cobertura do card não conferida
-  - pré-condição falhou para "sem captura de CT e sem n/a": o workspace base não estava verde
-  - pré-condição falhou para "sem inspecao.md": o workspace base não estava verde
-  - pré-condição falhou para "CT sem resultado": o workspace base não estava verde
-  - pré-condição falhou para "sem seção Portão": o workspace base não estava verde
-  - pré-condição falhou para "termina perguntando": o workspace base não estava verde
-  - pré-condição falhou para "área nova sem CT e sem n/a": o workspace base não estava verde
-  - mutação M6: a pendência é de impacto — › repo: NÃO RESOLVIDO (sem --repo, sem filha com prefixo mapeado e sem repo declarado na spec)
-⚠ resultado: sem resultado-ct.json: nenhum caso tem resultado de execução
-⚠ card: sem card.json: cobertur
-  - pré-condição falhou para "tema trocado no nome": o workspace base não estava verde
-  - mutação M7: a lacuna é de pixel (theme-mismatch) — › repo: NÃO RESOLVIDO (sem --repo, sem filha com prefixo mapeado e sem repo declarado na spec)
-⚠ resultado: sem resultado-ct.json: nenhum caso tem resultado de execução
-⚠ card: sem card.json: cobertur
-  - pré-condição falhou para "sem execucoes.log": o workspace base não estava verde
+check-mutation: tudo ok

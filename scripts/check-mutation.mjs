@@ -88,9 +88,22 @@ function deixarVerde(dir, audit) {
   const areas = [...texto.matchAll(/^\|\s*`([^`]+)`/gm)].map((m) => m[1]);
 
   const laudo = readFileSync(path.join(audit, 'laudo.md'), 'utf8');
-  const n_a = [...new Set([...ids, ...areas])]
-    .map((i) => `- n/a ${i}: cobertura conferida no laudo do pacote real de QA`)
-    .join('\n');
+  // As famílias que o gate de auditoria atual também cobra (pacote, revisores,
+  // card, resultado, repo) são dispensadas aqui porque o fixture é só gramática.
+  const extras = [
+    'pacote: pacote de QA gerado fora do escopo do fixture',
+    'review:code-reviewer: fixture sem os 4 revisores',
+    'review:security-auditor: fixture sem os 4 revisores',
+    'review:architecture-reviewer: fixture sem os 4 revisores',
+    'review:test-engineer: fixture sem os 4 revisores',
+    'card: fixture sem card.json',
+    'resultado: fixture sem resultado-ct.json',
+    'repo: fixture sem repo resolvido',
+  ];
+  const n_a = [
+    ...[...new Set([...ids, ...areas])].map((i) => `- n/a ${i}: cobertura conferida no laudo do pacote real de QA`),
+    ...extras.map((e) => `- n/a ${e}`),
+  ].join('\n');
 
   writeFileSync(
     path.join(audit, 'laudo.md'),
