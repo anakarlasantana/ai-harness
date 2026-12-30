@@ -55,9 +55,9 @@ export const GuardRuleSchema = z
      */
     action: RegexText.optional(),
     /** tool: a regra só vale se TODOS os campos de `tool_input` casam. */
-    whenInput: z.record(RegexText).optional(),
+    whenInput: z.record(z.string(), RegexText).optional(),
     /** tool: a regra vale se ALGUM campo de `tool_input` NÃO casa (restrição do que é permitido). */
-    requireInput: z.record(RegexText).optional(),
+    requireInput: z.record(z.string(), RegexText).optional(),
     /** shell: se o comando inteiro casa, a regra não vale (ex.: passou pelo resumidor). */
     unless: RegexText.optional(),
     /** Escopo de autorização do usuário que libera esta regra. */

@@ -31,7 +31,7 @@ const LocalConfigSchema = z.object({
   buildCommand: z.string().optional(),
   styleGuide: z.string().optional(),
   /** Per-app MCP servers (same shape as Kiro's mcp.json `mcpServers`). */
-  mcpServers: z.record(z.any()).optional(),
+  mcpServers: z.record(z.string(), z.any()).optional(),
 
   // ── Model & per-stage tuning (cost optimization) ──────────────────────────
   /** Model to use per stage/persona. Keys are stage names (plan, code, qa, ...). */

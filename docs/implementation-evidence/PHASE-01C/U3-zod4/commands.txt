@@ -1,0 +1,16 @@
+# PHASE-01C passo 3 (3a+3b) — zod 4
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm install zod@^4.6.7
+npm run typecheck && npm run build
+npm run check
+npm audit --omit=dev --json
+```
+
+Mudanças:
+- 3a: `z.record(X)` → `z.record(z.string(), X)` em `CommandGuard.ts` (whenInput/requireInput)
+  e `LocalContextLoader.ts` (mcpServers); `AuditContract.ts` responseFamilies.
+- 3b: `zod@3.x` → `zod@^4.6.7` (package.json/lock).
+- `npm audit --omit=dev`: total=0 (0 crítico, 0 alto); `npm run check` 94 tudo ok.
