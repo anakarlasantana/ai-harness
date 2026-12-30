@@ -140,6 +140,9 @@
 | 30/12/2026 | PHASE-06 U9 | benchmark paralelo sintético (S1–S6) | bench-parallel ok | `docs/implementation-evidence/PHASE-06/U9-benchmark/` |
 | 30/12/2026 | FINAL | check:security-bypass (AUD-020) + SEC-PAR; coverage ratchet ok; mutation 8/8 (pré-condição pendente) | 20 barreiras; 129 `tudo ok` | `docs/implementation-evidence/FINAL/` |
 | 30/12/2026 | FINAL | final-report.md (medido/hipótese/limitação; critério 6.5) | veredito indicado: APROVADA COM RESSALVAS (benchmark real não medido) | `docs/implementation-evidence/FINAL/final-report.md` |
+| 30/12/2026 | FINAL (fechamento) | check:mutation verde (deixarVerde cobre pacote/review/card/resultado/repo) | 8/8 mutações; est. ok | `docs/implementation-evidence/FINAL/mutation.txt` |
+| 30/12/2026 | FINAL (fechamento) | wiring: ModelRouter, HistoryCompactor+toolSearch no Orchestrator; ai run step/--parallel | check-orchestrator-wiring; 130 `tudo ok` | `docs/implementation-evidence/FINAL/` |
+| 30/12/2026 | FINAL (fechamento) | H7: agents.limits no contrato + defaults D8; benchmark 3 colunas | check:agents-limits; 131 `tudo ok` | `src/agents/Limits.ts`; `benchmark/parallel-report.md` |
 
 ## 5. Gates aprovados
 

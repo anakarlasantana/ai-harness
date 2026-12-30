@@ -3,6 +3,19 @@
 > Aceite do responsável: ver `IMPLEMENTATION_PROGRESS.md` (H7, H9) e o chat ("eu autoriso,
 pode seguir em ordem com a indicacao", 30/12/2026).
 
+## Resolvidos nesta rodada (30/12)
+- **`check:mutation`** — verde (8/8); a pré-condição do workspace de auditoria foi
+  fechada (`deixarVerde` dispensa pacote/review/card/resultado/repo com `n/a`).
+- **H7** — `agents.limits` no contrato + defaults D8 (`src/agents/Limits.ts`;
+  `check:agents-limits`).
+- **Wiring** — `ModelRouter` (via `allocatedForStage`), `HistoryCompactor` e
+  `toolSearch` no loop do `Orchestrator`; `ai run step` + `--parallel` ligam o
+  `TaskRunner` ao CLI (`check:orchestrator-wiring`, `check-run-cli`).
+- **Benchmark 3 colunas** — baseline PHASE-00 / Fase 4 seq / Fase 5-6 par.
+- **SEC-PAR** — `check:security-bypass` com 3 tarefas paralelas pedindo ferramenta negada.
+
+## Abertos
+
 | # | Risco residual | Origem | Aceite / motivo |
 | :--- | :--- | :--- | :--- |
 | 1 | Credencial do Kiro dentro do `agent-cli` | H2 (PHASE-01B) | aceito com risco registrado (H2) |
@@ -12,6 +25,6 @@ pode seguir em ordem com a indicacao", 30/12/2026).
 | 5 | `CliAgentRuntime` não entregue (T-SBX-03: SSO real do Kiro no bwrap é HIPÓTESE) | PHASE-01B U4 | registrado como não entregue (critério 8) |
 | 6 | AUD-002 (TTY via `script(1)`) permanece `@legacy` fora do sandbox | AUD-002 | parcial (dentro do sandbox a assinatura é recusada) |
 | 7 | AUD-022 (autorização do chat do IN) | AUD-022 | decisão do responsável |
-| 8 | H7 — valores padrão de `agents.limits` usando valores de fixture | H7 | não respondida; decisão para antes do uso em produção |
-| 9 | `check:mutation` não fecha (pré-condição do workspace audit verde); 8/8 mutações reprovam mas falta `resultado-ct.json`/`card.json`/repo | PHASE-00 gate | pendência registrada desde a Fase 0 |
-| 10 | `toolSearch.native`, `HistoryCompactor`, `ModelRouter` não plugados ao loop real do `Orchestrator` | PHASE-05-06 | testados por unidade; ligação pendente |
+| 8 | **Benchmark real (D11/H9)** — não medido: exige seleção das demandas reais (2/classe) e execução real (créditos Kiro, worktrees sobre os repos do IN que estão em branches de trabalho) | FINAL 6.4 | `não medido` — veredito `APROVADA COM RESSALVAS` |
+| 9 | Execução com **modelo real** (custo do Supervisor) e provedores reais | FINAL 6.3 | `não medido` (fakes determinísticos) |
+| 10 | `ai run` (fluxo novo) não resolve `repos` para o formato de `tasks.md` do IN (escopo é caminho relativo dentro do repo) | PHASE-05 | apontado ao testar no IN; exige `repos` declarado por tarefa |

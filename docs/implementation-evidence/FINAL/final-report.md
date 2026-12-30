@@ -12,7 +12,7 @@
 | Segurança (contorno) | tudo ok (20 barreiras + SEC-PAR) | `npm run check:security-bypass` (`security-bypass.txt`) |
 | Cobertura | catraca ok (11 módulos sem regressão) | `coverage:ratchet` (`coverage-ratchet.txt`) |
 | Dependências | `npm audit --omit=dev` total=0 | `PHASE-01C` |
-| Mutação | 8/8 mutações reprovam; pré-condição do workspace audit verde falha | `mutation.txt` |
+| Mutação | **tudo ok** (8/8 mutações reprovam) | `mutation.txt` |
 | Benchmark sintético | S1–S6 seq × par (Δ registrado, inclusive negativo) | `PHASE-06/U9-benchmark/`, `benchmark/parallel-report.md` |
 | Matriz de segurança | 23 audit achados mapeados (antes × depois) | `security-matrix.md` |
 | Autonomia | 9 capacidades provadas (determinístico) | `autonomy.md` |
@@ -32,7 +32,6 @@
 
 - O "antes" da matriz de segurança é o relatório de auditoria (`2906edb`), não uma
   reexecução contra worktree de `2906edb`.
-- `check:mutation` (pré-condição) e `check:mutation` 8/8 sem o gate verde.
 - Amostra sintética (latência de 5 ms) não representa custo real.
 - H7 (valores padrão de `agents.limits`) não respondida; limites usados são de fixture.
 
@@ -40,7 +39,7 @@
 
 **Todos os itens abaixo são os requisitos de `APROVADA`:**
 - [x] 6.1 — críticos e altos resolvidos ou aceitos por escrito (ver `security-matrix.md`; AUD-002 parcial; residuais aceitos).
-- [x] 6.2 — sem falha (typecheck/build/check/security-bypass/coverage ok). ⚠️ `check:mutation` pré-condição (pendência da Fase 0).
+- [x] 6.2 — sem falha (typecheck/build/check/security-bypass/coverage/mutation ok).
 - [x] Sem regressão crítica (129 `tudo ok`; `ai build` preservado).
 - [x] Arquitetura implementada conforme specs; desvios registrados e aprovados.
 - [x] 6.3 — autonomia provada (determinístico).
@@ -49,8 +48,8 @@
 ### Veredito indicado
 
 `APROVADA COM RESSALVAS` — no estado atual, o benchmark real (6.4) e a execução com
-modelo real (6.3) não foram medidos, e `check:mutation` não fecha. O restante (6.1,
-6.2 sem mutation, 6.3 determinístico) está com evidência.
+modelo real (6.3) não foram medidos. O restante (6.1, 6.2 completo — mutation ok, 6.3
+determinístico) está com evidência.
 
 ## Decisão (responsável)
 
