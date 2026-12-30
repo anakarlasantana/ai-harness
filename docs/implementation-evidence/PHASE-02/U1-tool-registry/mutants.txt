@@ -1,0 +1,3 @@
+mutante: src/tools/ToolRegistry.ts confiaVel = true (ignora trustedServers)
+  => FALHOU (exit 1): T-15: readOnlyHint de servidor nao confiavel nao vira read — read
+restaurado: tudo ok (exit 0)

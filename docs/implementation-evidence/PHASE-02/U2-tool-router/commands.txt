@@ -1,0 +1,2 @@
+check-tool-router: exit=0 (7 ok)
+mutante (ambiguo resolve para o 1o): T-02 reprova (exit 1)

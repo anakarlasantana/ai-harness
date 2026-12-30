@@ -1,0 +1,2 @@
+check-tool-registry: exit=0 (10 ok)
+mutante (confianca do servidor ignorada): T-15 reprova (exit 1)

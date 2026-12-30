@@ -101,6 +101,8 @@
 | 29/12/2026 | PHASE-01C (gate) | `npm run check` no HEAD `a5ff0d6` | 95 `tudo ok`, 0 `FALHOU`, exit 0 | `docs/implementation-evidence/PHASE-01C/final-check-output.txt` |
 | 29/12/2026 | PHASE-01C (gate) | evidências do gate (critérios 3.7 + pendências) | gate pronto para decisão do responsável | `docs/implementation-evidence/PHASE-01C/gate.md` |
 | 29/12/2026 | PHASE-01C (gate, fechamento) | critério 2: zod 3 × zod 4 idênticos; critério 3: DeepSeek role:tool; lock em templates/**; passo 1 | 96 `tudo ok`; 3 mutantes reprovam | `docs/implementation-evidence/PHASE-01C/U3c-context-schema/`, `.../U1-recheck-deps/` |
+| 30/12/2026 | PHASE-02 U1 | ToolRegistry (efeito pela origem, D5 8.2) + tipos | check-tool-registry 10 ok; mutante T-15 reprova; check 97 | `docs/implementation-evidence/PHASE-02/U1-tool-registry/` |
+| 30/12/2026 | PHASE-02 U2 | ToolRouter (T-02/T-03; nunca cai no 1º servidor) | check-tool-router 7 ok; mutante T-02 reprova | `docs/implementation-evidence/PHASE-02/U2-tool-router/` |
 
 ## 5. Gates aprovados
 

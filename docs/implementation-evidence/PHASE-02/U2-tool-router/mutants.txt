@@ -1,0 +1,3 @@
+mutante: src/tools/ToolRouter.ts candidatos.length === 1 -> >= 1
+  => FALHOU (exit 1): T-02: ambiguo -> unknown_tool com candidatos
+restaurado: tudo ok (exit 0)
