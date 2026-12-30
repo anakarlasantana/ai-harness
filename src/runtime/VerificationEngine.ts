@@ -39,10 +39,16 @@ export function globToRegExp(glob: string): RegExp {
 export function inScope(file: string, scope: string[]): boolean {
   const f = file.replace(/^\.\//, '').split(path.sep).join('/');
   if (scope.length === 0) return true;
+  const base = path.posix.basename(f);
   return scope.some((g) => {
     // glob com barra: normaliza `**` sozinho como prefixo
     const re = globToRegExp(g.replace(/\*\*\//g, '**'));
-    return re.test(f) || (g.endsWith('**') && f.startsWith(g.slice(0, -2)));
+    if (re.test(f) || (g.endsWith('**') && f.startsWith(g.slice(0, -2)))) return true;
+    // escopo de BASENAME puro (o plano cita so o nome do arquivo, sem caminho):
+    // `CapacitiesWithoutProfileCard.vue` casa `src/.../CapacitiesWithoutProfileCard.vue`.
+    // Só para nome sem `/` e sem curinga — escopo com caminho continua fechado.
+    if (!g.includes('/') && !/[*?]/.test(g)) return base === g;
+    return false;
   });
 }
 

@@ -43,6 +43,10 @@ function node(scope = ['src/**']) {
 // ── inScope / glob ───────────────────────────────────────────────────────────
 c.ok('inScope: src/a.ts dentro de src/**', inScope('src/a.ts', ['src/**']));
 c.ok('inScope: e2e/a.ts fora de src/**', !inScope('e2e/a.ts', ['src/**']));
+// escopo de BASENAME puro (o tasks.md cita so o nome): casa pelo basename
+c.ok('inScope: basename puro casa o arquivo pelo nome', inScope('src/views/x/CapacitiesWithoutProfileCard.vue', ['CapacitiesWithoutProfileCard.vue']));
+c.ok('inScope: basename puro nao casa outro arquivo', !inScope('src/views/x/Outro.vue', ['CapacitiesWithoutProfileCard.vue']));
+c.ok('inScope: escopo com caminho continua fechado', !inScope('src/outro/a.vue', ['src/views/a.vue']));
 c.ok('inScope: escopo vazio aceita qualquer', inScope('qualquer/x', []));
 
 // ── RUN-01: diff fora do escopo → out_of_scope ──────────────────────────────
