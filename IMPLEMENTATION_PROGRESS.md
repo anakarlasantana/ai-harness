@@ -13,8 +13,8 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Etapa atual | PHASE-01A, PHASE-01B, PHASE-01C e PHASE-02 `PASSED`. Próxima: PHASE-03 (Task Runtime). |
-| Próxima etapa candidata | PHASE-03 |
+| Etapa atual | PHASE-01A, PHASE-01B, PHASE-01C e PHASE-02 `PASSED`. PHASE-03 em TESTING (gate pronto). |
+| Próxima etapa candidata | PHASE-03 (gate) |
 | Commit base do harness | `2906edb` |
 
 ## 2. Estado das etapas
@@ -26,7 +26,7 @@
 | PHASE-01B | `PASSED` | PHASE-01A | H1 ✓, H2 ✓, H6 ✓, H14 ✓ | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01B-SANDBOX-APPROVAL.md` |
 | PHASE-01C | `PASSED` | PHASE-01A (não em paralelo com a 1B) | H5 ✓ (remover) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01C-DEPENDENCIES.md` |
 | PHASE-02 | `PASSED` | PHASE-01B, PHASE-01C | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-02-TOOL-RUNTIME.md` |
-| PHASE-03 | `IN_PROGRESS` | PHASE-02 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-03-TASK-RUNTIME.md` |
+| PHASE-03 | `TESTING` | PHASE-02 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-03-TASK-RUNTIME.md` |
 | PHASE-04 | `NOT_STARTED` | PHASE-03; `CliAgentRuntime` condicional ao T-SBX-03 | H7 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-04-SUPERVISOR.md` |
 | PHASE-05-06 | `NOT_STARTED` | PHASE-04 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-05-06-PARALLELISM-OPTIMIZATION.md` |
 | FINAL | `NOT_STARTED` | PHASE-05-06 | H9 | `spec/EVOLUCAO-AGENTIC/fases/FINAL-VALIDATION.md` |
