@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T12:55:04.388Z",
+  "generatedAt": "2026-12-30T17:36:36.724Z",
   "checks": [
     "check:fakes",
     "check:session-deps",
@@ -35,14 +35,14 @@
     },
     "src/engine/Orchestrator.ts": {
       "statements": {
-        "total": 582,
-        "covered": 489,
-        "pct": 84.02
+        "total": 633,
+        "covered": 520,
+        "pct": 82.15
       },
       "branches": {
-        "total": 92,
-        "covered": 64,
-        "pct": 69.57
+        "total": 98,
+        "covered": 67,
+        "pct": 68.37
       },
       "functions": {
         "total": 14,
@@ -70,18 +70,18 @@
     "src/mcp/McpManager.ts": {
       "statements": {
         "total": 170,
-        "covered": 142,
-        "pct": 83.53
+        "covered": 144,
+        "pct": 84.71
       },
       "branches": {
-        "total": 25,
-        "covered": 19,
-        "pct": 76
+        "total": 26,
+        "covered": 20,
+        "pct": 76.92
       },
       "functions": {
         "total": 10,
-        "covered": 8,
-        "pct": 80
+        "covered": 9,
+        "pct": 90
       }
     },
     "src/mcp/McpRegistry.ts": {
@@ -120,14 +120,14 @@
     },
     "src/providers/ClaudeProvider.ts": {
       "statements": {
-        "total": 150,
-        "covered": 135,
-        "pct": 90
+        "total": 162,
+        "covered": 145,
+        "pct": 89.51
       },
       "branches": {
-        "total": 34,
-        "covered": 23,
-        "pct": 67.65
+        "total": 38,
+        "covered": 25,
+        "pct": 65.79
       },
       "functions": {
         "total": 4,
@@ -137,9 +137,9 @@
     },
     "src/providers/KiroProvider.ts": {
       "statements": {
-        "total": 353,
+        "total": 355,
         "covered": 282,
-        "pct": 79.89
+        "pct": 79.44
       },
       "branches": {
         "total": 72,
@@ -154,14 +154,14 @@
     },
     "src/providers/OpenAIProvider.ts": {
       "statements": {
-        "total": 217,
-        "covered": 189,
-        "pct": 87.1
+        "total": 223,
+        "covered": 211,
+        "pct": 94.62
       },
       "branches": {
-        "total": 37,
-        "covered": 19,
-        "pct": 51.35
+        "total": 44,
+        "covered": 27,
+        "pct": 61.36
       },
       "functions": {
         "total": 9,
