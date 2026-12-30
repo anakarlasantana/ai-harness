@@ -1,0 +1,3 @@
+mutante: src/tools/ToolPermissionEngine.ts "if (effect === destructive)" -> "&& false"
+  => FALHOU (exit 1): T-10: destructive sem aprovacao assinada -> denied
+restaurado: tudo ok (exit 0)

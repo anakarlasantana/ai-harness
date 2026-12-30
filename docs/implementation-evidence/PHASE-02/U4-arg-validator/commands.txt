@@ -1,0 +1,2 @@
+check-arg-validator: exit=0 (11 ok)
+mutante (required ignorado): reprova (exit 1)

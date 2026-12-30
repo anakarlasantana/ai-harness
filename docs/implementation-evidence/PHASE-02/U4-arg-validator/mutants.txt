@@ -1,0 +1,3 @@
+mutante: src/tools/ArgValidator.ts required ignorado (false && ...)
+  => FALHOU (exit 1): obrigatorio ausente -> invalid_args
+restaurado: tudo ok (exit 0)

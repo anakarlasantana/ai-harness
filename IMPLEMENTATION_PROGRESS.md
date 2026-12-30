@@ -103,6 +103,8 @@
 | 29/12/2026 | PHASE-01C (gate, fechamento) | critério 2: zod 3 × zod 4 idênticos; critério 3: DeepSeek role:tool; lock em templates/**; passo 1 | 96 `tudo ok`; 3 mutantes reprovam | `docs/implementation-evidence/PHASE-01C/U3c-context-schema/`, `.../U1-recheck-deps/` |
 | 30/12/2026 | PHASE-02 U1 | ToolRegistry (efeito pela origem, D5 8.2) + tipos | check-tool-registry 10 ok; mutante T-15 reprova; check 97 | `docs/implementation-evidence/PHASE-02/U1-tool-registry/` |
 | 30/12/2026 | PHASE-02 U2 | ToolRouter (T-02/T-03; nunca cai no 1º servidor) | check-tool-router 7 ok; mutante T-02 reprova | `docs/implementation-evidence/PHASE-02/U2-tool-router/` |
+| 30/12/2026 | PHASE-02 U3 | ToolPermissionEngine (T-09/T-10/T-11/T-15) | check-tool-permission 11 ok; mutante T-10 reprova | `docs/implementation-evidence/PHASE-02/U3-tool-permission/` |
+| 30/12/2026 | PHASE-02 U4 | ArgValidator (JSON Schema mínimo + argRules) | check-arg-validator 11 ok; mutante required reprova | `docs/implementation-evidence/PHASE-02/U4-arg-validator/` |
 
 ## 5. Gates aprovados
 

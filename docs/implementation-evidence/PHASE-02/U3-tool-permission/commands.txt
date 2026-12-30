@@ -1,0 +1,2 @@
+check-tool-permission: exit=0 (11 ok)
+mutante (destructive passa pela etapa): T-10 reprova (exit 1)
