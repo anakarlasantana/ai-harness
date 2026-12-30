@@ -1,0 +1,1 @@
+check-kiro-agents: exit=0 (U9 capacidades; H10 SEM_SHELL preservado)

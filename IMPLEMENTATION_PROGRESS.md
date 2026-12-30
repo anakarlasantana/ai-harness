@@ -124,6 +124,11 @@
 | 30/12/2026 | PHASE-04 U2 | AgentManager + BudgetGuard (DEL-01/03/04, CAP-01, BUD-01, ESC-03) | check-agent-manager 13 ok; mutante DEL-01 reprova | `docs/implementation-evidence/PHASE-04/U2-agent-manager/` |
 | 30/12/2026 | PHASE-04 U5 | Triage (TRI-01/02/03) | check-triage 6 ok | `docs/implementation-evidence/PHASE-04/U5-triage/` |
 | 30/12/2026 | PHASE-04 U8 | `ai run start --supervisor auto|off` + triagem no JSON | check-run-cli 4 ok; check-cli 78 | `docs/implementation-evidence/PHASE-04/U8-cli-supervisor/` |
+| 30/12/2026 | PHASE-04 U4 | descritor de concessão (HMAC; ESC-01/02, DEL-02) | check-grant-descriptor 7 ok | `docs/implementation-evidence/PHASE-04/U4-grant-descriptor/` |
+| 30/12/2026 | PHASE-04 U6 | Supervisor (plan.propose/spawn/replan; sem write/exec) | check-supervisor 8 ok | `docs/implementation-evidence/PHASE-04/U6-supervisor/` |
+| 30/12/2026 | PHASE-04 U7 | Consolidator (relatório estruturado; anexo em DADO; SUP-10/11) | check-consolidator 7 ok | `docs/implementation-evidence/PHASE-04/U7-consolidator/` |
+| 30/12/2026 | PHASE-04 U3 | runtimes InProcess/Isolated/CliAgent (T-SBX-03 não entregue) | check-agent-runtimes 6 ok | `docs/implementation-evidence/PHASE-04/U3-runtimes/` |
+| 30/12/2026 | PHASE-04 U9 | plano do chat: capacidades → tools (KiroAgentSync + AgentRegistry) | check-kiro-agents verde | `docs/implementation-evidence/PHASE-04/U9-chat-capabilities/` |
 
 ## 5. Gates aprovados
 

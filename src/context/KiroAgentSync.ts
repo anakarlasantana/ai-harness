@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { AgentsConfig, AgentRoleConfig, CostTier } from './AgentAllocator.js';
 import { STAGE_CONFIG, type StageName } from './stages.js';
+import { AgentRegistry, toolsForCapabilities } from '../agents/AgentRegistry.js';
 
 /**
  * KiroAgentSync — materializa a alocação do contrato em agentes do Kiro.
@@ -62,6 +63,8 @@ export interface SyncOptions {
   baselineFiles?: string[];
   /** Prefixo dos nomes, para não colidir com agentes existentes. */
   prefix?: string;
+  /** PHASE-04 U9: raiz de `templates/kiro-v5` (default: a do harness). */
+  templatesRoot?: string;
 }
 
 /**
@@ -205,13 +208,27 @@ export class KiroAgentSync {
   private specialistFiles(stage: StageName, role: AgentRoleConfig): KiroAgentFile[] {
     // PHASE-01A U9 (H10, D12-chat): agentes só-leitura sem teste perdem o `shell`.
     const SEM_SHELL = new Set(['adr-reviewer', 'architecture-reviewer', 'estimation-analyst', 'risk-analyst', 'context-gatherer']);
+    // PHASE-04 U9: o registro de papéis (manifestos + capacidades) informa as tools;
+    // `shell` só quando o papel tem `exec:*` e não está em SEM_SHELL (H10).
+    let reg: AgentRegistry | null = null;
+    try {
+      const seeds: Record<string, { persona: string; agentPath: string; specialists?: string[] }> = {};
+      for (const [st, cfg] of Object.entries(STAGE_CONFIG)) seeds[st] = { persona: cfg.persona, agentPath: cfg.agentPath, specialists: cfg.specialists ?? [] };
+      reg = AgentRegistry.fromManifests(this.templatesRoot(), seeds).registry;
+    } catch { reg = null; }
     const recorrentes = this.specialistNames(stage, role);
     if (recorrentes.length === 0) return [];
 
     return recorrentes.map((persona) => {
       const cfg = (role.specialists ?? []).find((s) => s.agent === persona);
       const model = cfg?.model ?? (role.model as string);
-      const tools = SEM_SHELL.has(persona) ? ['read'] : ['read', 'shell'];
+      // H10 (SEM_SHELL) manda: revisor/analista só-leitura fica sem shell. Fora
+      // dessa lista, o especialista mantém `shell` (exec:declared) — o registro
+      // dá o `delegate` quando o manifesto declara `subagent`.
+      const pap = reg?.get(persona);
+      const chips = (pap?.capabilities ?? ['read:repo']).filter((c) => c !== 'write:scope');
+      const caps = SEM_SHELL.has(persona) ? ['read:repo'] : [...new Set([...chips, 'exec:declared'])];
+      const tools = toolsForCapabilities(caps);
       return {
         name: persona,
         stage,
@@ -233,6 +250,12 @@ export class KiroAgentSync {
         },
       };
     });
+  }
+
+  /** PHASE-04 U9: raiz de `templates/kiro-v5` (opção ou relativa ao módulo). */
+  private templatesRoot(): string {
+    if (this.options.templatesRoot) return this.options.templatesRoot;
+    return new URL('../../templates/kiro-v5', import.meta.url).pathname;
   }
 
   private specialistPrompt(persona: string, stage: StageName): string {

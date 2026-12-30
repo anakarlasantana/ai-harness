@@ -1,0 +1,1 @@
+check-supervisor: exit=0 (8 ok)

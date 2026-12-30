@@ -147,6 +147,13 @@ export class TaskGraph {
     return prontas;
   }
 
+  /** Adiciona um nó (Supervisor: plan.propose) e revalida o acyclic. */
+  add(node: TaskNode): void {
+    if (this.byId.has(node.id)) throw new Error(`tarefa já existe no grafo: "${node.id}"`);
+    this.byId.set(node.id, { ...node, dependsOn: [...node.dependsOn], evidence: [...node.evidence] });
+    this.assertAcyclic();
+  }
+
   /** Aplica uma transição; inválida → lança e NÃO grava (RUN-03). */
   transition(id: string, to: TaskState): TaskNode {
     const t = this.byId.get(id);

@@ -94,3 +94,16 @@ export class AgentRegistry {
     return { registry, primaryByStage };
   }
 }
+
+
+/**
+ * PHASE-04 U9 — as `tools` do agente de chat saem das CAPACIDADES do papel
+ * (D12 chat, parte 2): `read` sempre; `shell` só quando o papel tem `exec:*`;
+ * `subagent` só com `delegate`. O manifesto/matriz de capacidades é quem pede.
+ */
+export function toolsForCapabilities(caps: string[]): string[] {
+  const out = ['read'];
+  if (caps.some((c) => c.startsWith('exec:'))) out.push('shell');
+  if (caps.includes('delegate')) out.push('subagent');
+  return out;
+}
