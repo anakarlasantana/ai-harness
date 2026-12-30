@@ -143,6 +143,9 @@
 | 30/12/2026 | FINAL (fechamento) | check:mutation verde (deixarVerde cobre pacote/review/card/resultado/repo) | 8/8 mutações; est. ok | `docs/implementation-evidence/FINAL/mutation.txt` |
 | 30/12/2026 | FINAL (fechamento) | wiring: ModelRouter, HistoryCompactor+toolSearch no Orchestrator; ai run step/--parallel | check-orchestrator-wiring; 130 `tudo ok` | `docs/implementation-evidence/FINAL/` |
 | 30/12/2026 | FINAL (fechamento) | H7: agents.limits no contrato + defaults D8; benchmark 3 colunas | check:agents-limits; 131 `tudo ok` | `src/agents/Limits.ts`; `benchmark/parallel-report.md` |
+| 30/12/2026 | PHASE-01B U4 | T-SBX-03 MEDIDO: kiro-cli no bwrap → browser auth; read-only → EROFS; conta sem quota → BLOCKED | `PHASE-01B/U4-cli-agent-runtime/notes.md` |
+| 30/12/2026 | FINAL (fechamento) | AUD-002 fechado: `ancestralScript()` recusa TTY fabricado (script(1)); T-GAP-16 invertido | check-approval-legacy verde (0 @legacy); 131 `tudo ok` | `docs/implementation-evidence/FINAL/aud002/` |
+| 30/12/2026 | FINAL (fechamento) | AUD-022 corrigido no alvo IN: texto colado descartado; prazo por escopo | simulado em /tmp ok | `docs/implementation-evidence/FINAL/aud022/` |
 
 ## 5. Gates aprovados
 

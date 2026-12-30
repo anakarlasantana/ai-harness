@@ -24,7 +24,7 @@ pode seguir em ordem com a indicacao", 30/12/2026).
 | 4 | `mcp.json` global do Kiro fora do contrato | H13 | versão fixada (`@playwright/mcp@0.0.88`) |
 | 5 | `CliAgentRuntime` não entregue — **T-SBX-03 MEDIDO BLOCKED** (30/12: SSO do Kiro no bwrap → browser auth; read-only → EROFS) | PHASE-01B U4 | registrado como não entregue (critério 8), agora medido (`PHASE-01B/U4-cli-agent-runtime/notes.md`) |
 | 6 | ~~AUD-002~~ — **fechado** (30/12): `ancestralScript()` recusa TTY fabricado (`script(1)`); T-GAP-16 invertido | AUD-002 | resolvido (`FINAL/aud002/notes.md`) |
-| 7 | AUD-022 (autorização do chat do IN) | AUD-022 | decisão do responsável |
+| 7 | ~~AUD-022~~ — **corrigido** (30/12): `autorizacao.sh` descarta texto colado; prazo por escopo (`ate_<escopo>=`); `guard.sh` lê por escopo | AUD-022 | resolvido no alvo (`FINAL/aud022/notes.md`) |
 | 8 | **Benchmark real (D11/H9)** — não medido: exige seleção das demandas reais (2/classe) e execução real (créditos Kiro, worktrees sobre os repos do IN que estão em branches de trabalho) | FINAL 6.4 | `não medido` — veredito `APROVADA COM RESSALVAS` |
 | 9 | Execução com **modelo real** (custo do Supervisor) e provedores reais | FINAL 6.3 | `não medido` (fakes determinísticos) |
 | 10 | `ai run` (fluxo novo) não resolve `repos` para o formato de `tasks.md` do IN (escopo é caminho relativo dentro do repo) | PHASE-05 | apontado ao testar no IN; exige `repos` declarado por tarefa |
