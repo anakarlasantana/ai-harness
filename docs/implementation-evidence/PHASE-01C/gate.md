@@ -53,7 +53,7 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Verdict (`PASSED`/`FAILED`) | _(a preencher pelo responsável)_ |
-| Responsável | |
-| Data | |
-| Comentário | |
+| Verdict (`PASSED`/`FAILED`) | **PASSED** |
+| Responsável | Ana Karla Santana |
+| Data | 30/12/2026 |
+| Comentário | Aprovada no chat ("provo, pode seguir para a proxima fase"). Todos os 6 critérios da spec 3.7 fechados; 96 `tudo ok`, 0 `FALHOU`; 3 mutantes reprovam (check-context-schema, check-templates-lock, check-openai-provider). |

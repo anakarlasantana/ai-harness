@@ -13,8 +13,8 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Etapa atual | PHASE-01A e PHASE-01B `PASSED`. Próxima: PHASE-01C (H5). Depois carga de testes de validação (pedido do responsável). |
-| Próxima etapa candidata | PHASE-01C |
+| Etapa atual | PHASE-01A, PHASE-01B e PHASE-01C `PASSED`. Próxima: PHASE-02 (Tool Runtime). |
+| Próxima etapa candidata | PHASE-02 |
 | Commit base do harness | `2906edb` |
 
 ## 2. Estado das etapas
@@ -24,8 +24,8 @@
 | PHASE-00 | `PASSED` | — | H8 ✓ (c8), H9 (adiada p/ FINAL) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-00-BASELINE.md` |
 | PHASE-01A | `PASSED` | PHASE-00 (`PASSED`) | H3 ✓, H4 ✓, H10 ✓, H11 ✓, H12 ✓, H13 ✓ | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01A-SECURITY-CORE.md` |
 | PHASE-01B | `PASSED` | PHASE-01A | H1 ✓, H2 ✓, H6 ✓, H14 ✓ | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01B-SANDBOX-APPROVAL.md` |
-| PHASE-01C | `TESTING` | PHASE-01A (não em paralelo com a 1B) | H5 ✓ (remover) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01C-DEPENDENCIES.md` |
-| PHASE-02 | `NOT_STARTED` | PHASE-01B, PHASE-01C | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-02-TOOL-RUNTIME.md` |
+| PHASE-01C | `PASSED` | PHASE-01A (não em paralelo com a 1B) | H5 ✓ (remover) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01C-DEPENDENCIES.md` |
+| PHASE-02 | `IN_PROGRESS` | PHASE-01B, PHASE-01C | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-02-TOOL-RUNTIME.md` |
 | PHASE-03 | `NOT_STARTED` | PHASE-02 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-03-TASK-RUNTIME.md` |
 | PHASE-04 | `NOT_STARTED` | PHASE-03; `CliAgentRuntime` condicional ao T-SBX-03 | H7 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-04-SUPERVISOR.md` |
 | PHASE-05-06 | `NOT_STARTED` | PHASE-04 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-05-06-PARALLELISM-OPTIMIZATION.md` |
@@ -109,6 +109,7 @@
 | PHASE-00 | **PASSED** | Ana Karla Santana | 29/12/2026 | aprovada no chat; `check:mutation` registrado como pendência fora do escopo (script desatualizado) | `docs/implementation-evidence/PHASE-00/gate.md` |
 | PHASE-01A | **PASSED** | Ana Karla Santana | 29/12/2026 | aprovada no chat; 10 unidades; 91 `tudo ok`; aplica mudanças no alvo IN (context.json/mcp.json/sync-agents) autorizadas | `docs/implementation-evidence/PHASE-01A/gate.md` |
 | PHASE-01B | **PASSED** | Ana Karla Santana | 29/12/2026 | aprovada no chat; 7/8 unidades (U4 BLOCKED: T-SBX-03 SSO real); 94 `tudo ok`; pendências registradas no gate | `docs/implementation-evidence/PHASE-01B/gate.md` |
+| PHASE-01C | **PASSED** | Ana Karla Santana | 30/12/2026 | aprovada no chat; 6 critérios fechados; 96 `tudo ok`; 3 mutantes reprovam | `docs/implementation-evidence/PHASE-01C/gate.md` |
 
 ## 6. Testes por etapa
 
