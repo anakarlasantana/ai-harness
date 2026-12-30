@@ -148,6 +148,7 @@
 | 30/12/2026 | FINAL (6.4) | `ai run step --runner cline` (ClineCliRuntime no worktree; deepseek-flash) + repo do plano (`Repo:`) | T-1 → done (1 arquivo no escopo); 131 `tudo ok` | `docs/implementation-evidence/FINAL/benchmark/cline-deepseek-71354.md` |
 | 30/12/2026 | FINAL (fechamento) | AUD-022 corrigido no alvo IN: texto colado descartado; prazo por escopo | simulado em /tmp ok | `docs/implementation-evidence/FINAL/aud022/` |
 | 30/12/2026 | FINAL (6.4 — Opção A) | `--runner cline` no `ai build code/simplify` (`runStage`); ClineCliRuntime lê `usage`/`durationMs`; `check:runner-cline`; driver `bench-real-64.mjs` | check-runner-cline 8 ok; mutante reprova; 1ª medição em `real-simples.md` | `docs/implementation-evidence/FINAL/runner-cline/` |
+| 30/12/2026 | FINAL (6.4 — medição com base) | driver `--base a99163d70` (pai do merge 71354); antigo × novo, IN intacto | antigo 353 s / 3 arq / +92-15; novo 2149 s / 3 arq / +133-7 | `docs/implementation-evidence/FINAL/benchmark/real-simples-base.md` |
 
 ## 5. Gates aprovados
 

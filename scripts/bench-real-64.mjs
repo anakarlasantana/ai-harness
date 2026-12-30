@@ -37,6 +37,7 @@ const CLASSE = arg('--classe', 'simples');
 const REPO = arg('--repo');
 const SPEC_DIR = arg('--spec-dir'); // pasta da spec aprovada (copiada para o clone)
 const CONTRACT = arg('--contract'); // caminho do `.harness/context.json` do alvo (copiado para o clone)
+const BASE = arg('--base'); // commit base (antes da implementação da demanda; D11 "mesmo commit base")
 const RUNS = Number(arg('--runs', '2')) || 2;
 const OUT = arg('--out', path.join(RAIZ, 'docs', 'implementation-evidence', 'FINAL', 'benchmark', `real-${CLASSE}.md`));
 
@@ -70,6 +71,9 @@ function git(dir, args) {
 /** Clona o repo em base limpa e devolve o diretório. */
 function clonar(src, destino) {
   execFileSync('git', ['clone', '--no-hardlinks', '--quiet', src, destino], { encoding: 'utf8' });
+  // D11: "mesmo commit base" — o base é o pai do merge da feature (antes da
+  // implementação da demanda). O clone é temporário; o IN não é tocado.
+  if (BASE) execFileSync('git', ['checkout', '--quiet', BASE], { cwd: destino, encoding: 'utf8' });
   return destino;
 }
 

@@ -14,6 +14,9 @@
 - `docs/glossario.md`: linha do `ai build code` (flag `--runner cline`).
 - `scripts/bench-real-64.mjs`: driver do 6.4 (antigo × novo, Cline+deepseek, anonimizado
   por hash; sonda worktrees no novo; timeout 180 min).
+- `--base <commit>` no driver: faz checkout do commit base (D11 "mesmo commit base" —
+  o pai do merge da feature, antes da implementação) no clone temporário do /tmp.
+  O IN nunca é tocado (`git clone` para /tmp; verificado o `git status` dos 3 repos).
 
 ## Evidência
 - `node scripts/check-runner-cline.mjs` → **tudo ok** (8 ok).

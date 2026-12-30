@@ -12,6 +12,8 @@ etapa que escreve ao Cline CLI com deepseek. Driver: `scripts/bench-real-64.mjs`
 (antigo × novo, anonimizado por hash).
 - `real-simples.md` — 1ª medição (demanda 71354, já implementada → antigo sem diff;
   novo rodou T-1..T-4 com diffs reais e bateu no timeout do driver).
-- Falta: demanda ainda **não implementada** + timeout 180 min + 2 demandas/classe
-  × 2 fluxos × 2 execuções.
+- `real-simples-base.md` — **medição com o commit base** (`a99163d70`, pai do merge
+  da `feature/71354`, antes da implementação): antigo 353 s / 3 arquivos / +92-15;
+  novo 2149 s / 3 arquivos / +133-7. O driver clona em `/tmp` (IN intacto).
+- Falta: 2 demandas/classe × 2 fluxos × 2 execuções (e colher os tokens do `usage`).
 - Sem o 6.4 completo, o veredito do 6.5 segue `APROVADA COM RESSALVAS`.
