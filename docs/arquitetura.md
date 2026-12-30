@@ -288,6 +288,20 @@ Economia de crédito só vale onde a verificação sustenta:
 > produces more slop, and you need to throw more and more and more tokens at the
 > problem." — Tan, 15:32
 
+## 8. Orientação dos agentes (fonte única, portão)
+
+Todo agente/subagente — chat (Kiro, Cline), umbrella, plano interno e fluxo
+`ai run` — recebe a mesma **orientação de afunilamento**: antes de ler arquivo,
+`ai ops knowledge show` → `graphify query` → `repo_map` → `tools_search`; ler só
+dentro da worktree/escopo; prova com saída real; não editar AGENTS/steering/
+context; não commitar sem pedido.
+
+A orientação vive em **um Módulo** (`src/context/AgentOrientation.ts`) e nenhum
+montador de prompt pode duplicar o texto — regra verificada por
+`check-agent-orientation` (com mutação negativa). O texto fala das **capacidades
+do harness**, não de provedor: o nome de ferramenta próprio do provedor vem da
+tabela (`PROVIDER_HOOKS.delegationTools`).
+
 ## 8. Genericidade
 
 Nenhum nome de modelo, framework, container ou produto vive no `src/` —

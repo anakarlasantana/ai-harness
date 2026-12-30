@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { orientationFor } from './AgentOrientation.js';
 import { fileURLToPath } from 'node:url';
 import { log } from '../core/logger.js';
 import type { ExecutionRecord } from '../core/ExecutionRecord.js';
@@ -60,6 +61,10 @@ export class ContextAssembler {
     const base = this.stageBasePrompt(stage);
 
     const parts: string[] = [base];
+
+    // Orientação de afunilamento (fonte única): o plano interno também afunila
+    // antes de ler arquivo — não só o chat.
+    parts.push(orientationFor({ etapa: stage }));
 
     // Mapa direcional do alvo (fluxos/arquivos-âncora) — vem primeiro: é o
     // "onde atuar" barato que evita ler arquivo em massa.

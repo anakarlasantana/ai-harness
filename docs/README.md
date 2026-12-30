@@ -28,6 +28,14 @@ código, para não reintroduzir o que já foi decidido.
 camada 1. Por isso existem `LessonPromoter` (lição → check) e `ProseAuditor`
 (dívida de prosa medida).
 
+## Premissa: orientação dos agentes é portão, não prosa
+
+Todo agente (chat Kiro/Cline, umbrella, plano interno, `ai run`) recebe a mesma
+**orientação de afunilamento** — fonte única em `src/context/AgentOrientation.ts`:
+antes de ler arquivo, `ai ops knowledge show` → `graphify query` → `repo_map` →
+`tools_search`. O texto não cita provedor (só capacidades do harness) e é
+verificado por `check-agent-orientation` — ninguém pode duplicá-lo de volta.
+
 ## Os quatro estágios (e o que cada um exige)
 
 ```

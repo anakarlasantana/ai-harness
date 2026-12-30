@@ -62,6 +62,7 @@ CLI (ai …) ─┬─ Triage ─┬─ caminho simples: AgentRuntime único
 4. A árvore de trabalho do usuário fica intocada até uma integração aprovada.
 5. Mesma política para qualquer provedor no plano interno. No plano do chat, a contenção é o sandbox do processo do provedor.
 6. Algoritmo no harness, política no alvo (regra do `AGENTS.md`). Nome de produto não entra em `src/`.
+7. Orientação de afunilamento é **fonte única e portão**: todo agente/subagente (chat Kiro/Cline, umbrella, plano interno, `ai run`) recebe a mesma orientação (`src/context/AgentOrientation.ts`); nenhum montador de prompt duplica o texto; o texto fala de capacidades do harness, não de provedor; verificado por `check-agent-orientation`.
 
 **Decisões validadas** (fonte: `02-validacao/ARCHITECTURE_DECISIONS_VALIDATION.md`, seção 3):
 

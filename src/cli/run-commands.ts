@@ -15,8 +15,9 @@ import { TaskStore, runDir } from '../runtime/TaskStore.js';
 import { WorkspaceManager } from '../runtime/WorkspaceManager.js';
 import { CheckpointManager } from '../runtime/CheckpointManager.js';
 import { triage } from '../agents/Triage.js';
+import { orientationFor } from '../context/AgentOrientation.js';
 import { evaluatePlanRisk } from '../spec/TaskPlan.js';
-import { readdirSync, existsSync, writeFileSync } from 'node:fs';
+import fs, { readdirSync, existsSync, writeFileSync } from 'node:fs';
 
 function targetOf(cwd: string): string {
   return path.basename(cwd);
@@ -154,9 +155,19 @@ export function registerRunCommands(program: Command): void {
           if (runnerName === 'cline' && clineRuntime) {
             const repo = repoOf(task) ?? cwd;
             const wt = wm.prepare(repo, task.id);
+            // node_modules do clone (quando houver) vira symlink na worktree — o
+            // Cline precisa de eslint/vitest; node_modules é artefato, não é rastreado.
+            try {
+              const nmFonte = path.join(cwd, 'node_modules');
+              const nmWt = path.join(wt.dir, 'node_modules');
+              if (fs.existsSync(nmFonte) && !fs.existsSync(nmWt)) fs.symlinkSync(nmFonte, nmWt);
+            } catch { /* optional */ }
             const prompt = [
+              orientationFor({ etapa: 'code' }),
+              '',
               `Tarefa ${task.id}: ${task.goal}`,
-              `Escopo (so mexa nestes caminhos): ${(task.scope ?? []).join(', ') || '(livre)'}`,
+              `Diretório de trabalho (worktree da tarefa): ${wt.dir}`,
+              `Escopo (so mexa nestes caminhos, relativos à worktree): ${(task.scope ?? []).join(', ') || '(livre)'}`,
               'Implemente e deixe o diff dentro do escopo. Resuma o que fez no final.',
             ].join('\n');
             const r = await clineRuntime.runClineCli(prompt, { cwd: wt.dir, model: opts.model, provider: opts.provider, trust: true, timeoutMs: 20 * 60_000 });

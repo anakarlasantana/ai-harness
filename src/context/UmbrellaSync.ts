@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { HookSync, type HookFile, type HookSyncConfig } from './HookSync.js';
 import { LocalContextLoader } from './LocalContextLoader.js';
+import { FUNNEL } from './AgentOrientation.js';
 
 /**
  * UmbrellaSync — o guarda-chuva cross-tool do harness.
@@ -81,9 +82,8 @@ export function renderUmbrellaBlock(config: UmbrellaConfig = {}): string {
     '',
     '## Antes de ler arquivo ou responder',
     '',
-    '1. `ai ops knowledge show "<termo>"` — mapa direcional do fluxo (0 crédito).',
-    '2. `graphify query "<pergunta>"` — subgrafo focado, só se o mapa não bastar.',
-    '3. `ai ops alloc` — qual agente/modelo cada etapa usa.',
+    ...FUNNEL.map((l, i) => `${i + 1}. ${l}`),
+    `${FUNNEL.length + 1}. \`ai ops alloc\` — qual agente/modelo cada etapa usa.`,
     '',
     '## Pedido → comando',
     '',

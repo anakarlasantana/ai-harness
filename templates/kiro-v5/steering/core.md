@@ -5,6 +5,8 @@ inclusion: always
 # Harness Core
 
 - Minimize context: inspect only what the task requires.
+- Afunile antes de ler arquivo: `ai ops knowledge show "<termo>"` → `graphify query "<pergunta>"` → `repo_map` → `tools_search` → só então ler. O escopo pode citar um nome solto (sem caminho): afunile antes de abrir.
+- Leia e escreva somente dentro da worktree/escopo; prove com saída real; não edite AGENTS.md, steering nem `.harness/context.json`; não commite sem pedido.
 - Treat repository files as the source of truth; do not invent project conventions.
 - Solve small bounded tasks directly; delegation is not a mandatory workflow step.
 - Delegate only when specialization, context isolation, verification, or meaningful parallelism improves the result.
