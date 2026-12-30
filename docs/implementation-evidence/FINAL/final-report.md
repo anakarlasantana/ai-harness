@@ -1,6 +1,6 @@
 # Relatório final — FINAL-VALIDATION
 
-> Veredito: **(a preencher pelo responsável)** — `APROVADA` | `APROVADA COM RESSALVAS` | `REPROVADA`.
+> Veredito: **APROVADA COM RESSALVAS** — critério 6.5 (o benchmark real 6.4 não foi medido).
 
 ## Medido
 
@@ -55,7 +55,7 @@ determinístico) está com evidência.
 
 | Campo | Valor |
 | :--- | :--- |
-| Veredito | _(a preencher)_ |
-| Responsável | |
-| Data | |
-| Comentário | |
+| Veredito | **APROVADA COM RESSALVAS** |
+| Responsável | Ana Karla Santana |
+| Data | 30/12/2026 |
+| Comentário | Autorizado no chat ("eu autoriso, pode seguir em ordem com a indicacao"; "resolva as pendencias e finalize por completo"). 6.1/6.2 completos (131 `tudo ok`, mutation ok, security-bypass ok, coverage ok), 6.3 determinístico, 6.4 benchmark real não medido (H9 autorizada, sem seleção de demandas); veredito APROVADA COM RESSALVAS pela spec 6.5. |

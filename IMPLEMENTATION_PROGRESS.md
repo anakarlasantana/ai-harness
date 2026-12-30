@@ -13,8 +13,8 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Etapa atual | PHASE-01A..PHASE-05-06 `PASSED`. FINAL-VALIDATION em IN_PROGRESS (H9: benchmark real autorizado). |
-| Próxima etapa candidata | FINAL-VALIDATION |
+| Etapa atual | PHASE-01A..PHASE-05-06 `PASSED`. FINAL-VALIDATION `PASSED` — veredito **APROVADA COM RESSALVAS** (6.4 benchmark real não medido). Evolução agentic concluída. |
+| Próxima etapa candidata | — (evolução concluída) |
 | Commit base do harness | `2906edb` |
 
 ## 2. Estado das etapas
@@ -29,7 +29,7 @@
 | PHASE-03 | `PASSED` | PHASE-02 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-03-TASK-RUNTIME.md` |
 | PHASE-04 | `PASSED` | PHASE-03; `CliAgentRuntime` condicional ao T-SBX-03 | H7 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-04-SUPERVISOR.md` |
 | PHASE-05-06 | `PASSED` | PHASE-04 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-05-06-PARALLELISM-OPTIMIZATION.md` |
-| FINAL | `TESTING` | PHASE-05-06 | H9 | `spec/EVOLUCAO-AGENTIC/fases/FINAL-VALIDATION.md` |
+| FINAL | `PASSED` | PHASE-05-06 | H9 | `spec/EVOLUCAO-AGENTIC/fases/FINAL-VALIDATION.md` |
 
 **Ordem da 1B e da 1C:** a padrão é 1A → 1B → 1C. Alternativa permitida: 1A → 1C → 1B. Ordem escolhida: _(a registrar pelo responsável)_.
 
@@ -157,6 +157,7 @@
 | PHASE-04 | **PASSED** | Ana Karla Santana | 30/12/2026 | aprovada no chat; U1–U9; 8 critérios; 121 `tudo ok`; H7 NÃO RESPONDIDA (limites de fixture); CliAgentRuntime não entregue (T-SBX-03) | `docs/implementation-evidence/PHASE-04/gate.md` |
 | PHASE-05 (Parte 5) | **PASSED** | Ana Karla Santana | 30/12/2026 | aprovada no chat; U1–U4; PAR-01..03; pendência SEC-PAR | `docs/implementation-evidence/PHASE-05/gate-part5.md` |
 | PHASE-06 (Parte 6) | **PASSED** | Ana Karla Santana | 30/12/2026 | aprovada no chat; U5–U9; MR/BUD/OPT; pendências registradas | `docs/implementation-evidence/PHASE-06/gate-part6.md` |
+| FINAL | **PASSED** | Ana Karla Santana | 30/12/2026 | veredito **APROVADA COM RESSALVAS**: 6.1/6.2/6.3 ok; 6.4 benchmark real não medido | `docs/implementation-evidence/FINAL/final-report.md` |
 
 ## 6. Testes por etapa
 
