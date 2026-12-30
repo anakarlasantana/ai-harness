@@ -1,0 +1,3 @@
+mutante: src/runtime/TaskStore.ts renameSync -> copyFileSync
+  => FALHOU (exit 1): nenhum .tmp sobra depois do save
+restaurado: tudo ok (exit 0)

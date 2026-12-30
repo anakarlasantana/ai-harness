@@ -1,0 +1,2 @@
+check-task-graph: exit=0 (8 ok)
+mutante (transicao invalida liberada): RUN-03 reprova (exit 1)

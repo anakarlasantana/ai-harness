@@ -111,6 +111,9 @@
 | 30/12/2026 | PHASE-02 U8 | ToolDiscovery (BM25 local) + harness.tools_search (T-01) | check-tool-discovery 5 ok; mutante reprova | `docs/implementation-evidence/PHASE-02/U8-tool-discovery/` |
 | 30/12/2026 | PHASE-02 U9 | bandeiras legadas ausentes (critério 5) | check-legacy-flags 3 ok; mutante reprova | `docs/implementation-evidence/PHASE-02/U9-legacy-flags/` |
 | 30/12/2026 | PHASE-02 (gate) | T-04/T-06/T-07/T-14 + outputSchema + retry idempotent; gate.md | 105 `tudo ok`, 0 `FALHOU` | `docs/implementation-evidence/PHASE-02/gate.md`, `final-check-output.txt` |
+| 30/12/2026 | PHASE-03 U1 | TaskGraph (transições válidas + ciclo) | check-task-graph 8 ok; mutante RUN-03 reprova | `docs/implementation-evidence/PHASE-03/U1-task-graph/` |
+| 30/12/2026 | PHASE-03 U2 | TaskStore (checkpoint atômico graph.json) | check-task-store 6 ok; mutante reprova | `docs/implementation-evidence/PHASE-03/U2-task-store/` |
+| 30/12/2026 | PHASE-03 U3 | PlanToGraph (tarefas.md e tasks.md → grafo) | check-plan-to-graph 7 ok | `docs/implementation-evidence/PHASE-03/U3-plan-to-graph/` |
 
 ## 5. Gates aprovados
 

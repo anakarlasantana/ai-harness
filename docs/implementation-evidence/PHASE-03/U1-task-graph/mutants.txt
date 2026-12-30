@@ -1,0 +1,3 @@
+mutante: src/runtime/TaskGraph.ts if (!VALID_TRANSITIONS...) -> false && ...
+  => FALHOU (exit 1): RUN-03 transicao invalida; RUN-03 nao grava; amostra
+restaurado: tudo ok (exit 0)

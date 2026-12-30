@@ -1,0 +1,2 @@
+check-task-store: exit=0 (6 ok)
+mutante (copyFile em vez de rename): tmp sobra reprova (exit 1)
