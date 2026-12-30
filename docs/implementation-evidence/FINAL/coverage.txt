@@ -1,0 +1,6 @@
+
+> ai-harness@0.1.0 coverage
+> node scripts/coverage-report.mjs
+
+coverage-report: 13/13 checks rodaram com cobertura.
+coverage-report: 11 módulo(s)-alvo no baseline → /home/sn-387116/Documents/ai-harness/docs/implementation-evidence/PHASE-00/coverage-baseline.json

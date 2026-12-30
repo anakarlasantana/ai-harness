@@ -1,0 +1,11 @@
+FINAL — qualidade (6.2)
+========================
+npm run typecheck      : EXIT 0
+npm run build          : EXIT 0
+npm run check          : 129 `tudo ok`, 0 FALHOU
+npm run check:security-bypass : tudo ok (20 barreiras + SEC-PAR)
+npm run check:mutation : 8/8 mutações reprovam; pré-condição do workspace audit verde falha (resultado-ct.json/card.json/repo) — pendência desde a PHASE-00
+npm run coverage       : 13/13 checks com cobertura; 11 módulos-alvo no baseline
+npm run coverage:ratchet: tudo ok (11 módulos sem regressão)
+npm audit --omit=dev   : total=0 (0 crítico, 0 alto)
+npm audit              : (dev) ver relatório — c8 devDependency ok

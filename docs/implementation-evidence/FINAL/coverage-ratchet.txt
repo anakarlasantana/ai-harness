@@ -1,0 +1,2 @@
+check-coverage-ratchet: tudo ok (11 módulo(s)-alvo sem regressão de cobertura)
+EXIT=0

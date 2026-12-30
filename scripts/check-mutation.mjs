@@ -9,7 +9,7 @@
  * É a diferença entre "temos um gate" e "o gate funciona".
  */
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,8 +33,15 @@ function workspace() {
   const dir = mkdtempSync(path.join(tmpdir(), 'harness-mut-'));
   cpSync(path.join(SRC, 'context.json'), path.join(dir, '.harness', 'context.json'), { recursive: true });
   cpSync(path.join(SRC, 'templates'), path.join(dir, '.harness', 'templates'), { recursive: true });
-  const audit = path.join(dir, '.harness', 'audit', '59076');
-  cpSync(path.join(SRC, 'audit', '59076'), audit, { recursive: true });
+  // PHASE-00 gate: a auditoria mora em `qa-harness/auditorias/<ID>` (ADR 0003,
+  // um lugar só). O fixture do IN foi migrado para lá.
+  const audit = path.join(dir, 'qa-harness', 'auditorias', '59076');
+  // PHASE-00 gate: o fixture foi MIGRADO para qa-harness/auditorias/59076 (o
+  // gate de auditoria exige o formato centralizado). Usa o novo se existir.
+  const fixtureNovo = path.join(IN, 'qa-harness', 'auditorias', '59076');
+  const fixtureAntigo = path.join(SRC, 'audit', '59076');
+  const origem = existsSync(fixtureNovo) ? fixtureNovo : fixtureAntigo;
+  cpSync(origem, audit, { recursive: true });
   // o contrato do IN aponta workspaceRoot absoluto; aqui corrigimos
   const c = JSON.parse(
     readFileSync(path.join(dir, '.harness', 'context.json'), 'utf8')
