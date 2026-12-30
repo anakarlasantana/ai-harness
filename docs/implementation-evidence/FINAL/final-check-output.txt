@@ -52,6 +52,7 @@
   ok   src/agents/Consolidator.ts: sem caminho de spec escrito à mão
   ok   src/agents/GrantDescriptor.ts: sem caminho de spec escrito à mão
   ok   src/agents/HistoryCompactor.ts: sem caminho de spec escrito à mão
+  ok   src/agents/Limits.ts: sem caminho de spec escrito à mão
   ok   src/agents/ModelRouter.ts: sem caminho de spec escrito à mão
   ok   src/agents/Supervisor.ts: sem caminho de spec escrito à mão
   ok   src/agents/Triage.ts: sem caminho de spec escrito à mão
@@ -1827,7 +1828,7 @@ check-authorization: tudo ok
   ok   render não inventa ✅ quando há dívida
 
 check-audit-prose: tudo ok
-  ok   src/ tem 200 arquivo(s) TypeScript
+  ok   src/ tem 201 arquivo(s) TypeScript
   ok   nenhum nome de produto em código de src/
   ok   o check detecta vazamento quando existe
   ok   o check ignora comentário de linha
@@ -2391,10 +2392,10 @@ check-execution-memory: tudo ok
 › QALoop: tentativa 1/3 — rodando node -e "process.exit(0)"
 ✓ QALoop: "node -e "process.exit(0)"" passou.
   ok   QALoop: passa na 1ª
-› QALoop: tentativa 1/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-fZK5Wa/corrigido.flag') ? process.exit(0) : process.exit(1)"
-⚠ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-fZK5Wa/corrigido.flag') ? process.exit(0) : process.exit(1)"" falhou (code=1, timedOut=false).
-› QALoop: tentativa 2/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-fZK5Wa/corrigido.flag') ? process.exit(0) : process.exit(1)"
-✓ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-fZK5Wa/corrigido.flag') ? process.exit(0) : process.exit(1)"" passou.
+› QALoop: tentativa 1/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-xJPa06/corrigido.flag') ? process.exit(0) : process.exit(1)"
+⚠ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-xJPa06/corrigido.flag') ? process.exit(0) : process.exit(1)"" falhou (code=1, timedOut=false).
+› QALoop: tentativa 2/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-xJPa06/corrigido.flag') ? process.exit(0) : process.exit(1)"
+✓ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-xJPa06/corrigido.flag') ? process.exit(0) : process.exit(1)"" passou.
   ok   QALoop: falha → runFix chamado → passa
 › QALoop: tentativa 1/3 — rodando node -e "process.exit(1)"
 ⚠ QALoop: "node -e "process.exit(1)"" falhou (code=1, timedOut=false).
@@ -2695,6 +2696,14 @@ check-agent-registry: tudo ok
   ok   BUD-01: spawn negado com orçamento esgotado
   ok   ESC-03: HARNESS_FANOUT_MAX=99 é ignorado (limite vem do contrato)
 check-agent-manager: tudo ok
+  ok   defaults D8: maxDepth 2
+  ok   defaults D8: maxParallel 3
+  ok   defaults D8: maxAgentsPerTrace 24
+  ok   defaults D8: maxAttemptsPerTask 2
+  ok   limitsOf({}) devolve os defaults
+  ok   limitsOf lê o contrato do alvo (maxDepth 4, maxParallel 8)
+  ok   budgetOf: maxAgents/maxParallel do contrato; tokens do budget
+check-agents-limits: tudo ok
   ok   TRI-01: "onde fica X" → trivial
   ok   TRI-02: spec aprovada, 2 tarefas, sem risco → normal
   ok   TRI-03: risco do G2 (migration) → complexa

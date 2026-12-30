@@ -104,6 +104,26 @@ const LocalConfigSchema = z.object({
       /** Por etapa: substitui `mcpServers` naquela etapa (lista vazia = nenhum). */
       mcpServersByStage: z.record(z.string(), z.array(z.string())).optional(),
       /**
+       * PHASE-04 (D8, H7): limites globais dos agentes do alvo. Defaults
+       * propostos na validação D8: maxDepth 2, maxAgentsPerTrace 24,
+       * maxParallel 3 (= HARNESS_FANOUT_MAX), budget opcional.
+       */
+      limits: z
+        .object({
+          maxDepth: z.number().int().positive().default(2),
+          maxAgentsPerTrace: z.number().int().positive().default(24),
+          maxParallel: z.number().int().positive().default(3),
+          maxAttemptsPerTask: z.number().int().positive().default(2),
+          budget: z
+            .object({
+              credits: z.number().nonnegative().optional(),
+              tokens: z.number().int().nonnegative().optional(),
+              wallMs: z.number().int().positive().optional(),
+            })
+            .optional(),
+        })
+        .optional(),
+      /**
        * CLN-001: modelo/provedor do agente ORQUESTRADOR do Cline. Ausente →
        * herda o do `byStage.plan` (o orquestrador é a etapa de julgamento).
        */

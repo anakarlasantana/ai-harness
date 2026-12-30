@@ -43,7 +43,7 @@
 | H4 | Lista do Playwright e hosts do `browser_navigate` | 1A U3 | lista da validação D5 · ajustada | **lista da validação D5** — `read`+`interact` propostas; negar `run_code_unsafe`/`evaluate`/`file_upload`; `browser_navigate` restrito a `localhost`/homologação | 29/12/2026 |
 | H5 | SDK `openai` | 1C passo 2 | remover (só `fetch`) · atualizar a versão maior | **remover (só `fetch`)** — decisão do responsável 29/12/2026 | 29/12/2026 |
 | H6 | Lançador do chat no IN | 1B U7 | recomendado · obrigatório para escrita (a partir de quando) | **recomendado** (não obrigatório) | 29/12/2026 |
-| H7 | Padrões de `agents.limits` | 4 U2 | valores a definir (`maxDepth`, `maxAgents`, `maxParallel`, orçamento) | | |
+| H7 | Padrões de `agents.limits` | 4 U2 | valores a definir (`maxDepth`, `maxAgents`, `maxParallel`, orçamento) | **`agents.limits` no contrato + defaults D8** (maxDepth 2, maxParallel 3, maxAgentsPerTrace 24, maxAttemptsPerTask 2, budget opcional) — `src/agents/Limits.ts` | 30/12/2026 |
 | H8 | Relatório de cobertura | 0 U5 | `c8` devDependency · script próprio | **`c8` devDependency** (alternativa A) | 29/12/2026 |
 | H9 | Demandas reais e anonimização | 0 U7, FINAL | lista de 6 demandas · adiar para a FINAL | **benchmark real autorizado** ("eu autoriso, pode seguir em ordem com a indicacao") — 30/12/2026 | 30/12/2026 |
 | H10 | Agentes do chat sem `shell` já | 1A U9 | lista sugerida na validação D12 · ajustada | **lista da validação D12** — só-leitura sem teste: `adr-reviewer`, `architecture-reviewer`, `estimation-analyst`, `risk-analyst`, `context-gatherer` | 29/12/2026 |

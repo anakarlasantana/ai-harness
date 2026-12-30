@@ -19,6 +19,17 @@ const RUNS = iRuns >= 0 ? Number(process.argv[iRuns + 1]) || 5 : 5;
 const iOut = process.argv.indexOf('--out');
 const OUT = iOut >= 0 ? process.argv[iOut + 1] : path.join(RAIZ, 'docs', 'implementation-evidence', 'benchmark', 'parallel-report.md');
 
+// PHASE-06 U9 (3 colunas): le a mediana da linha de base da PHASE-00 (S1..S6).
+import { readFileSync, existsSync } from 'node:fs';
+const BASELINE = path.join(RAIZ, 'docs', 'implementation-evidence', 'PHASE-00', 'baseline.md');
+const baselineMs = {};
+try {
+  for (const l of readFileSync(BASELINE, 'utf8').split('\n')) {
+    const m = /^\|\s*(S\d)\s*\|[^|]*\|\s*(\d+)\s*\|/.exec(l);
+    if (m) baselineMs[m[1]] = Number(m[2]);
+  }
+} catch { /* sem baseline */ }
+
 const { TaskGraph } = await import(path.join(RAIZ, 'dist', 'runtime', 'TaskGraph.js'));
 const { TaskRunner } = await import(path.join(RAIZ, 'dist', 'runtime', 'TaskRunner.js'));
 
@@ -67,7 +78,7 @@ for (const cen of CENARIOS) {
     par.push((await roda(cen.tasks, 3)).tempoMs);
   }
   const seqMed = mediana(seq); const parMed = mediana(par);
-  linhas.push({ id: cen.id, desc: cen.desc, seqMed: Math.round(seqMed), parMed: Math.round(parMed), seqP90: Math.round(p90(seq)), parP90: Math.round(p90(par)), delta: Math.round(seqMed - parMed) });
+  linhas.push({ id: cen.id, desc: cen.desc, base: baselineMs[cen.id] ?? null, seqMed: Math.round(seqMed), parMed: Math.round(parMed), seqP90: Math.round(p90(seq)), parP90: Math.round(p90(par)), delta: Math.round(seqMed - parMed) });
 }
 
 const md = [
@@ -75,9 +86,9 @@ const md = [
   '',
   `Runs por cenário: ${RUNS}. Latência fictícia por tarefa: ${LAT} ms. **Tokens: sintéticos (fake) — não medir custo real.**`,
   '',
-  '| Cenário | Descrição | seq mediana (ms) | par mediana (ms) | seq p90 | par p90 | Δ (seq−par) |',
-  '| :--- | :--- | ---: | ---: | ---: | ---: | ---: |',
-  ...linhas.map((l) => `| ${l.id} | ${l.desc} | ${l.seqMed} | ${l.parMed} | ${l.seqP90} | ${l.parP90} | ${l.delta} |`),
+  '| Cenário | Descrição | baseline PHASE-00 (ms) | Fase 4 seq (ms) | Fase 5-6 par (ms) | seq p90 | par p90 | Δ (seq−par) |',
+  '| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |',
+  ...linhas.map((l) => `| ${l.id} | ${l.desc} | ${l.base ?? '-'} | ${l.seqMed} | ${l.parMed} | ${l.seqP90} | ${l.parP90} | ${l.delta} |`),
   '',
   '> Números sintéticos (fixture). O benchmark real (S1–S6 da PHASE-00) é o `scripts/bench-harness.mjs`.',
 ].join('\n');
