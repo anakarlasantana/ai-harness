@@ -1,0 +1,18 @@
+# U7 (PHASE-01B) — lançador chat-sandbox + /api/pending (D7)
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm run build
+node scripts/check-pending-endpoint.mjs   # DSH-01 (405) / DSH-02 (GET lista pendência)
+node dist/index.js ops chat-sandbox --help
+node scripts/check-cli.mjs                 # glossário (73 comandos)
+```
+
+Mudanças:
+- `src/cli/chat-sandbox-commands.ts`: `ai ops chat-sandbox [--provider kiro|cline] [-- args]`
+  — lança o provedor no perfil `agent-cli` (bwrap), `HARNESS_SANDBOX=1`; falha
+  fechada se o bwrap não subir. Registrado no command-registry + glossário.
+- `dashboard-server.ts`: `GET /api/pending` (aprovacoesPendentes + bloqueiosRecentes),
+  somente GET/HEAD; POST/PUT/DELETE → 405.
+- `check-pending-endpoint` no `check:all`.

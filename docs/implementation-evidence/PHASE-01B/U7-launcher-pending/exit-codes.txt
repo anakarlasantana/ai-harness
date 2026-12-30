@@ -1,0 +1,2 @@
+check-pending-endpoint: exit=0 (DSH-01/02)
+chat-sandbox: --help ok

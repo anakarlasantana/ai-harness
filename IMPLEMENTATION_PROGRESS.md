@@ -93,6 +93,7 @@
 | 29/12/2026 | PHASE-01B U5 (wiring) | `ai spec approve` no TTY assina o registro (ApprovalService.sign) | build/check-spec/check-autonomy verdes | `docs/implementation-evidence/PHASE-01B/U5-approval-service/notes.md` |
 | 29/12/2026 | PHASE-01B U6 | reaprovação em lote `ai spec reapprove --all` (H14) | APV-11 verde; check-cli 72 | `docs/implementation-evidence/PHASE-01B/U6-reapprove/output.txt` |
 | 29/12/2026 | PHASE-01B U8 | umbrella avisa sandbox.chat=required sem lançador | check-umbrella U8 verde | `docs/implementation-evidence/PHASE-01B/U8-umbrella-warning/output.txt` |
+| 29/12/2026 | PHASE-01B U7 | lançador `ai ops chat-sandbox` + `/api/pending` (somente leitura) | DSH-01/02 verdes; check-cli 73 | `docs/implementation-evidence/PHASE-01B/U7-launcher-pending/output.txt` |
 
 ## 5. Gates aprovados
 

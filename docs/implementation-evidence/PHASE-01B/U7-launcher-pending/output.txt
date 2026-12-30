@@ -1,0 +1,16 @@
+=== check-pending-endpoint ===
+✓ Dashboard disponível em http://127.0.0.1:0 (auto-refresh 3s)
+  ok   DSH-02: GET /api/pending 200 e lista a pendência P1
+  ok   DSH-01: POST /api/pending → 405 (somente leitura)
+check-pending-endpoint: tudo ok
+
+=== chat-sandbox --help ===
+Usage: ai ops chat-sandbox [options] [args...]
+
+Lança o provedor do chat dentro do sandbox (perfil agent-cli); falha fechada
+sem bwrap
+
+Options:
+  --provider <nome>  provedor: kiro (default) | cline
+  -h, --help         display help for command
+final exit=0

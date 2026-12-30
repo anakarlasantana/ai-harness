@@ -155,6 +155,37 @@ export function startDashboard(opts: DashboardOptions): Promise<http.Server> {
       return;
     }
 
+    // PHASE-01B U7 (D7): fila de pendências SOMENTE LEITURA. Apenas GET/HEAD;
+    // qualquer outro método → 405 (ação de aprovação é só na CLI/TTY).
+    if (url === '/api/pending' || url.startsWith('/api/pending?')) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8', Allow: 'GET, HEAD' });
+        res.end(JSON.stringify({ error: 'pendências são somente leitura (GET)' }));
+        return;
+      }
+      const pendentes: Array<{ id: string; estado: string }> = [];
+      try {
+        const { listSpecs } = await import('../spec/SpecDocument.js');
+        for (const s of listSpecs(opts.cwd)) {
+          if (s.estado !== 'aprovado') pendentes.push({ id: s.id, estado: s.estado });
+        }
+      } catch {
+        // sem specs: fila vazia
+      }
+      const bloqueios: string[] = [];
+      try {
+        const gl = path.join(opts.cwd, '.harness', 'logs', 'command-guard.log');
+        if (fs.existsSync(gl)) {
+          bloqueios.push(...fs.readFileSync(gl, 'utf8').split('\n').filter((l) => l.trim()).slice(-20));
+        }
+      } catch {
+        // sem guard log
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ at: new Date().toISOString(), aprovacoesPendentes: pendentes, bloqueiosRecentes: bloqueios }));
+      return;
+    }
+
     // MON-008: painel "Agora" — o que o harness está fazendo neste instante.
     if (url === '/api/now' || url.startsWith('/api/now?')) {
       const q = new URL(url, 'http://x').searchParams;
