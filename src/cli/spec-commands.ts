@@ -265,6 +265,27 @@ export function registerSpecCommand(parent: Command, env: AppEnv): Command {
         avisos: dor.avisos,
         terminal: !opts.por && guardas.ok,
       });
+      // PHASE-01B U5: a aprovação no terminal gera o REGISTRO ASSINADO (Ed25519)
+      // que o CodeGateCheck (G1) exige. Só assina quando é terminal humano.
+      try {
+        if (!opts.por && guardas.ok) {
+          const AS = await import('../security/ApprovalService.js');
+          AS.sign(
+            AS.buildPayload({
+              target: AS.targetHash(cwd),
+              kind: 'spec',
+              id: registro.front.id ?? id,
+              criteriaSha: registro.sha,
+              planSha: null,
+              scopes: [],
+              by: quem.por,
+              oneShot: false,
+            }),
+          );
+        }
+      } catch {
+        // falha ao assinar não impede a aprovação (o gate dirá que falta o registro)
+      }
       // MON-004: gate G1 "autenticado" — aprovação da spec pelo humano.
       emitStageEvent(cwd, {
         traceId: registro.front.id ?? id,

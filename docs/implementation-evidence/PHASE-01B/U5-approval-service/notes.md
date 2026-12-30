@@ -26,3 +26,11 @@
 - NAO VERIFICADO: wiring de spec-commands/plan-commands (o `ai spec approve` ainda
   nao chama ApprovalService.sign automaticamente); AuthorizationFile escopos assinados;
   APV-03/06/08/10/11.
+
+## Wiring do approve (continuacao)
+- `ai spec approve` (terminal humano; sem --por) agora chama ApprovalService.sign
+  para o sha dos criterios — o fluxo de ponta a ponta fica: approve(TTY) -> registro
+  assinado -> CodeGateCheck G1 exige/aceita.
+- `--por` (declarado) e `--auto` NAO assinam (nao sao terminal humano).
+- NAO VERIFICADO: teste TTY automatizado do approve (o caminho TTY do askDecision nao
+  e exercitado por um check); plan approve ainda nao assina (G2 segue por frontmatter).

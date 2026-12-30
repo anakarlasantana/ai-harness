@@ -90,6 +90,7 @@
 | 29/12/2026 | PHASE-01B U3 | integrar sandbox no execSafe (modo enforce) | execSafe enforce isola $HOME | `docs/implementation-evidence/PHASE-01B/U3-exec-integration/output.txt` |
 | 29/12/2026 | PHASE-01B U5 (núcleo) | ApprovalService Ed25519 (ssh-keygen -Y) | APV-01/02/04/05/07/09 verdes | `docs/implementation-evidence/PHASE-01B/U5-approval-service/output.txt` |
 | 29/12/2026 | PHASE-01B U5 (gate+CLI) | CodeGateCheck exige registro assinado; T-GAP-14 invertido; CLI `ai ops approval` | check-approval-legacy/check-spec/check-cli verdes | `docs/implementation-evidence/PHASE-01B/U5-approval-service/commands.txt` |
+| 29/12/2026 | PHASE-01B U5 (wiring) | `ai spec approve` no TTY assina o registro (ApprovalService.sign) | build/check-spec/check-autonomy verdes | `docs/implementation-evidence/PHASE-01B/U5-approval-service/notes.md` |
 
 ## 5. Gates aprovados
 
