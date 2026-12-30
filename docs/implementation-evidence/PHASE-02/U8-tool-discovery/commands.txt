@@ -1,0 +1,2 @@
+check-tool-discovery: exit=0 (5 ok)
+mutante (filtro de concessao desligado): T-01 reprova (exit 1)

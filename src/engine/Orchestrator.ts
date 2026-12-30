@@ -12,6 +12,10 @@ import type {
   ToolDefinition,
 } from '../providers/LLMProvider.js';
 import type { StageName } from '../context/stages.js';
+import type { ToolExecutor } from '../tools/ToolExecutor.js';
+import { buildCompatExecutor } from '../tools/ToolRuntimeCompat.js';
+import { invokeMcp } from '../tools/adapters/CallMcp.js';
+import { emptyGrant } from '../tools/types.js';
 
 /**
  * ReAct orchestrator (Reasoning + Acting).
@@ -63,6 +67,16 @@ export interface RunOptions {
   parentId?: string | null;
   /** PHASE-01A U7: trilha de auditoria injetada (appendAudit) — opcional. */
   audit?: (entry: { at: string; event: string; [k: string]: unknown }) => void;
+  /** PHASE-02 U7: executor único da chamada de ferramenta (ToolExecutor).
+   *  Com ele, `executeOne` passa pelo caminho único (permissão → args → adaptador
+   *  → envelope → auditoria). Sem ele, mantém o caminho compatível (McpManager).
+   *  A concessão vem de `grant`; sem `grant`, a whitelist `mcpTools` vira `allow`. */
+  toolExecutor?: ToolExecutor;
+  grant?: import('../tools/types.js').ToolGrant;
+  /** PHASE-02 U7: liga o caminho único (ToolExecutor) quando `toolExecutor` não
+   *  foi injetado — o executor é construído do McpManager/registry/mcpTools.
+   *  Sem a flag (default), mantém o caminho compatível. */
+  toolRuntime?: boolean;
 }
 
 export interface RunResult {
@@ -107,6 +121,17 @@ export class Orchestrator {
             opts.mcpTools!.includes(`${t.server}.${t.name}`) ||
             opts.mcpTools!.includes(t.name),
         );
+      }
+      // PHASE-02 U7: `toolRuntime` liga o caminho único — o executor é
+      // construído DEPOIS do start (o catálogo vem de `mcp.getTools()`).
+      if (opts.toolRuntime && !opts.toolExecutor) {
+        opts = { ...opts, toolExecutor: buildCompatExecutor({ mcp: opts.mcp, registry: opts.registry, mcpTools: opts.mcpTools, audit: opts.audit as ((e: Record<string, unknown>) => void) | undefined }) };
+      }
+      // PHASE-02 U7 (critério 6): com o ToolExecutor, o catálogo é o MESMO
+      // filtrado pela concessão (`catalogFor`) para qualquer provedor.
+      if (opts.toolExecutor) {
+        const grant = opts.grant ?? { allow: opts.mcpTools && opts.mcpTools.length > 0 ? opts.mcpTools : ['*'], effects: ['read', 'interact', 'write-local', 'write-remote', 'exec'], scopesRequired: {} };
+        tools = opts.toolExecutor.catalogFor(grant);
       }
       log.debug(
         `Orchestrator: ${tools.length} ferramenta(s) MCP disponível(is)` +
@@ -270,23 +295,49 @@ export class Orchestrator {
       : 'writing';
     this.emitAgent(opts, { phase: toolPhase, tool: call.name });
 
-    // PHASE-01A U3 (D5, AUD-008): nome sem servidor correspondente → `unknown_tool`
-    // (nega antes de qualquer approvals; o resolveServerForTool não cai no 1º servidor).
-    const approval = resolvedServer === undefined
-      ? { approved: false, reason: `unknown_tool: "${call.name}" não resolve para um servidor existente (${'unknown_tool'})` }
-      : opts.registry.isToolApproved(serverName, bareName);
-    if (!approval.approved) {
-      ok = false;
-      toolContent = `TOOL_BLOCKED: ${approval.reason}. Use outra ferramenta ou peca aprovacao ao usuario.`;
-      log.warn(`Orchestrator: ${call.name} bloqueada — ${approval.reason}.`);
-    } else {
-      try {
-        const result = await opts.mcp.callTool(serverName, bareName, call.arguments);
-        toolContent = JSON.stringify(result);
+    // PHASE-02 U7: com `toolExecutor`, a chamada passa pelo caminho ÚNICO
+    // (rota → permissão → args → adaptador → normalização → envelope → audit).
+    // Sem ele, mantém o caminho compatível (McpManager + isToolApproved).
+    if (opts.toolExecutor) {
+      const grant = opts.grant ?? { allow: opts.mcpTools && opts.mcpTools.length > 0 ? opts.mcpTools : ['*'], effects: ['read', 'interact', 'write-local', 'write-remote', 'exec'], scopesRequired: {} };
+      const ctx = {
+        traceId: opts.traceId ?? opts.task.id,
+        taskId: opts.task.id,
+        agentId: opts.persona,
+        parentId: opts.parentId ?? null,
+        stage: opts.stage,
+        grant,
+        signal: new AbortController().signal,
+      };
+      const outcome = await opts.toolExecutor.execute(call, ctx);
+      if (outcome.ok) {
+        ok = true;
+        toolContent = outcome.content;
         onSuccess();
-      } catch (err) {
+      } else {
         ok = false;
-        toolContent = `TOOL_ERROR: ${(err as Error).message}`;
+        toolContent = `TOOL_BLOCKED: ${outcome.error}: ${outcome.reason}`;
+        log.warn(`Orchestrator: ${call.name} bloqueada — ${outcome.error}: ${outcome.reason}.`);
+      }
+    } else {
+      // PHASE-01A U3 (D5, AUD-008): nome sem servidor correspondente → `unknown_tool`
+      // (nega antes de qualquer approvals; o resolveServerForTool não cai no 1º servidor).
+      const approval = resolvedServer === undefined
+        ? { approved: false, reason: `unknown_tool: "${call.name}" não resolve para um servidor existente (${'unknown_tool'})` }
+        : opts.registry.isToolApproved(serverName, bareName);
+      if (!approval.approved) {
+        ok = false;
+        toolContent = `TOOL_BLOCKED: ${approval.reason}. Use outra ferramenta ou peca aprovacao ao usuario.`;
+        log.warn(`Orchestrator: ${call.name} bloqueada — ${approval.reason}.`);
+      } else {
+        try {
+          const result = await invokeMcp(opts.mcp, serverName, bareName, call.arguments);
+          toolContent = JSON.stringify(result);
+          onSuccess();
+        } catch (err) {
+          ok = false;
+          toolContent = `TOOL_ERROR: ${(err as Error).message}`;
+        }
       }
     }
 

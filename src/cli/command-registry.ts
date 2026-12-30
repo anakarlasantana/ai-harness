@@ -16,6 +16,8 @@ import {
   resolveStageSpecialists,
 } from '../context/resolution.js';
 import { REPO_MAP_TOOL, RepoIndex, filterMapByArea } from '../context/RepoIndex.js';
+import { ToolRegistry } from '../tools/ToolRegistry.js';
+import { ToolDiscovery } from '../tools/ToolDiscovery.js';
 import { KnowledgeRouter, type KnowledgeConfig } from '../context/KnowledgeRouter.js';
 import { GraphQuery, type GraphifyConfig } from '../context/GraphQuery.js';
 import { GraphContext } from '../context/GraphContext.js';
@@ -156,8 +158,45 @@ function createMcpManager(session: Session): McpManager {
     const area = typeof args.area === 'string' ? args.area : undefined;
     return area ? filterMapByArea(map, area) : map;
   });
+  // PHASE-02 U8: descoberta mínima — `tools.search` só devolve ferramentas
+  // que a concessão permite (T-01: com concessão de leitura, nenhuma escrita).
+  mcp.registerNativeTool(TOOLS_SEARCH_TOOL, async (args) => {
+    const query = typeof args.query === 'string' ? args.query : '';
+    const limit = typeof args.limit === 'number' && args.limit > 0 ? Math.floor(args.limit) : 8;
+    const reg = new ToolRegistry();
+    for (const t of mcp.getTools()) {
+      reg.register({
+        id: `${t.server}.${t.name}`,
+        source: t.server === 'harness' ? 'native' : 'mcp',
+        description: t.description,
+        schema: t.inputSchema,
+        origin: { server: t.server },
+      });
+    }
+    // Concessão de leitura para a busca (a etapa declara a whitelist; aqui
+    // filtramos apenas por leitura para o resultado nunca sugerir escrita).
+    const grant = { allow: ['*'], effects: ['read'] as const, scopesRequired: {} };
+    return new ToolDiscovery(reg).search(query, grant as unknown as import('../tools/types.js').ToolGrant, limit);
+  });
   return mcp;
 }
+
+/** PHASE-02 U8: ferramenta nativa de descoberta (BM25 local). */
+const TOOLS_SEARCH_TOOL = {
+  server: 'harness',
+  name: 'tools_search',
+  description:
+    'Busca ferramentas por descrição (BM25 local). Só devolve ferramentas que a ' +
+    'concessão de leitura permite — nunca sugere uma escrita.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      query: { type: 'string', description: 'Texto da busca (ex.: comentário card)' },
+      limit: { type: 'number', description: 'Máximo de resultados (default 8)' },
+    },
+    required: ['query'],
+  },
+} as unknown as import('../providers/LLMProvider.js').ToolDefinition;
 
 /**
  * Pacote de evidência de uma etapa de julgamento (0 crédito): critérios da spec
@@ -481,6 +520,8 @@ async function runStage(args: RunStageArgs): Promise<void> {
     registry: session.registry,
     maxIterations,
     enableTools: usesTools,
+    // PHASE-02 U7: caminho único da chamada de ferramenta (ToolExecutor).
+    toolRuntime: true,
     model,
     modelFallbacks,
     tuning: { ...tuning, ...(effort ? { effort } : {}) },

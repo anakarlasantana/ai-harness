@@ -1,0 +1,3 @@
+mutante: src/tools/ToolDiscovery.ts filtro grant/effect -> true
+  => FALHOU (exit 1): T-01 resultado so read; nenhuma write-remote; fora da concessao vazio
+restaurado: tudo ok (exit 0)

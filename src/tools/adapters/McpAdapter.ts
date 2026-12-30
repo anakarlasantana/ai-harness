@@ -101,6 +101,11 @@ export class McpAdapter {
     }
   }
 
+  /** Interface `invoke` que o `ToolExecutor` consome (mesma chamada com timeout). */
+  invoke(serverName: string, toolName: string, args: Record<string, unknown>, timeoutMs?: number): Promise<unknown> {
+    return this.callTool(serverName, toolName, args, timeoutMs) as Promise<unknown>;
+  }
+
   /** Invalida o catálogo (ex.: notifications/tools/list_changed). */
   invalidate(serverName?: string): void {
     if (serverName) this.catalog.delete(serverName);

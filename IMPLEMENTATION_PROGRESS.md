@@ -107,6 +107,9 @@
 | 30/12/2026 | PHASE-02 U4 | ArgValidator (JSON Schema mínimo + argRules) | check-arg-validator 11 ok; mutante required reprova | `docs/implementation-evidence/PHASE-02/U4-arg-validator/` |
 | 30/12/2026 | PHASE-02 U5 | ToolExecutor + adaptadores MCP/CLI/HTTP/nativo (T-05/T-08/T-09/T-12/T-13/T-16/T-18/T-19) | check-tool-executor 18 ok (~3s); mutante permissao reprova; check 102 | `docs/implementation-evidence/PHASE-02/U5-tool-executor/` |
 | 30/12/2026 | PHASE-02 U6 | ContentTrust (envelope DADO + escape; T-17) | check-content-trust 8 ok; mutante escape reprova | `docs/implementation-evidence/PHASE-02/U6-content-trust/` |
+| 30/12/2026 | PHASE-02 U7 | integração com o Orchestrator (toolRuntime) + critério 1 (callTool só em adapters) | check-tool-runtime 5 ok; mutante reprova | `docs/implementation-evidence/PHASE-02/U7-orchestrator-integration/` |
+| 30/12/2026 | PHASE-02 U8 | ToolDiscovery (BM25 local) + harness.tools_search (T-01) | check-tool-discovery 5 ok; mutante reprova | `docs/implementation-evidence/PHASE-02/U8-tool-discovery/` |
+| 30/12/2026 | PHASE-02 U9 | bandeiras legadas ausentes (critério 5) | check-legacy-flags 3 ok; mutante reprova | `docs/implementation-evidence/PHASE-02/U9-legacy-flags/` |
 
 ## 5. Gates aprovados
 

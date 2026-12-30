@@ -1,0 +1,3 @@
+mutante: adicionar mcp.callTool( ) em src/cli/command-registry.ts
+  => FALHOU (exit 1): criterio 1
+restaurado: tudo ok (exit 0)

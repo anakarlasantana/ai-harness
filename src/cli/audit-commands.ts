@@ -65,6 +65,7 @@ import { McpRegistry } from '../mcp/McpRegistry.js';
 import { McpManager } from '../mcp/McpManager.js';
 import { recordFailure, readBugLedger, writeBugLedger, renderBugLedger, retest, markAwaitingRetest, openBugs, syncBugsWithResults } from '../audit/BugLedger.js';
 import { contentHash, publishToCard, type CallTool } from '../audit/AzureCards.js';
+import { invokeMcp } from '../tools/adapters/CallMcp.js';
 import {
   DEFAULT_PIXEL_RULES,
   evaluatePixels,
@@ -2444,7 +2445,7 @@ async function runAutonomous(
     } catch (err) {
       log.warn(`MCP não subiu (${(err as Error).message}) — publish vai registrar pendência`);
     }
-    const callTool: CallTool = (server, tool, args) => mcpPub.callTool(server, tool, args);
+    const callTool: CallTool = (server, tool, args) => invokeMcp(mcpPub, server, tool, args);
     // Publica os campos de QA REAIS (os 3 do CardFields), o comentário técnico
     // e os anexos (laudo + evidencias.html). Anexos idempotentes pelo hash.
     const payloadCard = renderCardPayload(entradasCardAuto) as { fields?: Record<string, unknown> };

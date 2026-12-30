@@ -1,0 +1,2 @@
+check-tool-runtime: exit=0 (5 ok)
+mutante (mcp.callTool fora de adapters): criterio 1 reprova (exit 1)

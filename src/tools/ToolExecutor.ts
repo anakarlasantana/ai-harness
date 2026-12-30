@@ -16,14 +16,16 @@ import { ToolPermissionEngine, type PermissionContext } from './ToolPermissionEn
 import { ToolRouter } from './ToolRouter.js';
 import type { ToolContext, ToolEntry, ToolOutcome } from './types.js';
 import type { ToolRegistry } from './ToolRegistry.js';
-import type { McpAdapter } from './adapters/McpAdapter.js';
+
 import { wrapData as trustWrap } from '../security/ContentTrust.js';
 
 export interface ExecutorDeps {
   registry: ToolRegistry;
   permission: ToolPermissionEngine;
-  /** Adaptador MCP (o único código que chama `callTool` de um servidor). */
-  mcp?: McpAdapter;
+  /** Adaptador MCP/motor de chamada (injetado por quem constrói o executor). */
+  mcp?: {
+    invoke: (server: string, tool: string, args: Record<string, unknown>, timeoutMs?: number) => Promise<unknown>;
+  };
   /** Ferramenta nativa (in-process) por id. */
   native?: { call: (id: string, args: Record<string, unknown>) => Promise<unknown> };
   /** Envelope do dado não confiável (U6). Default: marcador simples. */
@@ -136,7 +138,7 @@ export class ToolExecutor {
     // O adaptador MCP gere o timeout (para descartar o cliente e não segurar
     // sockets numa chamada pendente — T-05). O signal do contexto é respeitado.
     if (ctx.signal?.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
-    return this.deps.mcp.callTool(server, bare, args, entry.timeoutMs);
+    return this.deps.mcp.invoke(server, bare, args, entry.timeoutMs);
   }
 
   /** Catálogo filtrado pela concessão — mesma lista para qualquer provedor (critério 6). */

@@ -1,0 +1,2 @@
+check-legacy-flags: exit=0 (3 ok)
+mutante (policy:legacy de volta): criterio 5 reprova (exit 1)
