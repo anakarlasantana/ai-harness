@@ -1,7 +1,12 @@
 {
   "v": 1,
-  "note": "sha256 por arquivo de templates/kiro-v5 (AUD-018); atualize no mesmo commit que alterar o template",
+  "note": "sha256 por arquivo de templates/** (AUD-018); atualize no mesmo commit que alterar o template",
   "files": {
+    "templates/audit/README-auditoria.md": "e1b553231d00d7c0eec234ec158104e2c38f26e7416bcf23c428bdf1d0b174c9",
+    "templates/audit/laudo.md": "964eb9afe1b52a81b95abe167aa021f6e36ed1d741f607284403499002d8b641",
+    "templates/audit/plano-testes.md": "5fa5bf0857837778ed73ac53a56bdfeb8291f259a571b9962ba3fa6d35937b99",
+    "templates/audit/resumo-card.md": "b7dcb4d634b69db69e8b7d5e40ed7990f7242bf1e43ca69f64723f999d692294",
+    "templates/audit/state.md": "4ca0f47187fa93db87679183885d998a32368808150c87df9d51e78727a74a0a",
     "templates/kiro-v5/GUIDE.md": "366bcf346c5ea0079dc6b75703f49497a309819115a34ce2932a52da813f7e29",
     "templates/kiro-v5/agents/auditors/lgpd-technical-auditor.json": "065a77f0eed2f71dc93e0d21f0739c3b86e3476b401352d9cd5a14d7d1ef83a7",
     "templates/kiro-v5/agents/design/design-reviewer.json": "891ac25ec0c7463e41373fbb2d80d65ff3f85f65edad9e89e5fac6f736386296",
@@ -89,6 +94,9 @@
     "templates/kiro-v5/steering/persona-developer.md": "aa89f40e5a51592caeb086efb49430776ae36e44595352c139442be86f5e7b72",
     "templates/kiro-v5/steering/persona-project-manager.md": "98633e1664eff26f019db09907307db42799a8018861f05e10f5ca068f58e675",
     "templates/kiro-v5/steering/persona-techlead.md": "f701d4aebd6f7611941d2ff579cf3507c44b04de7434f2d831811845ef488d69",
-    "templates/kiro-v5/steering/project-ai-observability-hub.md": "d881c573da4ac407c7e9fb65c3c5c636649819ccd3c3f39d75ff4758f894179b"
+    "templates/kiro-v5/steering/project-ai-observability-hub.md": "d881c573da4ac407c7e9fb65c3c5c636649819ccd3c3f39d75ff4758f894179b",
+    "templates/projeto-harness/.harness/context.json": "8a775076faa62ef79445c886d196343661c48c6c690589175fc9beb18d76c102",
+    "templates/projeto-harness/README.md": "c3353a8b43bd591533372b0ecb7909f1e15ca72a3b6fb282e80ebc9dc74f0a3d",
+    "templates/spec/plano-de-teste.md": "0ee341f955282a32ca1d5b66348c7b07f410b7aa2703983facdfd5c7dec503bf"
   }
 }

@@ -47,6 +47,33 @@ function env() {
   await srv.close();
 }
 
+// ── DeepSeek: role:tool com âncora (assistant.tool_calls) sobrevive ao round-trip ──
+// Critério 3 da PHASE-01C: o DeepSeek recusa (HTTP 400) um `role:'tool'` que não
+// responde a um `tool_calls` do assistant. O provider precisa devolver o
+// assistant COM `tool_calls` e o `tool_call_id` do tool — senão a próxima
+// chamada volta 400 no provedor real.
+{
+  const srv = await startFakeHttpLlm({ flavor: 'openai' });
+  const p = new OpenAIProvider(env(), profile(srv.url));
+  const messages = [
+    { role: 'user', content: 'leia o arquivo' },
+    {
+      role: 'assistant',
+      content: '',
+      toolCalls: [{ id: 'tc1', name: 'srv.ler', arguments: '{"a":1}' }],
+    },
+    { role: 'tool', content: '{"ok":true}', toolCallId: 'tc1', name: 'srv.ler' },
+  ];
+  const r = await p.completion(messages, { tools: [{ server: 'srv', name: 'ler', inputSchema: { type: 'object' } }] });
+  const enviadas = srv.requests[0]?.body?.messages ?? [];
+  const assist = enviadas.find((m) => m.role === 'assistant');
+  const tool = enviadas.find((m) => m.role === 'tool');
+  c.ok('deepseek: assistant.tool_calls preservado com id/name/arguments', assist?.tool_calls?.[0]?.id === 'tc1' && assist?.tool_calls?.[0]?.function?.name === 'srv__ler', JSON.stringify(assist));
+  c.ok('deepseek: role:tool leva tool_call_id da âncora', tool?.tool_call_id === 'tc1', JSON.stringify(tool));
+  c.ok('deepseek: role:tool com âncora volta texto (200)', r.type === 'text' && r.text === 'ok', `type=${r.type} text=${r.text}`);
+  await srv.close();
+}
+
 // ── 400 (role:tool órfão) não é retryable ────────────────────────────────────
 {
   const srv = await startFakeHttpLlm({ flavor: 'openai', responses: [{ status: 400, body: { error: { message: 'bad request' } } }] });

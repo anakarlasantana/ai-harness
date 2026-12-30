@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
  * check-templates-lock.mjs — PHASE-01C passo 4 (AUD-018): procedência de
- * templates/skills. `templates.lock` tem o sha256 por arquivo de templates/kiro-v5.
+ * templates/skills. `templates.lock` tem o sha256 por arquivo de `templates/**`
+ * (kiro-v5, audit, spec, projeto-harness — todo o material que o harness lê ou
+ * entrega ao alvo).
  * Reprova: arquivo do lock com hash diferente; arquivo novo fora do lock; arquivo
  * do lock que sumiu.
  */
@@ -14,7 +16,7 @@ import { checker } from './lib/fakes.mjs';
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const c = checker('check-templates-lock');
 const LOCK = path.join(RAIZ, 'templates.lock');
-const DIR = path.join(RAIZ, 'templates', 'kiro-v5');
+const DIR = path.join(RAIZ, 'templates');
 
 c.ok('templates.lock existe', existsSync(LOCK));
 
