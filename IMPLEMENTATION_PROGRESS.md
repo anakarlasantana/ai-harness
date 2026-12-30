@@ -24,7 +24,7 @@
 | PHASE-00 | `PASSED` | — | H8 ✓ (c8), H9 (adiada p/ FINAL) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-00-BASELINE.md` |
 | PHASE-01A | `PASSED` | PHASE-00 (`PASSED`) | H3 ✓, H4 ✓, H10 ✓, H11 ✓, H12 ✓, H13 ✓ | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01A-SECURITY-CORE.md` |
 | PHASE-01B | `PASSED` | PHASE-01A | H1 ✓, H2 ✓, H6 ✓, H14 ✓ | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01B-SANDBOX-APPROVAL.md` |
-| PHASE-01C | `IN_PROGRESS` | PHASE-01A (não em paralelo com a 1B) | H5 ✓ (remover) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01C-DEPENDENCIES.md` |
+| PHASE-01C | `TESTING` | PHASE-01A (não em paralelo com a 1B) | H5 ✓ (remover) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01C-DEPENDENCIES.md` |
 | PHASE-02 | `NOT_STARTED` | PHASE-01B, PHASE-01C | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-02-TOOL-RUNTIME.md` |
 | PHASE-03 | `NOT_STARTED` | PHASE-02 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-03-TASK-RUNTIME.md` |
 | PHASE-04 | `NOT_STARTED` | PHASE-03; `CliAgentRuntime` condicional ao T-SBX-03 | H7 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-04-SUPERVISOR.md` |
@@ -98,6 +98,8 @@
 | 29/12/2026 | validação de entrega | `npm run validate` (carga de propósito 1A/1B/1C) | 17/17 ok; coverage ratchet ok (baseline regenerado) | `docs/implementation-evidence/validate-delivery/proposito.txt` |
 | 29/12/2026 | PHASE-01C 3 (zod 4) | 3a schemas + 3b `zod@^4.6.7` | `npm audit --omit=dev` total=0; npm run check 94 | `docs/implementation-evidence/PHASE-01C/U3-zod4/output.txt` |
 | 29/12/2026 | PHASE-01C 4 + 3c | `templates.lock` (AUD-018) + contrato real IN/.example zod4 | check-templates-lock verde + mutante; npm run check 95 | `docs/implementation-evidence/PHASE-01C/U4-templates-lock/output.txt` |
+| 29/12/2026 | PHASE-01C (gate) | `npm run check` no HEAD `a5ff0d6` | 95 `tudo ok`, 0 `FALHOU`, exit 0 | `docs/implementation-evidence/PHASE-01C/final-check-output.txt` |
+| 29/12/2026 | PHASE-01C (gate) | evidências do gate (critérios 3.7 + pendências) | gate pronto para decisão do responsável | `docs/implementation-evidence/PHASE-01C/gate.md` |
 
 ## 5. Gates aprovados
 
