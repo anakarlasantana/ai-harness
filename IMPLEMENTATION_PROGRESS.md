@@ -13,8 +13,8 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Etapa atual | PHASE-01A, PHASE-01B, PHASE-01C e PHASE-02 `PASSED`. PHASE-03 em TESTING (gate pronto). |
-| Próxima etapa candidata | PHASE-03 (gate) |
+| Etapa atual | PHASE-01A..PHASE-03 `PASSED`. PHASE-04 (Supervisor) em IN_PROGRESS — **H7 pendente** (bloqueia U2). |
+| Próxima etapa candidata | PHASE-04 |
 | Commit base do harness | `2906edb` |
 
 ## 2. Estado das etapas
@@ -26,8 +26,8 @@
 | PHASE-01B | `PASSED` | PHASE-01A | H1 ✓, H2 ✓, H6 ✓, H14 ✓ | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01B-SANDBOX-APPROVAL.md` |
 | PHASE-01C | `PASSED` | PHASE-01A (não em paralelo com a 1B) | H5 ✓ (remover) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01C-DEPENDENCIES.md` |
 | PHASE-02 | `PASSED` | PHASE-01B, PHASE-01C | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-02-TOOL-RUNTIME.md` |
-| PHASE-03 | `TESTING` | PHASE-02 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-03-TASK-RUNTIME.md` |
-| PHASE-04 | `NOT_STARTED` | PHASE-03; `CliAgentRuntime` condicional ao T-SBX-03 | H7 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-04-SUPERVISOR.md` |
+| PHASE-03 | `PASSED` | PHASE-02 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-03-TASK-RUNTIME.md` |
+| PHASE-04 | `IN_PROGRESS` | PHASE-03; `CliAgentRuntime` condicional ao T-SBX-03 | H7 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-04-SUPERVISOR.md` |
 | PHASE-05-06 | `NOT_STARTED` | PHASE-04 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-05-06-PARALLELISM-OPTIMIZATION.md` |
 | FINAL | `NOT_STARTED` | PHASE-05-06 | H9 | `spec/EVOLUCAO-AGENTIC/fases/FINAL-VALIDATION.md` |
 
@@ -130,6 +130,7 @@
 | PHASE-01B | **PASSED** | Ana Karla Santana | 29/12/2026 | aprovada no chat; 7/8 unidades (U4 BLOCKED: T-SBX-03 SSO real); 94 `tudo ok`; pendências registradas no gate | `docs/implementation-evidence/PHASE-01B/gate.md` |
 | PHASE-01C | **PASSED** | Ana Karla Santana | 30/12/2026 | aprovada no chat; 6 critérios fechados; 96 `tudo ok`; 3 mutantes reprovam | `docs/implementation-evidence/PHASE-01C/gate.md` |
 | PHASE-02 | **PASSED** | Ana Karla Santana | 30/12/2026 | aprovada no chat; T-01…T-19; 6 critérios; 105 `tudo ok`; 9 mutantes | `docs/implementation-evidence/PHASE-02/gate.md` |
+| PHASE-03 | **PASSED** | Ana Karla Santana | 30/12/2026 | aprovada no chat; U1–U9; 7 critérios; 114 `tudo ok`; D10: não adotar LangGraph | `docs/implementation-evidence/PHASE-03/gate.md` |
 
 ## 6. Testes por etapa
 

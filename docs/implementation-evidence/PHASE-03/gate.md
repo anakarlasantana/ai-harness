@@ -65,7 +65,7 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Verdict (`PASSED`/`FAILED`) | _(a preencher pelo responsável)_ |
-| Responsável | |
-| Data | |
-| Comentário | |
+| Verdict (`PASSED`/`FAILED`) | **PASSED** |
+| Responsável | Ana Karla Santana |
+| Data | 30/12/2026 |
+| Comentário | Aprovada no chat ("pode seguir"). U1–U9; 7 critérios fechados; 114 `tudo ok`; D10 avaliada (não adotar LangGraph). |
