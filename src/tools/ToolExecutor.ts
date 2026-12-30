@@ -91,21 +91,40 @@ export class ToolExecutor {
       return { ok: false, error: 'invalid_args', reason: argsOk.reason };
     }
 
-    // 4. adaptador + timeout
+    // 4. adaptador + timeout (+1 retry SÓ se `idempotent` — T-06; uma escrita
+    //    é chamada uma única vez)
     let bruto: unknown;
-    try {
-      bruto = await this.callAdapter(entry, call.arguments, ctx);
-    } catch (err) {
-      const msg = (err as Error).message ?? String(err);
-      const erro = /timeout|abort/i.test(msg) || (err as Error).name === 'AbortError' ? 'timeout' : /indispon|not active|não está/i.test(msg) ? 'server_unavailable' : 'tool_error';
-      registrar(false, { decision: 'allow', effect: entry.effect, error: erro, reason: msg });
-      return { ok: false, error: erro, reason: msg };
+    let tentativa = 0;
+    for (;;) {
+      try {
+        bruto = await this.callAdapter(entry, call.arguments, ctx);
+        break;
+      } catch (err) {
+        const msg = (err as Error).message ?? String(err);
+        const erro = /timeout|abort/i.test(msg) || (err as Error).name === 'AbortError' ? 'timeout' : /indispon|not active|não está|Connection closed|ECONNREFUSED|closed/i.test(msg) ? 'server_unavailable' : 'tool_error';
+        const podeRepetir = entry.idempotent === true && tentativa === 0 && erro !== 'timeout';
+        if (podeRepetir) {
+          tentativa++;
+          continue;
+        }
+        registrar(false, { decision: 'allow', effect: entry.effect, error: erro, reason: msg, attempts: tentativa + 1 });
+        return { ok: false, error: erro, reason: msg };
+      }
     }
 
     // 5. normalizar (isError → tool_error)
     if (bruto && typeof bruto === 'object' && (bruto as { isError?: boolean }).isError === true) {
       registrar(false, { decision: 'allow', effect: entry.effect, error: 'tool_error' });
       return { ok: false, error: 'tool_error', reason: 'a ferramenta respondeu isError:true' };
+    }
+
+    // T-07: o `outputSchema` declarado discorda do resultado → invalid_result
+    if (entry.outputSchema !== undefined) {
+      const val = validateArgs(entry.outputSchema, bruto as Record<string, unknown>);
+      if (!val.ok) {
+        registrar(false, { decision: 'allow', effect: entry.effect, error: 'invalid_result', reason: val.reason });
+        return { ok: false, error: 'invalid_result', reason: val.reason };
+      }
     }
 
     const texto = typeof bruto === 'string' ? bruto : JSON.stringify(bruto ?? null);

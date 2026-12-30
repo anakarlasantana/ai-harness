@@ -110,6 +110,7 @@
 | 30/12/2026 | PHASE-02 U7 | integração com o Orchestrator (toolRuntime) + critério 1 (callTool só em adapters) | check-tool-runtime 5 ok; mutante reprova | `docs/implementation-evidence/PHASE-02/U7-orchestrator-integration/` |
 | 30/12/2026 | PHASE-02 U8 | ToolDiscovery (BM25 local) + harness.tools_search (T-01) | check-tool-discovery 5 ok; mutante reprova | `docs/implementation-evidence/PHASE-02/U8-tool-discovery/` |
 | 30/12/2026 | PHASE-02 U9 | bandeiras legadas ausentes (critério 5) | check-legacy-flags 3 ok; mutante reprova | `docs/implementation-evidence/PHASE-02/U9-legacy-flags/` |
+| 30/12/2026 | PHASE-02 (gate) | T-04/T-06/T-07/T-14 + outputSchema + retry idempotent; gate.md | 105 `tudo ok`, 0 `FALHOU` | `docs/implementation-evidence/PHASE-02/gate.md`, `final-check-output.txt` |
 
 ## 5. Gates aprovados
 

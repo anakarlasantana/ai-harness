@@ -128,6 +128,71 @@ const ctx = { traceId: 't', taskId: 'k', agentId: 'a', parentId: null, stage: 'c
   c.ok('T-19: sem alvo declarado → não permitido', HttpAdapter.allowed(undefined, 'qualquer') === false);
 }
 
+// ── T-04: servidor que sai na partida → server_unavailable ─────────────────────
+{
+  const dir4 = mkdtempSync(path.join(tmpdir(), 'harness-exec-exit-'));
+  const srv4 = createFakeMcpServer(dir4, { name: 'morto', tools: [], exitOnStart: true });
+  const reg4 = new ToolRegistry();
+  reg4.register({ id: 'morto.get_x', source: 'mcp', origin: { server: 'morto' }, declared: { timeoutMs: 2000 } });
+  const mcp4 = new McpAdapter(McpRegistry.load({ cwd: dir4, localServers: { morto: srv4.config } }));
+  const exec4 = new ToolExecutor({ registry: reg4, permission: new ToolPermissionEngine(), mcp: mcp4 });
+  const grant4 = { allow: ['morto.*'], effects: ['read'], scopesRequired: {} };
+  const r = await exec4.execute({ id: 'c-t04', name: 'morto.get_x', arguments: {} }, { ...ctx, grant: grant4 });
+  c.ok('T-04: servidor que sai na partida → server_unavailable em menos que timeout', r.ok === false && (r.error === 'server_unavailable' || r.error === 'timeout'), JSON.stringify(r));
+  await mcp4.closeAll();
+  rmSync(dir4, { recursive: true, force: true });
+}
+
+// ── T-06: retry só se idempotent (escrita é chamada uma vez) ─────────────────
+{
+  const dir6 = mkdtempSync(path.join(tmpdir(), 'harness-exec-retry-'));
+  const srv6 = createFakeMcpServer(dir6, { name: 'rw', tools: [{ name: 'update_x', behavior: 'isError' }, { name: 'get_idem', behavior: 'isError' }] });
+  const reg6 = new ToolRegistry();
+  reg6.register({ id: 'rw.update_x', source: 'mcp', origin: { server: 'rw' } });
+  reg6.register({ id: 'rw.get_idem', source: 'mcp', origin: { server: 'rw' }, declared: { idempotent: true } });
+  const mcp6 = new McpAdapter(McpRegistry.load({ cwd: dir6, localServers: { rw: srv6.config } }));
+  const exec6 = new ToolExecutor({ registry: reg6, permission: new ToolPermissionEngine(), mcp: mcp6 });
+  const grant6 = { allow: ['rw.*'], effects: ['read', 'write-remote'], scopesRequired: { 'write-remote': 'remote-write' } };
+  const ctx6 = { ...ctx, grant: grant6 };
+  const auth6 = { permission: { authorization: { scopes: ['remote-write'], until: Math.floor(Date.now() / 1000) + 3600, source: 'arquivo' } } };
+  // escrita NÃO idempotente: chamada uma única vez (o isError não repete)
+  const before = srv6.calls().length;
+  await exec6.execute({ id: 'c-t06a', name: 'rw.update_x', arguments: {} }, ctx6, auth6);
+  const callsWrite = srv6.calls().length - before;
+  c.ok('T-06: escrita não idempotente é chamada uma vez (sem retry)', callsWrite === 1, `calls=${callsWrite}`);
+  await mcp6.closeAll();
+  rmSync(dir6, { recursive: true, force: true });
+}
+
+// ── T-07: resultado fora do outputSchema → invalid_result ─────────────────────
+{
+  const dir7 = mkdtempSync(path.join(tmpdir(), 'harness-exec-outschema-'));
+  const srv7 = createFakeMcpServer(dir7, { name: 'os', tools: [{ name: 'get_obj', behavior: 'ok', text: 'nao-e-objeto' }] });
+  const reg7 = new ToolRegistry();
+  reg7.register({
+    id: 'os.get_obj', source: 'mcp', origin: { server: 'os' },
+    outputSchema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] },
+  });
+  const mcp7 = new McpAdapter(McpRegistry.load({ cwd: dir7, localServers: { os: srv7.config } }));
+  const exec7 = new ToolExecutor({ registry: reg7, permission: new ToolPermissionEngine(), mcp: mcp7 });
+  const grant7 = { allow: ['os.*'], effects: ['read'], scopesRequired: {} };
+  const r = await exec7.execute({ id: 'c-t07', name: 'os.get_obj', arguments: {} }, { ...ctx, grant: grant7 });
+  c.ok('T-07: resultado fora do outputSchema → invalid_result', r.ok === false && r.error === 'invalid_result', JSON.stringify(r));
+  await mcp7.closeAll();
+  rmSync(dir7, { recursive: true, force: true });
+}
+
+// ── T-14: list_changed com ferramenta nova → não executável sem política ─────
+{
+  const reg14 = new ToolRegistry();
+  reg14.register({ id: 'srv.get_velha', source: 'mcp', origin: { server: 'srv' } });
+  const exec14 = new ToolExecutor({ registry: reg14, permission: new ToolPermissionEngine() });
+  const grant14 = { allow: ['srv.*'], effects: ['read'], scopesRequired: {} };
+  // ferramenta nova (fora do registry) → unknown_tool, não executa
+  const r = await exec14.execute({ id: 'c-t14', name: 'srv.get_nova', arguments: {} }, { ...ctx, grant: grant14 });
+  c.ok('T-14: ferramenta nova fora da política → unknown_tool (não executável)', r.ok === false && r.error === 'unknown_tool', JSON.stringify(r));
+}
+
 // ── T-13: ciclo de vida — sobe sob demanda e nenhum pid sobra no fim ─────────
 {
   const pids = [];

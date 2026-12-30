@@ -206,10 +206,13 @@
   ok   src/spec/TaskPlan.ts: sem caminho de spec escrito à mão
   ok   src/spec/TestPlanScaffold.ts: sem caminho de spec escrito à mão
   ok   src/tools/ArgValidator.ts: sem caminho de spec escrito à mão
+  ok   src/tools/ToolDiscovery.ts: sem caminho de spec escrito à mão
   ok   src/tools/ToolExecutor.ts: sem caminho de spec escrito à mão
   ok   src/tools/ToolPermissionEngine.ts: sem caminho de spec escrito à mão
   ok   src/tools/ToolRegistry.ts: sem caminho de spec escrito à mão
   ok   src/tools/ToolRouter.ts: sem caminho de spec escrito à mão
+  ok   src/tools/ToolRuntimeCompat.ts: sem caminho de spec escrito à mão
+  ok   src/tools/adapters/CallMcp.ts: sem caminho de spec escrito à mão
   ok   src/tools/adapters/CliAdapter.ts: sem caminho de spec escrito à mão
   ok   src/tools/adapters/HttpAdapter.ts: sem caminho de spec escrito à mão
   ok   src/tools/adapters/McpAdapter.ts: sem caminho de spec escrito à mão
@@ -1801,7 +1804,7 @@ check-authorization: tudo ok
   ok   render não inventa ✅ quando há dívida
 
 check-audit-prose: tudo ok
-  ok   src/ tem 174 arquivo(s) TypeScript
+  ok   src/ tem 177 arquivo(s) TypeScript
   ok   nenhum nome de produto em código de src/
   ok   o check detecta vazamento quando existe
   ok   o check ignora comentário de linha
@@ -2362,10 +2365,10 @@ check-execution-memory: tudo ok
 › QALoop: tentativa 1/3 — rodando node -e "process.exit(0)"
 ✓ QALoop: "node -e "process.exit(0)"" passou.
   ok   QALoop: passa na 1ª
-› QALoop: tentativa 1/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-CdRsZ7/corrigido.flag') ? process.exit(0) : process.exit(1)"
-⚠ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-CdRsZ7/corrigido.flag') ? process.exit(0) : process.exit(1)"" falhou (code=1, timedOut=false).
-› QALoop: tentativa 2/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-CdRsZ7/corrigido.flag') ? process.exit(0) : process.exit(1)"
-✓ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-CdRsZ7/corrigido.flag') ? process.exit(0) : process.exit(1)"" passou.
+› QALoop: tentativa 1/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-H32U1J/corrigido.flag') ? process.exit(0) : process.exit(1)"
+⚠ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-H32U1J/corrigido.flag') ? process.exit(0) : process.exit(1)"" falhou (code=1, timedOut=false).
+› QALoop: tentativa 2/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-H32U1J/corrigido.flag') ? process.exit(0) : process.exit(1)"
+✓ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-H32U1J/corrigido.flag') ? process.exit(0) : process.exit(1)"" passou.
   ok   QALoop: falha → runFix chamado → passa
 › QALoop: tentativa 1/3 — rodando node -e "process.exit(1)"
 ⚠ QALoop: "node -e "process.exit(1)"" falhou (code=1, timedOut=false).
@@ -2544,6 +2547,10 @@ check-arg-validator: tudo ok
   ok   T-19: host declarado é aceito
   ok   T-19: host não declarado → não permitido
   ok   T-19: sem alvo declarado → não permitido
+  ok   T-04: servidor que sai na partida → server_unavailable em menos que timeout
+  ok   T-06: escrita não idempotente é chamada uma vez (sem retry)
+  ok   T-07: resultado fora do outputSchema → invalid_result
+  ok   T-14: ferramenta nova fora da política → unknown_tool (não executável)
   ok   T-13: nenhum pid sobra depois do closeAll
 check-tool-executor: tudo ok
   ok   envelope abre com origem e sha
@@ -2555,6 +2562,22 @@ check-tool-executor: tudo ok
   ok   escapeData neutraliza FIM DADO (com espaços)
   ok   instrução fixa existe e diz que dado não é ordem
 check-content-trust: tudo ok
+  ok   critério 1: nenhum callTool fora de src/tools/adapters/ (e primitivos)
+  ok   Orchestrator usa ToolExecutor no caminho único
+  ok   Orchestrator mantém o caminho compatível sem toolExecutor
+  ok   critério 6: catálogo filtra pela concessão (só srv.* read)
+  ok   critério 6: write-remote não entra no catálogo read-only
+check-tool-runtime: tudo ok
+  ok   T-01: resultado só tem ferramentas read permitidas
+  ok   T-01: nenhuma write-remote no resultado
+  ok   busca fora da concessão devolve vazio
+  ok   ranking: o item mais relevante vem primeiro
+  ok   limit respeitado
+check-tool-discovery: tudo ok
+  ok   critério 5: nenhuma bandeira policy:legacy / approval.mode:legacy no código
+  ok   McpRegistry sem tratamento de policy:legacy
+  ok   CodeGateCheck sem tratamento de approval.mode:legacy
+check-legacy-flags: tudo ok
   ok   initKeys gera chave + allowed_signers
   ok   APV-01: assinatura gravada
   ok   APV-01: verify valido libera

@@ -32,6 +32,8 @@ export interface ToolEntry {
   id: string;
   source: ToolSource;
   schema: JSONSchema;
+  /** Schema do resultado (quando declarado): discordância → invalid_result. */
+  outputSchema?: JSONSchema;
   effect: ToolEffect;
   idempotent: boolean;
   /** Regras de argumento (nome → regex), validadas pelo `ArgValidator`. */

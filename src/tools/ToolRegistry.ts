@@ -30,6 +30,7 @@ export interface RawTool {
   source: ToolSource;
   description?: string;
   schema?: JSONSchema;
+  outputSchema?: JSONSchema;
   origin?: ToolOrigin;
   /** Anotação MCP — só vale se o servidor estiver em `trustedServers`. */
   annotation?: { readOnlyHint?: boolean; destructiveHint?: boolean };
@@ -92,6 +93,7 @@ export class ToolRegistry {
       id: raw.id,
       source: raw.source,
       schema,
+      ...(raw.outputSchema ? { outputSchema: raw.outputSchema } : {}),
       effect,
       idempotent: raw.declared?.idempotent === true,
       argRules: raw.declared?.argRules,
