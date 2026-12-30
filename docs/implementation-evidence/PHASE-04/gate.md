@@ -64,7 +64,7 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Verdict (`PASSED`/`FAILED`) | _(a preencher pelo responsável)_ |
-| Responsável | |
-| Data | |
-| Comentário | |
+| Verdict (`PASSED`/`FAILED`) | **PASSED** |
+| Responsável | Ana Karla Santana |
+| Data | 30/12/2026 |
+| Comentário | Aprovada no chat ("pode seguir"). U1–U9; 8 critérios fechados; 121 `tudo ok`. **H7 NÃO RESPONDIDA**: os valores padrão de `agents.limits` seguem os de fixture (a decisão fica para a Fase 5-6 / antes do uso em produção). `CliAgentRuntime` não entregue (T-SBX-03). |

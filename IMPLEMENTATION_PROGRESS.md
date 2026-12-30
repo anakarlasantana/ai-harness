@@ -13,8 +13,8 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Etapa atual | PHASE-01A..PHASE-03 `PASSED`. PHASE-04 em TESTING (gate pronto) — **H7 NÃO RESPONDIDA** (valores de limite de fixture). |
-| Próxima etapa candidata | PHASE-04 (gate) |
+| Etapa atual | PHASE-01A..PHASE-04 `PASSED` (H7 em aberto, valores de fixture). PHASE-05-06 (paralelismo e otimização) em IN_PROGRESS. |
+| Próxima etapa candidata | PHASE-05-06 |
 | Commit base do harness | `2906edb` |
 
 ## 2. Estado das etapas
@@ -27,8 +27,8 @@
 | PHASE-01C | `PASSED` | PHASE-01A (não em paralelo com a 1B) | H5 ✓ (remover) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01C-DEPENDENCIES.md` |
 | PHASE-02 | `PASSED` | PHASE-01B, PHASE-01C | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-02-TOOL-RUNTIME.md` |
 | PHASE-03 | `PASSED` | PHASE-02 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-03-TASK-RUNTIME.md` |
-| PHASE-04 | `TESTING` | PHASE-03; `CliAgentRuntime` condicional ao T-SBX-03 | H7 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-04-SUPERVISOR.md` |
-| PHASE-05-06 | `NOT_STARTED` | PHASE-04 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-05-06-PARALLELISM-OPTIMIZATION.md` |
+| PHASE-04 | `PASSED` | PHASE-03; `CliAgentRuntime` condicional ao T-SBX-03 | H7 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-04-SUPERVISOR.md` |
+| PHASE-05-06 | `IN_PROGRESS` | PHASE-04 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-05-06-PARALLELISM-OPTIMIZATION.md` |
 | FINAL | `NOT_STARTED` | PHASE-05-06 | H9 | `spec/EVOLUCAO-AGENTIC/fases/FINAL-VALIDATION.md` |
 
 **Ordem da 1B e da 1C:** a padrão é 1A → 1B → 1C. Alternativa permitida: 1A → 1C → 1B. Ordem escolhida: _(a registrar pelo responsável)_.
@@ -140,6 +140,7 @@
 | PHASE-01C | **PASSED** | Ana Karla Santana | 30/12/2026 | aprovada no chat; 6 critérios fechados; 96 `tudo ok`; 3 mutantes reprovam | `docs/implementation-evidence/PHASE-01C/gate.md` |
 | PHASE-02 | **PASSED** | Ana Karla Santana | 30/12/2026 | aprovada no chat; T-01…T-19; 6 critérios; 105 `tudo ok`; 9 mutantes | `docs/implementation-evidence/PHASE-02/gate.md` |
 | PHASE-03 | **PASSED** | Ana Karla Santana | 30/12/2026 | aprovada no chat; U1–U9; 7 critérios; 114 `tudo ok`; D10: não adotar LangGraph | `docs/implementation-evidence/PHASE-03/gate.md` |
+| PHASE-04 | **PASSED** | Ana Karla Santana | 30/12/2026 | aprovada no chat; U1–U9; 8 critérios; 121 `tudo ok`; H7 NÃO RESPONDIDA (limites de fixture); CliAgentRuntime não entregue (T-SBX-03) | `docs/implementation-evidence/PHASE-04/gate.md` |
 
 ## 6. Testes por etapa
 
