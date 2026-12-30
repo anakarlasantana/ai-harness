@@ -97,6 +97,7 @@
 | 29/12/2026 | PHASE-01C 2A (H5=remover) | removido o SDK `openai` (só `fetch`) | audit high 2→1; check-openai-provider verde; npm run check 94 | `docs/implementation-evidence/PHASE-01C/U2A-remove-openai-sdk/output.txt` |
 | 29/12/2026 | validação de entrega | `npm run validate` (carga de propósito 1A/1B/1C) | 17/17 ok; coverage ratchet ok (baseline regenerado) | `docs/implementation-evidence/validate-delivery/proposito.txt` |
 | 29/12/2026 | PHASE-01C 3 (zod 4) | 3a schemas + 3b `zod@^4.6.7` | `npm audit --omit=dev` total=0; npm run check 94 | `docs/implementation-evidence/PHASE-01C/U3-zod4/output.txt` |
+| 29/12/2026 | PHASE-01C 4 + 3c | `templates.lock` (AUD-018) + contrato real IN/.example zod4 | check-templates-lock verde + mutante; npm run check 95 | `docs/implementation-evidence/PHASE-01C/U4-templates-lock/output.txt` |
 
 ## 5. Gates aprovados
 

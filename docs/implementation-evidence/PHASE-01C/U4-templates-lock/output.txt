@@ -1,0 +1,11 @@
+=== check-templates-lock ===
+  ok   templates.lock existe
+  ok   nenhum arquivo de templates fora do lock (AUD-018)
+  ok   nenhum prompt/template alterado sem atualizar o lock
+  ok   nenhum arquivo do lock que sumiu
+check-templates-lock: tudo ok
+
+=== 3c: .example e IN carregam com zod4 ===
+.example ok: true
+IN ok: true
+final exit=0

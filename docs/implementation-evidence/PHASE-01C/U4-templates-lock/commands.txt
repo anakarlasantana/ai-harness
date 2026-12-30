@@ -1,0 +1,15 @@
+# PHASE-01C passo 4 + 3c — templates.lock (AUD-018) + contrato real
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+node scripts/check-templates-lock.mjs
+npm run check
+```
+
+Mudanças:
+- `templates.lock` (novo): sha256 por arquivo de `templates/kiro-v5/**` (88 arquivos).
+- `scripts/check-templates-lock.mjs` (novo): reprova hash divergente, arquivo fora do
+  lock, ou arquivo do lock que sumiu. Ligado ao `check:all`.
+- Mutação negativa: alterar um prompt sem atualizar o lock → reprova (exit 1).
+- 3c: `.example` e `.harness/context.json` do IN carregam com zod 4.

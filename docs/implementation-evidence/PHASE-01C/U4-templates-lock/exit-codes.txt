@@ -1,0 +1,3 @@
+check-templates-lock: exit=0
+mutante (alterar prompt): exit=1
+3c: .example e IN ok com zod4
