@@ -28,3 +28,22 @@
   do alvo" que o protocolo D11 pede.
 - Alternativa: credenciar o `azure-devops` para o CredentialBroker (o alvo declarar
   `security.credentials` para o MCP) — mudança no contrato do IN, decisão sua.
+
+## Continuação (30/12, 16:20)
+- Causa do Azure Unauthorized **achada**: o contrato do IN declarava `azure-devops` sem
+  `AZURE_DEVOPS_AUTH_METHOD: "azure-identity"` (o `~/.kiro/settings/mcp.json` tem).
+  Adicionado ao `.harness/context.json` do IN (backup `.bak-bench64`) → o MCP azure sobe.
+  Só o `figma` segue Unauthorized (sem token) — normal.
+- **Novo achado (arquitetural)**: no plano interno (`ai build code`) as únicas ferramentas
+  nativas são `repo_map` e `tools_search`. Não existe ferramenta nativa de read/write de
+  arquivo — quem escreve código é o **chat** (Kiro/Cline) com as ferramentas do provedor.
+  Por isso o run deu `0 arquivo(s) no diff` mesmo com 14 tool calls (modelo preso nas MCP).
+- Portanto o **fluxo novo** do D11 (`ai run start --supervisor auto`) precisa delegar ao
+  **chat** — que é o que a sua instrução aponta: **rode o D no Cline com deepseek**
+  (o `ClineAgentSync`/`ai ops cline sync-agents` configura os agentes do Cline no alvo).
+
+## Estado
+- Deepseek funciona (openai-compatible, `deepseek-flash`), Cline CLI funciona com a
+  `openAiApiKey` (a `deepSeekApiKey` está inválida, 401).
+- Kiro sem quota até 01/01.
+- O 6.4 real não fechou: falta executar o fluxo pelo **Cline (deepseek)**.
