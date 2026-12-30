@@ -43,7 +43,7 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Verdict (`PASSED`/`FAILED`) | _(a preencher pelo responsável)_ |
-| Responsável | |
-| Data | |
-| Comentário | |
+| Verdict (`PASSED`/`FAILED`) | **PASSED** |
+| Responsável | Ana Karla Santana |
+| Data | 29/12/2026 |
+| Comentário | Aprovada no chat. 7/8 unidades (U4 BLOCKED: T-SBX-03 SSO real no bwrap); `npm run check` 94 `tudo ok`. Pendências registradas (MCP no sandbox, warn/none, plan approve, TTY, MCP bwrap). |

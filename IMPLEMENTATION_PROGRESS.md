@@ -13,8 +13,8 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Etapa atual | PHASE-01A `PASSED`. PHASE-01B `TESTING` (7/8 unidades; U4 BLOCKED: T-SBX-03 SSO real). Próxima: PHASE-01C (H5). |
-| Próxima etapa candidata | PHASE-01B (gate) / PHASE-01C |
+| Etapa atual | PHASE-01A e PHASE-01B `PASSED`. Próxima: PHASE-01C (H5). Depois carga de testes de validação (pedido do responsável). |
+| Próxima etapa candidata | PHASE-01C |
 | Commit base do harness | `2906edb` |
 
 ## 2. Estado das etapas
@@ -23,7 +23,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | PHASE-00 | `PASSED` | — | H8 ✓ (c8), H9 (adiada p/ FINAL) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-00-BASELINE.md` |
 | PHASE-01A | `PASSED` | PHASE-00 (`PASSED`) | H3 ✓, H4 ✓, H10 ✓, H11 ✓, H12 ✓, H13 ✓ | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01A-SECURITY-CORE.md` |
-| PHASE-01B | `TESTING` | PHASE-01A | H1 ✓, H2 ✓, H6 ✓, H14 ✓ | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01B-SANDBOX-APPROVAL.md` |
+| PHASE-01B | `PASSED` | PHASE-01A | H1 ✓, H2 ✓, H6 ✓, H14 ✓ | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01B-SANDBOX-APPROVAL.md` |
 | PHASE-01C | `NOT_STARTED` | PHASE-01A (não em paralelo com a 1B) | H5 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01C-DEPENDENCIES.md` |
 | PHASE-02 | `NOT_STARTED` | PHASE-01B, PHASE-01C | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-02-TOOL-RUNTIME.md` |
 | PHASE-03 | `NOT_STARTED` | PHASE-02 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-03-TASK-RUNTIME.md` |
@@ -101,6 +101,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | PHASE-00 | **PASSED** | Ana Karla Santana | 29/12/2026 | aprovada no chat; `check:mutation` registrado como pendência fora do escopo (script desatualizado) | `docs/implementation-evidence/PHASE-00/gate.md` |
 | PHASE-01A | **PASSED** | Ana Karla Santana | 29/12/2026 | aprovada no chat; 10 unidades; 91 `tudo ok`; aplica mudanças no alvo IN (context.json/mcp.json/sync-agents) autorizadas | `docs/implementation-evidence/PHASE-01A/gate.md` |
+| PHASE-01B | **PASSED** | Ana Karla Santana | 29/12/2026 | aprovada no chat; 7/8 unidades (U4 BLOCKED: T-SBX-03 SSO real); 94 `tudo ok`; pendências registradas no gate | `docs/implementation-evidence/PHASE-01B/gate.md` |
 
 ## 6. Testes por etapa
 
@@ -135,4 +136,5 @@
 | :--- | :--- | :--- | :--- | :--- |
 | 29/12/2026 | PHASE-01A / 01C | O passo 1 de dependências (`cross-spawn`, `hono`, SDK MCP) foi colocado na 1A, conforme a validação D6, em vez de na 1C, como sugeriu o pedido | Corrige a vulnerabilidade crítica mais cedo, sem troca de versão maior | **confirmado pelo responsável em 29/12/2026**: fica na 1A; proibido antecipar na Fase 0 |
 | 29/12/2026 | PHASE-01A U9 | Gap de paridade de provedor: a U9 (H10, revisor sem shell) foi aplicada só no Kiro; o Cline ficou com `bash` nas etapas de revisão (o escopo da spec citava "ClineAgentSync (equivalente)") | Paridade Kiro↔Cline exigida (PHASE-02 crit. 6; PHASE-01A U9) | **corrigido** (commit `9134239`): ClineAgentSync sem `bash` em qa/review/debug/webperf/audit + check; Claude não gera agentes com shell (não se aplica) |
-| 29/12/2026 | (documentação de adoção) | PENDENTE até o fim da 1B: atualizar `docs/como-configurar-um-repositorio.md` com o checklist de "ligar o novo harness nos repositórios" (security.sandbox/commands/credentials/trustedBinaries/failMode; negação por padrão do MCP; `ai ops cline sync-agents --emit` além do Kiro; gate de onboarding) | Responsável pediu (29/12/2026): documentar o que é preciso para ligar o harness nos repositórios após finalizar a implementação | **decisão do responsável: opção A** (aplicar a doc ao final da implementação). Registrado aqui para não se perder |
+| 29/12/2026 | (documentação de adoção) | PENDENTE até o fim da implementação: atualizar `docs/como-configurar-um-repositorio.md` com o checklist de "ligar o novo harness nos repositórios" (security.sandbox/commands/credentials/trustedBinaries/failMode; negação por padrão do MCP; `ai ops cline sync-agents --emit` além do Kiro; gate de onboarding) | Responsável pediu (29/12/2026): documentar o que é preciso para ligar o harness nos repositórios após finalizar a implementação | **decisão do responsável: opção A** (aplicar a doc ao final da implementação). Registrado aqui para não se perder |
+| 29/12/2026 | (validação pós-implementação) | Carga de testes em toda a implementação (1A+1B) para validar o objetivo, depois dos gates | Pedido do responsável ao aprovar a 1B (29/12/2026) | **pendente** — executar quando o responsável definir o momento (após 1C ou já) |
