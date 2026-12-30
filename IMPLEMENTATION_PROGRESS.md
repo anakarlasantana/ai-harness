@@ -133,6 +133,11 @@
 | 30/12/2026 | PHASE-05 U2 | sobreposição de escopo (PAR-01) | check-scope-overlap 8 ok | `docs/implementation-evidence/PHASE-05/U2-scope-overlap/` |
 | 30/12/2026 | PHASE-05 U3 | IntegrationManager (P-07/P-09/PAR-02/PAR-03) | check-integration-manager 8 ok | `docs/implementation-evidence/PHASE-05/U3-integration-manager/` |
 | 30/12/2026 | PHASE-05 U4 | rollback na integração paralela (P-10 em paralelo) | check-parallel-rollback 4 ok | `docs/implementation-evidence/PHASE-05/U4-parallel-rollback/` |
+| 30/12/2026 | PHASE-06 U5 | ModelRouter (MR-01..04) | check-model-router 6 ok | `docs/implementation-evidence/PHASE-06/U5-model-router/` |
+| 30/12/2026 | PHASE-06 U6 | BudgetGuard em paralelo (BUD-02; pool) | check-budget-pool 9 ok | `docs/implementation-evidence/PHASE-06/U6-budget-pool/` |
+| 30/12/2026 | PHASE-06 U7 | descoberta sob demanda (OPT-01; index/expand) | check-tool-discovery-ondemand 6 ok | `docs/implementation-evidence/PHASE-06/U7-discovery-ondemand/` |
+| 30/12/2026 | PHASE-06 U8 | HistoryCompactor (OPT-02/03) | check-history-compactor 7 ok | `docs/implementation-evidence/PHASE-06/U8-history-compactor/` |
+| 30/12/2026 | PHASE-06 U9 | benchmark paralelo sintético (S1–S6) | bench-parallel ok | `docs/implementation-evidence/PHASE-06/U9-benchmark/` |
 
 ## 5. Gates aprovados
 

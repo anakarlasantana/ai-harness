@@ -1,0 +1,1 @@
+bench-parallel: exit=0 (S1-S6 x 3 runs)

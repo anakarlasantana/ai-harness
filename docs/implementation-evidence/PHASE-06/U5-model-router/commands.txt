@@ -1,0 +1,1 @@
+check-model-router: exit=0 (6 ok)

@@ -1,0 +1,1 @@
+check-history-compactor: exit=0 (7 ok)

@@ -160,6 +160,36 @@ export class ToolExecutor {
     return this.deps.mcp.invoke(server, bare, args, entry.timeoutMs);
   }
 
+  /**
+   * PHASE-06 U7 (OPT-01) — índice compacto: nome + descrição curta, SEM o schema
+   * completo. O modelo começa só com o índice e a ferramenta `tools.search`; o
+   * esquema completo entra quando ele chama a ferramenta (expanded).
+   */
+  indexFor(grant: ToolContext['grant']): Array<{ name: string; server: string; description: string }> {
+    return this.catalogFor(grant).map((t) => ({
+      name: t.name,
+      server: t.server,
+      description: (t.description ?? '').split('\n')[0]!.slice(0, 120),
+    }));
+  }
+
+  /** O esquema completo de um id (para a expansão sob demanda). */
+  expand(id: string): ToolDefinition | undefined {
+    let e = this.deps.registry.get(id) ?? this.deps.registry.get(id.includes('.') ? id : `harness.${id}`);
+    if (!e && !id.includes('.')) {
+      // nome sem servidor: resolve só se houver um único candidato (como o ToolRouter)
+      const cands = this.deps.registry.all().filter((x) => x.id.split('.').pop() === id);
+      if (cands.length === 1) e = cands[0];
+    }
+    if (!e) return undefined;
+    return {
+      name: e.id.includes('.') ? e.id.split('.').slice(1).join('.') : e.id,
+      description: e.description ?? '',
+      inputSchema: e.schema,
+      server: e.origin.server ?? e.id.split('.')[0] ?? 'harness',
+    };
+  }
+
   /** Catálogo filtrado pela concessão — mesma lista para qualquer provedor (critério 6). */
   catalogFor(grant: ToolContext['grant']): ToolDefinition[] {
     return this.deps.registry

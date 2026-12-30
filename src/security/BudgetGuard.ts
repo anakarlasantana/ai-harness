@@ -46,3 +46,56 @@ export class BudgetGuard {
     return currentAgents < this.budget.maxAgents;
   }
 }
+
+
+/**
+ * PHASE-06 U6 (BUD-02) — `SharedBudgetPool`: o orçamento do TRACE compartilhado
+ * por vários agentes em paralelo. A soma do uso de todos não ultrapassa o
+ * orçamento do trace; cada guard filho consulta/registra no pool.
+ */
+export class SharedBudgetPool {
+  private total: BudgetUsage = { credits: 0, tokens: 0, wallMs: 0 };
+
+  constructor(private readonly budget: Budget, private readonly startedAt = Date.now()) {}
+
+  /** Tenta reservar o uso: se a soma passaria do orçamento, recusa e registra. */
+  tryRecord(delta: { credits?: number; tokens?: number }): { ok: boolean; reason?: 'credits' | 'tokens' } {
+    const credits = this.total.credits + (delta.credits ?? 0);
+    const tokens = this.total.tokens + (delta.tokens ?? 0);
+    if (this.budget.credits !== undefined && credits > this.budget.credits) {
+      return { ok: false, reason: 'credits' };
+    }
+    if (this.budget.tokens !== undefined && tokens > this.budget.tokens) {
+      return { ok: false, reason: 'tokens' };
+    }
+    this.total.credits = credits;
+    this.total.tokens = tokens;
+    this.total.wallMs = Date.now() - this.startedAt;
+    return { ok: true };
+  }
+
+  get usage(): BudgetUsage {
+    return { ...this.total, wallMs: Date.now() - this.startedAt };
+  }
+
+  exhausted(): { exhausted: boolean; reason?: 'credits' | 'tokens' | 'wall' } {
+    const wall = Date.now() - this.startedAt;
+    if (this.budget.credits !== undefined && this.total.credits >= this.budget.credits) return { exhausted: true, reason: 'credits' };
+    if (this.budget.tokens !== undefined && this.total.tokens >= this.budget.tokens) return { exhausted: true, reason: 'tokens' };
+    if (this.budget.wallMs !== undefined && wall >= this.budget.wallMs) return { exhausted: true, reason: 'wall' };
+    return { exhausted: false };
+  }
+}
+
+/** Um guard filho preso a um `SharedBudgetPool` (BUD-02: soma ≤ orçamento do trace). */
+export class PooledBudgetGuard {
+  constructor(private readonly pool: SharedBudgetPool) {}
+
+  tryRecord(delta: { credits?: number; tokens?: number }): { ok: boolean; reason?: 'credits' | 'tokens' } {
+    return this.pool.tryRecord(delta);
+  }
+
+  exhausted(): { exhausted: boolean; reason?: 'credits' | 'tokens' | 'wall' } {
+    return this.pool.exhausted();
+  }
+}
