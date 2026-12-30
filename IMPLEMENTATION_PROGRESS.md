@@ -13,8 +13,8 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Etapa atual | PHASE-01A..PHASE-04 `PASSED` (H7 em aberto). PHASE-05-06 em TESTING — Parte 5 e Parte 6 prontas para o gate. |
-| Próxima etapa candidata | PHASE-05-06 (gate Parte 5 → Parte 6) |
+| Etapa atual | PHASE-01A..PHASE-05-06 `PASSED`. FINAL-VALIDATION em IN_PROGRESS (H9: benchmark real autorizado). |
+| Próxima etapa candidata | FINAL-VALIDATION |
 | Commit base do harness | `2906edb` |
 
 ## 2. Estado das etapas
@@ -28,8 +28,8 @@
 | PHASE-02 | `PASSED` | PHASE-01B, PHASE-01C | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-02-TOOL-RUNTIME.md` |
 | PHASE-03 | `PASSED` | PHASE-02 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-03-TASK-RUNTIME.md` |
 | PHASE-04 | `PASSED` | PHASE-03; `CliAgentRuntime` condicional ao T-SBX-03 | H7 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-04-SUPERVISOR.md` |
-| PHASE-05-06 | `TESTING` | PHASE-04 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-05-06-PARALLELISM-OPTIMIZATION.md` |
-| FINAL | `NOT_STARTED` | PHASE-05-06 | H9 | `spec/EVOLUCAO-AGENTIC/fases/FINAL-VALIDATION.md` |
+| PHASE-05-06 | `PASSED` | PHASE-04 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-05-06-PARALLELISM-OPTIMIZATION.md` |
+| FINAL | `IN_PROGRESS` | PHASE-05-06 | H9 | `spec/EVOLUCAO-AGENTIC/fases/FINAL-VALIDATION.md` |
 
 **Ordem da 1B e da 1C:** a padrão é 1A → 1B → 1C. Alternativa permitida: 1A → 1C → 1B. Ordem escolhida: _(a registrar pelo responsável)_.
 
@@ -45,7 +45,7 @@
 | H6 | Lançador do chat no IN | 1B U7 | recomendado · obrigatório para escrita (a partir de quando) | **recomendado** (não obrigatório) | 29/12/2026 |
 | H7 | Padrões de `agents.limits` | 4 U2 | valores a definir (`maxDepth`, `maxAgents`, `maxParallel`, orçamento) | | |
 | H8 | Relatório de cobertura | 0 U5 | `c8` devDependency · script próprio | **`c8` devDependency** (alternativa A) | 29/12/2026 |
-| H9 | Demandas reais e anonimização | 0 U7, FINAL | lista de 6 demandas · adiar para a FINAL | **adiada para a FINAL** (U7 entregue só com o sintético S1–S6) | 29/12/2026 |
+| H9 | Demandas reais e anonimização | 0 U7, FINAL | lista de 6 demandas · adiar para a FINAL | **benchmark real autorizado** ("eu autoriso, pode seguir em ordem com a indicacao") — 30/12/2026 | 30/12/2026 |
 | H10 | Agentes do chat sem `shell` já | 1A U9 | lista sugerida na validação D12 · ajustada | **lista da validação D12** — só-leitura sem teste: `adr-reviewer`, `architecture-reviewer`, `estimation-analyst`, `risk-analyst`, `context-gatherer` | 29/12/2026 |
 | H11 | Remover `docker`/`node`/`python` genéricos do `execSafe` | 1A U5 | sim · manter com escopo (não recomendado) | **sim (remover)** — comandos só via `security.commands` declarados; `docker` nunca volta | 29/12/2026 |
 | H12 | Restringir o `KIRO_CLI_BIN` | 1A U8 | lista `trustedBinaries` · só o `PATH` padrão | **lista `trustedBinaries`** — caminho em `security.trustedBinaries.kiro` ou o padrão do PATH | 29/12/2026 |
@@ -150,6 +150,8 @@
 | PHASE-02 | **PASSED** | Ana Karla Santana | 30/12/2026 | aprovada no chat; T-01…T-19; 6 critérios; 105 `tudo ok`; 9 mutantes | `docs/implementation-evidence/PHASE-02/gate.md` |
 | PHASE-03 | **PASSED** | Ana Karla Santana | 30/12/2026 | aprovada no chat; U1–U9; 7 critérios; 114 `tudo ok`; D10: não adotar LangGraph | `docs/implementation-evidence/PHASE-03/gate.md` |
 | PHASE-04 | **PASSED** | Ana Karla Santana | 30/12/2026 | aprovada no chat; U1–U9; 8 critérios; 121 `tudo ok`; H7 NÃO RESPONDIDA (limites de fixture); CliAgentRuntime não entregue (T-SBX-03) | `docs/implementation-evidence/PHASE-04/gate.md` |
+| PHASE-05 (Parte 5) | **PASSED** | Ana Karla Santana | 30/12/2026 | aprovada no chat; U1–U4; PAR-01..03; pendência SEC-PAR | `docs/implementation-evidence/PHASE-05/gate-part5.md` |
+| PHASE-06 (Parte 6) | **PASSED** | Ana Karla Santana | 30/12/2026 | aprovada no chat; U5–U9; MR/BUD/OPT; pendências registradas | `docs/implementation-evidence/PHASE-06/gate-part6.md` |
 
 ## 6. Testes por etapa
 

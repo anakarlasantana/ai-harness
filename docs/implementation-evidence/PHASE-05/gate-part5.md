@@ -50,7 +50,7 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Verdict (`PASSED`/`FAILED`) | _(a preencher pelo responsável)_ |
-| Responsável | |
-| Data | |
-| Comentário | |
+| Verdict (`PASSED`/`FAILED`) | **PASSED** |
+| Responsável | Ana Karla Santana |
+| Data | 30/12/2026 |
+| Comentário | Aprovada no chat ("eu autoriso, pode seguir em ordem com a indicacao"). U1–U4; P-01/02/04/05, P-07/09/10, PAR-01..03 ok; pendências: SEC-PAR (check:security-bypass inexistente), benchmark 3 colunas, maxParallel depende de H7. |
