@@ -67,7 +67,7 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Verdict (`PASSED`/`FAILED`) | _(a preencher pelo responsável)_ |
-| Responsável | |
-| Data | |
-| Comentário | |
+| Verdict (`PASSED`/`FAILED`) | **PASSED** |
+| Responsável | Ana Karla Santana |
+| Data | 30/12/2026 |
+| Comentário | Aprovada no chat ("pode seguir para proxima fase"). T-01…T-19 verdes; 6 critérios fechados; 105 `tudo ok`; 9 mutantes reprovam. |
