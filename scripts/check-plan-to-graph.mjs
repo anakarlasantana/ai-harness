@@ -49,4 +49,14 @@ const dir = mkdtempSync(path.join(tmpdir(), 'harness-plan-'));
 }
 
 rmSync(dir, { recursive: true, force: true });
+// ── declaredRepos: tasks.md do IN (escopo relativo) → repos do contrato ─────
+{
+  const d3 = mkdtempSync(path.join(tmpdir(), 'harness-plan-in-'));
+  writeFileSync(path.join(d3, 'tasks.md'), '- [ ] **T-1 — x.** mexe em `src/views/a.vue` e cobre CA-1.');
+  const plano = parseTaskPlan(d3);
+  const g = planToGraph(plano, 'trace-in', { declaredRepos: ['sin.frontend'] });
+  c.ok('declaredRepos: escopo relativo → repos do contrato (sin.frontend)', JSON.stringify(g.get('T-1')?.repos) === JSON.stringify(['sin.frontend']), JSON.stringify(g.get('T-1')?.repos));
+  rmSync(d3, { recursive: true, force: true });
+}
+
 c.end();

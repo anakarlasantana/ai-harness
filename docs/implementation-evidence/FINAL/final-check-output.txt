@@ -2392,10 +2392,10 @@ check-execution-memory: tudo ok
 › QALoop: tentativa 1/3 — rodando node -e "process.exit(0)"
 ✓ QALoop: "node -e "process.exit(0)"" passou.
   ok   QALoop: passa na 1ª
-› QALoop: tentativa 1/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-xJPa06/corrigido.flag') ? process.exit(0) : process.exit(1)"
-⚠ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-xJPa06/corrigido.flag') ? process.exit(0) : process.exit(1)"" falhou (code=1, timedOut=false).
-› QALoop: tentativa 2/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-xJPa06/corrigido.flag') ? process.exit(0) : process.exit(1)"
-✓ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-xJPa06/corrigido.flag') ? process.exit(0) : process.exit(1)"" passou.
+› QALoop: tentativa 1/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-bOlSFZ/corrigido.flag') ? process.exit(0) : process.exit(1)"
+⚠ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-bOlSFZ/corrigido.flag') ? process.exit(0) : process.exit(1)"" falhou (code=1, timedOut=false).
+› QALoop: tentativa 2/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-bOlSFZ/corrigido.flag') ? process.exit(0) : process.exit(1)"
+✓ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-bOlSFZ/corrigido.flag') ? process.exit(0) : process.exit(1)"" passou.
   ok   QALoop: falha → runFix chamado → passa
 › QALoop: tentativa 1/3 — rodando node -e "process.exit(1)"
 ⚠ QALoop: "node -e "process.exit(1)"" falhou (code=1, timedOut=false).
@@ -2628,6 +2628,7 @@ check-task-store: tudo ok
   ok   tasks.md: checklist vira grafo com 2 tarefas
   ok   tasks.md: escopo/cobre inferidos
   ok   tasks.md: frontier teste no T-2
+  ok   declaredRepos: escopo relativo → repos do contrato (sin.frontend)
 check-plan-to-graph: tudo ok
   ok   createIntegrationBranch cria a branch de integração
   ok   P-13: worktree criada para cada repositório

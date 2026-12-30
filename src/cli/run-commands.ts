@@ -75,13 +75,14 @@ export function registerRunCommands(program: Command): void {
         process.exitCode = 1;
         return;
       }
-      const graph = planToGraph(plano, trace);
+      const declaredReposCfg = Object.keys((LocalContextLoader.load(cwd).config as { repos?: Record<string, unknown> }).repos ?? {});
+      const graph = planToGraph(plano, trace, { declaredRepos: declaredReposCfg } as never);
       const store = new TaskStore(targetOf(cwd), trace);
       const fp = store.save(graph);
       // PHASE-04 U8: `--supervisor auto|off` — a Triagem determinística decide
       // se o Supervisor é usado. O padrão é `off` até o gate (spec 3.9).
       const risco = evaluatePlanRisk(plano);
-      const reposPlano = planToGraphRepos(plano.tarefas.map((t) => t.escopo));
+      const reposPlano = planToGraphRepos(plano.tarefas.map((t) => t.escopo), declaredReposCfg);
       const cls = triage({
         prompt: specId,
         hasApprovedPlan: true,
@@ -92,7 +93,7 @@ export function registerRunCommands(program: Command): void {
       const supervisor = opts.supervisor === 'auto' ? cls === 'complex' : false;
       // branch de integração em cada repositório (raiz .git ou repos filhos)
       const wm = new WorkspaceManager(targetOf(cwd), trace);
-      const repos = planToGraphRepos(plano.tarefas.map((t) => t.escopo));
+      const repos = planToGraphRepos(plano.tarefas.map((t) => t.escopo), declaredReposCfg);
       for (const r of repos) {
         const repoDir = path.join(cwd, r);
         if (existsSync(path.join(repoDir, '.git'))) wm.createIntegrationBranch(repoDir);
@@ -239,12 +240,20 @@ export function registerRunCommands(program: Command): void {
     });
 }
 
-/** Repos do plano: primeiro segmento dos escopos que têm subpasta. */
-function planToGraphRepos(escopos: string[][]): string[] {
+/**
+ * Repos do plano. Primeiro segmento dos escopos — MAS só quando ele é um repo
+ * declarado no contrato (`repos` do alvo). O tasks.md do IN usa caminho
+ * relativo ao repo (`src/views/...`), sem prefixo; nesse caso os repos vêm do
+ * contrato (declarados) e não do primeiro segmento (que seria `src`).
+ */
+function planToGraphRepos(escopos: string[][], declaredRepos?: string[]): string[] {
+  const declarados = new Set(declaredRepos ?? []);
   const out = new Set<string>();
   for (const e of escopos) for (const p of e) {
     const seg = p.split('/')[0];
-    if (seg && !seg.includes('*')) out.add(seg);
+    if (seg && !seg.includes('*') && (declarados.size === 0 || declarados.has(seg))) out.add(seg);
   }
+  // nenhum escopo começa por repo declarado → os repos são os declarados (formato IN).
+  if (out.size === 0 && declarados.size > 0) for (const d of declarados) out.add(d);
   return [...out];
 }
