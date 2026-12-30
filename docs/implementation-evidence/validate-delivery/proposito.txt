@@ -1,0 +1,22 @@
+
+=== Carga de testes — propósito das etapas entregues ===
+  ok   check-security-policy
+  ok   check-redactor
+  ok   check-audit-log
+  ok   check-credential-broker
+  ok   check-sandbox
+  ok   check-approval-service
+  ok   check-approval-legacy
+  ok   check-pending-endpoint
+  ok   check-mcp-runtime
+  ok   check-orchestrator-core
+  ok   check-exec-safe
+  ok   check-umbrella
+  ok   check-openai-provider
+  ok   check-claude-provider
+  ok   check-kiro-provider
+  ok   check-session-deps
+  ok   check-coverage-ratchet
+
+17/17 ok · 0 falha(s)
+final exit=0

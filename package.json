@@ -92,6 +92,7 @@
     "check:audit-log": "node scripts/check-audit-log.mjs",
     "check:credential-broker": "node scripts/check-credential-broker.mjs",
     "coverage": "node scripts/coverage-report.mjs",
+    "validate": "node scripts/validate-delivery.mjs",
     "coverage:ratchet": "node scripts/check-coverage-ratchet.mjs",
     "check:umbrella": "node scripts/check-umbrella.mjs",
     "check:audit-verdict": "node scripts/check-audit-verdict.mjs",

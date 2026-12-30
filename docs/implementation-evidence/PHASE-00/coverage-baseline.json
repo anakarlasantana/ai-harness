@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T21:11:14.564Z",
+  "generatedAt": "2026-12-30T12:55:04.388Z",
   "checks": [
     "check:fakes",
     "check:session-deps",
@@ -18,18 +18,18 @@
   "files": {
     "src/engine/CommandRunner.ts": {
       "statements": {
-        "total": 152,
-        "covered": 140,
-        "pct": 92.11
+        "total": 182,
+        "covered": 160,
+        "pct": 87.91
       },
       "branches": {
-        "total": 28,
-        "covered": 27,
-        "pct": 96.43
+        "total": 32,
+        "covered": 28,
+        "pct": 87.5
       },
       "functions": {
-        "total": 2,
-        "covered": 2,
+        "total": 3,
+        "covered": 3,
         "pct": 100
       }
     },
@@ -154,19 +154,19 @@
     },
     "src/providers/OpenAIProvider.ts": {
       "statements": {
-        "total": 261,
-        "covered": 203,
-        "pct": 77.78
+        "total": 217,
+        "covered": 189,
+        "pct": 87.1
       },
       "branches": {
-        "total": 47,
+        "total": 37,
         "covered": 19,
-        "pct": 40.43
+        "pct": 51.35
       },
       "functions": {
-        "total": 10,
+        "total": 9,
         "covered": 8,
-        "pct": 80
+        "pct": 88.89
       }
     },
     "src/providers/ProviderFactory.ts": {
@@ -194,8 +194,8 @@
       },
       "branches": {
         "total": 62,
-        "covered": 51,
-        "pct": 82.26
+        "covered": 50,
+        "pct": 80.65
       },
       "functions": {
         "total": 11,

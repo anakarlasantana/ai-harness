@@ -95,6 +95,7 @@
 | 29/12/2026 | PHASE-01B U8 | umbrella avisa sandbox.chat=required sem lançador | check-umbrella U8 verde | `docs/implementation-evidence/PHASE-01B/U8-umbrella-warning/output.txt` |
 | 29/12/2026 | PHASE-01B U7 | lançador `ai ops chat-sandbox` + `/api/pending` (somente leitura) | DSH-01/02 verdes; check-cli 73 | `docs/implementation-evidence/PHASE-01B/U7-launcher-pending/output.txt` |
 | 29/12/2026 | PHASE-01C 2A (H5=remover) | removido o SDK `openai` (só `fetch`) | audit high 2→1; check-openai-provider verde; npm run check 94 | `docs/implementation-evidence/PHASE-01C/U2A-remove-openai-sdk/output.txt` |
+| 29/12/2026 | validação de entrega | `npm run validate` (carga de propósito 1A/1B/1C) | 17/17 ok; coverage ratchet ok (baseline regenerado) | `docs/implementation-evidence/validate-delivery/proposito.txt` |
 
 ## 5. Gates aprovados
 
