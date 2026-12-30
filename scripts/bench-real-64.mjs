@@ -126,16 +126,17 @@ function rodarFluxo(fluxo, repoDir, trace, homeDir) {
   const t0 = Date.now();
   let rc = 0;
   let erro = '';
+  let saida = '';
   try {
     if (fluxo === 'antigo') {
-      execFileSync(
+      saida = execFileSync(
         process.execPath,
         [CLI, 'build', 'code', `T-1`, `implementar ${DEMANDA}`, '--sem-spec', '--runner', 'cline', '--provider', 'openai', '--model', 'deepseek-flash'],
         { cwd: repoDir, env, encoding: 'utf8', timeout: 30 * 60_000 },
       );
     } else {
       execFileSync(process.execPath, [CLI, 'run', 'start', trace, DEMANDA, '--supervisor', 'auto', '--parallel', '1'], { cwd: repoDir, env, encoding: 'utf8', timeout: 60_000 });
-      execFileSync(
+      saida = execFileSync(
         process.execPath,
         [CLI, 'run', 'step', trace, '--runner', 'cline', '--provider', 'openai', '--model', 'deepseek-flash'],
         { cwd: repoDir, env, encoding: 'utf8', timeout: 180 * 60_000 },
@@ -144,12 +145,26 @@ function rodarFluxo(fluxo, repoDir, trace, homeDir) {
   } catch (e) {
     rc = 1;
     erro = `${e.stdout ?? ''} ${e.stderr ?? ''}`.slice(0, 500);
+    saida = `${e.stdout ?? ''}\n${e.stderr ?? ''}`;
     console.error(`  erro (${fluxo}): ${erro.replace(/\s+/g, ' ').slice(0, 300)}`);
   }
   const ms = Date.now() - t0;
+  // Tokens reais: o provedor informa `usage` no run_result do Cline; as linhas
+  // `[runner cline] ... in=<N> out=<N>` saem em stdout (antigo e novo).
+  let tokensIn = 0;
+  let tokensOut = 0;
+  let chamadas = 0;
+  for (const line of saida.split('\n')) {
+    const m = /\[runner cline\].*in=(\d+)\s+out=(\d+)/.exec(line);
+    if (m) {
+      tokensIn += Number(m[1]);
+      tokensOut += Number(m[2]);
+      chamadas += 1;
+    }
+  }
   // No fluxo antigo o diff fica no próprio clone; no novo, nas worktrees do run.
   const d = fluxo === 'antigo' ? diffStats(repoDir) : diffWorktrees(trace, homeDir);
-  return { fluxo, rc, ms, erro, ...d };
+  return { fluxo, rc, ms, erro, tokensIn, tokensOut, chamadas, ...d };
 }
 
 const resultados = [];
@@ -186,7 +201,7 @@ for (let r = 1; r <= RUNS; r++) {
     const res = rodarFluxo(fluxo, base, `tr-${fluxo}-${r}`, homeRun);
     rmSync(homeRun, { recursive: true, force: true });
     resultados.push({ ...res, run: r });
-    console.log(`[${fluxo} run ${r}] rc=${res.rc} ${res.ms}ms arquivos=${res.arquivos} +${res.adicionadas}/-${res.removidas}`);
+    console.log(`[${fluxo} run ${r}] rc=${res.rc} ${res.ms}ms arquivos=${res.arquivos} +${res.adicionadas}/-${res.removidas} chamadas=${res.chamadas} tokens=${res.tokensIn}+${res.tokensOut}`);
   }
 }
 
@@ -196,12 +211,12 @@ const linhas = [
   '',
   `> ${new Date().toISOString()} · Cline + deepseek-flash (openai-compatible) · ${RUNS} execução(ões) por fluxo.`,
   '',
-  '| Fluxo | Execução | exit | latência (ms) | arquivos no diff | +linhas | -linhas |',
-  '| :--- | ---: | ---: | ---: | ---: | ---: | ---: |',
-  ...resultados.map((x) => `| ${x.fluxo} | ${x.run} | ${x.rc} | ${x.ms} | ${x.arquivos} | ${x.adicionadas} | ${x.removidas} |`),
+  '| Fluxo | Execução | exit | latência (ms) | arquivos no diff | +linhas | -linhas | chamadas | tokens in | tokens out |',
+  '| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+  ...resultados.map((x) => `| ${x.fluxo} | ${x.run} | ${x.rc} | ${x.ms} | ${x.arquivos} | ${x.adicionadas} | ${x.removidas} | ${x.chamadas} | ${x.tokensIn} | ${x.tokensOut} |`),
   '',
-  '> Tokens: o `usage` do Cline (inputTokens/outputTokens) está impresso no console do run; ' +
-    'o provedor informa → não estimado. Anonimização: só hash com sal local do ID + métricas.',
+  '> Tokens: `usage` do Cline no `run_result` (o provedor informa → não estimado); ' +
+    'linha `[runner cline] ... in=<N> out=<N>` lida do stdout. Anonimização: só hash com sal local do ID + métricas.',
   '',
 ];
 writeFileSync(OUT, linhas.join('\n'), 'utf8');

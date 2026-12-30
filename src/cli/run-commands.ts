@@ -171,6 +171,13 @@ export function registerRunCommands(program: Command): void {
               'Implemente e deixe o diff dentro do escopo. Resuma o que fez no final.',
             ].join('\n');
             const r = await clineRuntime.runClineCli(prompt, { cwd: wt.dir, model: opts.model, provider: opts.provider, trust: true, timeoutMs: 20 * 60_000 });
+            // Tokens reais do provedor (o Cline informa `usage` no run_result):
+            // impresso no MESMO formato do `ai build code --runner cline` para o
+            // driver do 6.4 colher de stdout nos dois fluxos.
+            log.info(
+              `[runner cline] task=${task.id} ok=${r.ok} iterações=${r.iterations ?? '-'}` +
+                (r.usage ? ` in=${r.usage.inputTokens ?? 0} out=${r.usage.outputTokens ?? 0}` : ''),
+            );
             return { status: r.ok ? 'completed' : 'failed', summary: (r.text || `cline exit=${r.exitCode}`).slice(0, 4000), claims: [], questions: [] };
           }
           await runStageForTest({
