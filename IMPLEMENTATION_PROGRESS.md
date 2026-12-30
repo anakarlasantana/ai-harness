@@ -13,8 +13,8 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Etapa atual | PHASE-01A `PASSED` (29/12/2026). Próximas: PHASE-01B (H1/H2/H6/H14) e PHASE-01C (H5) — escolha do responsável. |
-| Próxima etapa candidata | PHASE-01B ou PHASE-01C |
+| Etapa atual | PHASE-01A `PASSED`. PHASE-01B `TESTING` (7/8 unidades; U4 BLOCKED: T-SBX-03 SSO real). Próxima: PHASE-01C (H5). |
+| Próxima etapa candidata | PHASE-01B (gate) / PHASE-01C |
 | Commit base do harness | `2906edb` |
 
 ## 2. Estado das etapas
@@ -23,7 +23,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | PHASE-00 | `PASSED` | — | H8 ✓ (c8), H9 (adiada p/ FINAL) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-00-BASELINE.md` |
 | PHASE-01A | `PASSED` | PHASE-00 (`PASSED`) | H3 ✓, H4 ✓, H10 ✓, H11 ✓, H12 ✓, H13 ✓ | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01A-SECURITY-CORE.md` |
-| PHASE-01B | `IN_PROGRESS` | PHASE-01A | H1 ✓, H2 ✓, H6 ✓, H14 ✓ | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01B-SANDBOX-APPROVAL.md` |
+| PHASE-01B | `TESTING` | PHASE-01A | H1 ✓, H2 ✓, H6 ✓, H14 ✓ | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01B-SANDBOX-APPROVAL.md` |
 | PHASE-01C | `NOT_STARTED` | PHASE-01A (não em paralelo com a 1B) | H5 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01C-DEPENDENCIES.md` |
 | PHASE-02 | `NOT_STARTED` | PHASE-01B, PHASE-01C | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-02-TOOL-RUNTIME.md` |
 | PHASE-03 | `NOT_STARTED` | PHASE-02 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-03-TASK-RUNTIME.md` |
