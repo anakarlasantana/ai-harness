@@ -1,0 +1,2 @@
+check-agent-registry: exit=0 (7 ok)
+mutante (todos recebem write:scope): caracterizacao reprova (exit 1)

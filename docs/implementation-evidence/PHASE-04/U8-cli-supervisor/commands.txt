@@ -1,0 +1,2 @@
+check-run-cli: exit=0 (4 ok, inclui --supervisor auto + triagem)
+check-cli: exit=0 (78 comandos)

@@ -73,7 +73,7 @@ ausente do CLI).
 | `ai fix <rwId>` | conduz um rework: fronteira, branch, dossiê | registro | implementado |
 | `ai fix <rwId> --verificar` | gates + veredito no registro | registro | implementado |
 | `ai fix --task <id> --feedback` | correção guiada por histórico (ex-`rework`) | código | planejado (fase E) |
-| `ai run start` | cria o grafo do plano aprovado (`tarefas.md`/`tasks.md`) e a branch de integração | `.harness` → `<HARNESS_HOME>/runs/` | implementado |
+| `ai run start` | cria o grafo do plano aprovado (`tarefas.md`/`tasks.md`), a branch de integração e a triagem (`--supervisor auto|off`) | `.harness` → `<HARNESS_HOME>/runs/` | implementado |
 | `ai run status` | mostra o estado das tarefas do run | leitura | implementado |
 | `ai run resume` | retoma um run interrompido (done não reexecuta) | `<HARNESS_HOME>/runs/` | implementado |
 | `ai run cancel` | cancela a tarefa (ou todas as running) | `<HARNESS_HOME>/runs/` | implementado |

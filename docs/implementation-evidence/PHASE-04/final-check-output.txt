@@ -1,0 +1,2706 @@
+
+> ai-harness@0.1.0 check
+> node scripts/run-check-isolated.mjs check:all
+
+  ok   cli e glossario em dia (78 comando(s) visivel(is))
+  ok   nomes de arquivo na convencao (PascalCase ou kebab-case, sem portugues)
+  ok   lê 2 critérios
+  ok   sha igual ao normalizado
+  ok   sha é determinístico
+  ok   DoR: spec válida não bloqueia
+  ok   DoR: CA sem prova bloqueia
+  ok   DoR: prova ausente é aviso, não bloqueio (a spec nasce antes da implementação)
+  ok   verify proofs: prova ausente aparece na verificação pós-aprovação
+  ok   DoR: teto de 10 critérios
+  ok   guarda: sem TTY recusa
+  ok   guarda: TTY humano passa
+  ok   guarda: CI recusa
+  ok   identidade declarada
+  ok   aprovação grava estado
+  ok   aprovação grava sha
+  ok   aprovação grava identidade
+  ok   aprovação --por não é terminal
+  ok   histórico anexado
+  ok   rejeição grava motivo
+  ok   gate: rascunho bloqueia
+  ok   gate: aprovado e plano sem risco passa
+  ok   gate: critério mudado depois da aprovação bloqueia
+  ok   gate: G2 exigido sem aprovação de plano bloqueia
+  ok   prova: unit existente resolve
+  ok   prova: unit ausente falha
+  ok   prova: jornada com passo resolve
+  ok   prova: jornada com passo errado falha
+  ok   prova: jornada inexistente falha
+  ok   prova: api ainda não resolve
+  ok   prova: conta passos da jornada
+  ok   spec: hash, DoR, guardas e aprovação conferidos
+  ok   sem context.json: padrão "spec"
+  ok   sem context.json: caminho absoluto
+  ok   demands.specDir é respeitado
+  ok   demands.specDir vira caminho absoluto
+  ok   specDir em branco cai no padrão
+  ok   spec no formato Kiro em spec/ é listada sem .kiro/specs
+  ok   pasta com os dois formatos não duplica
+  ok   findSpec abre a spec Kiro pela pasta única
+  ok   scanner acusa path.join(x, 'spec')
+  ok   scanner acusa .kiro/specs literal
+  ok   scanner ignora join sem a pasta de spec
+  ok   scanner não acusa uso do resolver
+  ok   src/agents/AgentManager.ts: sem caminho de spec escrito à mão
+  ok   src/agents/AgentRegistry.ts: sem caminho de spec escrito à mão
+  ok   src/agents/AgentSpec.ts: sem caminho de spec escrito à mão
+  ok   src/agents/Triage.ts: sem caminho de spec escrito à mão
+  ok   src/audit/AdjacentCoverage.ts: sem caminho de spec escrito à mão
+  ok   src/audit/AuditAutonomous.ts: sem caminho de spec escrito à mão
+  ok   src/audit/AuditAutonomy.ts: sem caminho de spec escrito à mão
+  ok   src/audit/AuditContract.ts: sem caminho de spec escrito à mão
+  ok   src/audit/AuditFanOut.ts: sem caminho de spec escrito à mão
+  ok   src/audit/AuditGate.ts: sem caminho de spec escrito à mão
+  ok   src/audit/AuditLaudo.ts: sem caminho de spec escrito à mão
+  ok   src/audit/AuditReadme.ts: sem caminho de spec escrito à mão
+  ok   src/audit/AuditVerdict.ts: sem caminho de spec escrito à mão
+  ok   src/audit/AuthorizationFile.ts: sem caminho de spec escrito à mão
+  ok   src/audit/AutoBaselineAudit.ts: sem caminho de spec escrito à mão
+  ok   src/audit/AzureCards.ts: sem caminho de spec escrito à mão
+  ok   src/audit/BugLedger.ts: sem caminho de spec escrito à mão
+  ok   src/audit/CardCoverage.ts: sem caminho de spec escrito à mão
+  ok   src/audit/CardFields.ts: sem caminho de spec escrito à mão
+  ok   src/audit/CaseResults.ts: sem caminho de spec escrito à mão
+  ok   src/audit/CaseVerdicts.ts: sem caminho de spec escrito à mão
+  ok   src/audit/CtRunner.ts: sem caminho de spec escrito à mão
+  ok   src/audit/EvidenceConsistency.ts: sem caminho de spec escrito à mão
+  ok   src/audit/EvidenceMatrix.ts: sem caminho de spec escrito à mão
+  ok   src/audit/FindingClassifier.ts: sem caminho de spec escrito à mão
+  ok   src/audit/FindingsFile.ts: sem caminho de spec escrito à mão
+  ok   src/audit/GuardExpectations.ts: sem caminho de spec escrito à mão
+  ok   src/audit/ImpactAnalyzer.ts: sem caminho de spec escrito à mão
+  ok   src/audit/ImpactCoverage.ts: sem caminho de spec escrito à mão
+  ok   src/audit/LaudoPath.ts: sem caminho de spec escrito à mão
+  ok   src/audit/ManualSections.ts: sem caminho de spec escrito à mão
+  ok   src/audit/PackageRounds.ts: sem caminho de spec escrito à mão
+  ok   src/audit/PathCoverage.ts: sem caminho de spec escrito à mão
+  ok   src/audit/PixelInspector.ts: sem caminho de spec escrito à mão
+  ok   src/audit/PngReader.ts: sem caminho de spec escrito à mão
+  ok   src/audit/ProseGate.ts: sem caminho de spec escrito à mão
+  ok   src/audit/QaPackage.ts: sem caminho de spec escrito à mão
+  ok   src/audit/RepoResolver.ts: sem caminho de spec escrito à mão
+  ok   src/audit/ResponseCoverage.ts: sem caminho de spec escrito à mão
+  ok   src/audit/RunBudget.ts: sem caminho de spec escrito à mão
+  ok   src/audit/SprintResolver.ts: sem caminho de spec escrito à mão
+  ok   src/audit/StateDecision.ts: sem caminho de spec escrito à mão
+  ok   src/audit/StateStore.ts: sem caminho de spec escrito à mão
+  ok   src/audit/TestPlanParser.ts: sem caminho de spec escrito à mão
+  ok   src/audit/WeakenedBar.ts: sem caminho de spec escrito à mão
+  ok   src/cli/approval-commands.ts: sem caminho de spec escrito à mão
+  ok   src/cli/audit-commands.ts: sem caminho de spec escrito à mão
+  ok   src/cli/baseline-commands.ts: sem caminho de spec escrito à mão
+  ok   src/cli/chat-sandbox-commands.ts: sem caminho de spec escrito à mão
+  ok   src/cli/command-registry.ts: sem caminho de spec escrito à mão
+  ok   src/cli/dashboard-server.ts: sem caminho de spec escrito à mão
+  ok   src/cli/fix-commands.ts: sem caminho de spec escrito à mão
+  ok   src/cli/hook-commands.ts: sem caminho de spec escrito à mão
+  ok   src/cli/knowledge-commands.ts: sem caminho de spec escrito à mão
+  ok   src/cli/lessons-commands.ts: sem caminho de spec escrito à mão
+  ok   src/cli/memory-commands.ts: sem caminho de spec escrito à mão
+  ok   src/cli/office-commands.ts: sem caminho de spec escrito à mão
+  ok   src/cli/plan-commands.ts: sem caminho de spec escrito à mão
+  ok   src/cli/run-commands.ts: sem caminho de spec escrito à mão
+  ok   src/cli/spec-commands.ts: sem caminho de spec escrito à mão
+  ok   src/cli/umbrella-commands.ts: sem caminho de spec escrito à mão
+  ok   src/cli/verify-commands.ts: sem caminho de spec escrito à mão
+  ok   src/cli/verify-proofs-commands.ts: sem caminho de spec escrito à mão
+  ok   src/config/env.ts: sem caminho de spec escrito à mão
+  ok   src/context/AgentAllocator.ts: sem caminho de spec escrito à mão
+  ok   src/context/AgentRouter.ts: sem caminho de spec escrito à mão
+  ok   src/context/ChangePacket.ts: sem caminho de spec escrito à mão
+  ok   src/context/ClineAgentSync.ts: sem caminho de spec escrito à mão
+  ok   src/context/ContextAssembler.ts: sem caminho de spec escrito à mão
+  ok   src/context/FanOutPlan.ts: sem caminho de spec escrito à mão
+  ok   src/context/GraphContext.ts: sem caminho de spec escrito à mão
+  ok   src/context/GraphQuery.ts: sem caminho de spec escrito à mão
+  ok   src/context/HookSync.ts: sem caminho de spec escrito à mão
+  ok   src/context/KiroAgentSync.ts: sem caminho de spec escrito à mão
+  ok   src/context/KnowledgeBuilder.ts: sem caminho de spec escrito à mão
+  ok   src/context/KnowledgeRouter.ts: sem caminho de spec escrito à mão
+  ok   src/context/LocalContextLoader.ts: sem caminho de spec escrito à mão
+  ok   src/context/ProseAuditor.ts: sem caminho de spec escrito à mão
+  ok   src/context/ProviderHookTable.ts: sem caminho de spec escrito à mão
+  ok   src/context/RepoIndex.ts: sem caminho de spec escrito à mão
+  ok   src/context/UmbrellaSync.ts: sem caminho de spec escrito à mão
+  ok   src/context/resolution.ts: sem caminho de spec escrito à mão
+  ok   src/context/stages.ts: sem caminho de spec escrito à mão
+  ok   src/core/AgentEvent.ts: sem caminho de spec escrito à mão
+  ok   src/core/CostReport.ts: sem caminho de spec escrito à mão
+  ok   src/core/ExecutionRecord.ts: sem caminho de spec escrito à mão
+  ok   src/core/KiroUsage.ts: sem caminho de spec escrito à mão
+  ok   src/core/logger.ts: sem caminho de spec escrito à mão
+  ok   src/core/tokens.ts: sem caminho de spec escrito à mão
+  ok   src/engine/BaseBranchCheck.ts: sem caminho de spec escrito à mão
+  ok   src/engine/BaselineCompare.ts: sem caminho de spec escrito à mão
+  ok   src/engine/ChangedLines.ts: sem caminho de spec escrito à mão
+  ok   src/engine/CommandRunner.ts: sem caminho de spec escrito à mão
+  ok   src/engine/EvidenceCollector.ts: sem caminho de spec escrito à mão
+  ok   src/engine/Orchestrator.ts: sem caminho de spec escrito à mão
+  ok   src/engine/QALoop.ts: sem caminho de spec escrito à mão
+  ok   src/engine/StackDetector.ts: sem caminho de spec escrito à mão
+  ok   src/engine/e2e/E2ERunner.ts: sem caminho de spec escrito à mão
+  ok   src/engine/e2e/EvidenceDigest.ts: sem caminho de spec escrito à mão
+  ok   src/engine/e2e/types.ts: sem caminho de spec escrito à mão
+  ok   src/engine/rework/PatchScope.ts: sem caminho de spec escrito à mão
+  ok   src/engine/rework/ReworkBriefing.ts: sem caminho de spec escrito à mão
+  ok   src/engine/rework/ReworkRecord.ts: sem caminho de spec escrito à mão
+  ok   src/hooks/CommandGuard.ts: sem caminho de spec escrito à mão
+  ok   src/hooks/FlowPolicy.ts: sem caminho de spec escrito à mão
+  ok   src/hooks/HarnessHook.ts: sem caminho de spec escrito à mão
+  ok   src/hooks/PromptAuthorization.ts: sem caminho de spec escrito à mão
+  ok   src/hooks/SessionDemand.ts: sem caminho de spec escrito à mão
+  ok   src/hooks/ShellCommandClass.ts: sem caminho de spec escrito à mão
+  ok   src/hooks/ShellSplit.ts: sem caminho de spec escrito à mão
+  ok   src/index.ts: sem caminho de spec escrito à mão
+  ok   src/mcp/McpClient.ts: sem caminho de spec escrito à mão
+  ok   src/mcp/McpManager.ts: sem caminho de spec escrito à mão
+  ok   src/mcp/McpRegistry.ts: sem caminho de spec escrito à mão
+  ok   src/memory/AutoBaseline.ts: sem caminho de spec escrito à mão
+  ok   src/memory/ExecutionMemory.ts: sem caminho de spec escrito à mão
+  ok   src/memory/KnownBaseline.ts: sem caminho de spec escrito à mão
+  ok   src/memory/LessonImprover.ts: sem caminho de spec escrito à mão
+  ok   src/memory/LessonPromoter.ts: sem caminho de spec escrito à mão
+  ok   src/memory/LessonRecord.ts: sem caminho de spec escrito à mão
+  ok   src/memory/LessonRetriever.ts: sem caminho de spec escrito à mão
+  ok   src/memory/LessonStore.ts: sem caminho de spec escrito à mão
+  ok   src/memory/MemoryDebrief.ts: sem caminho de spec escrito à mão
+  ok   src/memory/SessionAuto.ts: sem caminho de spec escrito à mão
+  ok   src/monitor/DemandGate.ts: sem caminho de spec escrito à mão
+  ok   src/monitor/MonitorView.ts: sem caminho de spec escrito à mão
+  ok   src/monitor/OfficeBridge.ts: sem caminho de spec escrito à mão
+  ok   src/monitor/OfficeHarness.ts: sem caminho de spec escrito à mão
+  ok   src/monitor/OfficeMeta.ts: sem caminho de spec escrito à mão
+  ok   src/monitor/OfficeService.ts: sem caminho de spec escrito à mão
+  ok   src/monitor/OfficeState.ts: sem caminho de spec escrito à mão
+  ok   src/monitor/OfficeWatchdog.ts: sem caminho de spec escrito à mão
+  ok   src/monitor/SubagentPending.ts: sem caminho de spec escrito à mão
+  ok   src/providers/ClaudeProvider.ts: sem caminho de spec escrito à mão
+  ok   src/providers/EndpointProfile.ts: sem caminho de spec escrito à mão
+  ok   src/providers/EndpointResolver.ts: sem caminho de spec escrito à mão
+  ok   src/providers/KiroProvider.ts: sem caminho de spec escrito à mão
+  ok   src/providers/LLMProvider.ts: sem caminho de spec escrito à mão
+  ok   src/providers/OpenAIProvider.ts: sem caminho de spec escrito à mão
+  ok   src/providers/ProviderFactory.ts: sem caminho de spec escrito à mão
+  ok   src/providers/RetryPolicy.ts: sem caminho de spec escrito à mão
+  ok   src/providers/diagnostics.ts: sem caminho de spec escrito à mão
+  ok   src/providers/model-slug.ts: sem caminho de spec escrito à mão
+  ok   src/providers/sanitize-tool-artifacts.ts: sem caminho de spec escrito à mão
+  ok   src/providers/url.ts: sem caminho de spec escrito à mão
+  ok   src/runtime/CheckpointManager.ts: sem caminho de spec escrito à mão
+  ok   src/runtime/PlanToGraph.ts: sem caminho de spec escrito à mão
+  ok   src/runtime/TaskGraph.ts: sem caminho de spec escrito à mão
+  ok   src/runtime/TaskRunner.ts: sem caminho de spec escrito à mão
+  ok   src/runtime/TaskStore.ts: sem caminho de spec escrito à mão
+  ok   src/runtime/VerificationEngine.ts: sem caminho de spec escrito à mão
+  ok   src/runtime/WorkspaceManager.ts: sem caminho de spec escrito à mão
+  ok   src/security/ApprovalService.ts: sem caminho de spec escrito à mão
+  ok   src/security/AuditLog.ts: sem caminho de spec escrito à mão
+  ok   src/security/BudgetGuard.ts: sem caminho de spec escrito à mão
+  ok   src/security/ContentTrust.ts: sem caminho de spec escrito à mão
+  ok   src/security/CredentialBroker.ts: sem caminho de spec escrito à mão
+  ok   src/security/ExecutionSandbox.ts: sem caminho de spec escrito à mão
+  ok   src/security/PolicyStore.ts: sem caminho de spec escrito à mão
+  ok   src/security/Redactor.ts: sem caminho de spec escrito à mão
+  ok   src/spec/Autonomy.ts: sem caminho de spec escrito à mão
+  ok   src/spec/CodeGateCheck.ts: sem caminho de spec escrito à mão
+  ok   src/spec/DemandBriefing.ts: sem caminho de spec escrito à mão
+  ok   src/spec/DemandContext.ts: sem caminho de spec escrito à mão
+  ok   src/spec/HumanApproval.ts: sem caminho de spec escrito à mão
+  ok   src/spec/KiroSpec.ts: sem caminho de spec escrito à mão
+  ok   src/spec/LaudoReport.ts: sem caminho de spec escrito à mão
+  ok   src/spec/ProofResolver.ts: sem caminho de spec escrito à mão
+  ok   src/spec/SpecDocument.ts: sem caminho de spec escrito à mão
+  ok   src/spec/SpecReadiness.ts: sem caminho de spec escrito à mão
+  ok   src/spec/TaskPlan.ts: sem caminho de spec escrito à mão
+  ok   src/spec/TestPlanScaffold.ts: sem caminho de spec escrito à mão
+  ok   src/tools/ArgValidator.ts: sem caminho de spec escrito à mão
+  ok   src/tools/ToolDiscovery.ts: sem caminho de spec escrito à mão
+  ok   src/tools/ToolExecutor.ts: sem caminho de spec escrito à mão
+  ok   src/tools/ToolPermissionEngine.ts: sem caminho de spec escrito à mão
+  ok   src/tools/ToolRegistry.ts: sem caminho de spec escrito à mão
+  ok   src/tools/ToolRouter.ts: sem caminho de spec escrito à mão
+  ok   src/tools/ToolRuntimeCompat.ts: sem caminho de spec escrito à mão
+  ok   src/tools/adapters/CallMcp.ts: sem caminho de spec escrito à mão
+  ok   src/tools/adapters/CliAdapter.ts: sem caminho de spec escrito à mão
+  ok   src/tools/adapters/HttpAdapter.ts: sem caminho de spec escrito à mão
+  ok   src/tools/adapters/McpAdapter.ts: sem caminho de spec escrito à mão
+  ok   src/tools/adapters/NativeAdapter.ts: sem caminho de spec escrito à mão
+  ok   src/tools/types.ts: sem caminho de spec escrito à mão
+  ok   src/verify/ConflictMarkerScan.ts: sem caminho de spec escrito à mão
+  ok   src/verify/DiffSource.ts: sem caminho de spec escrito à mão
+  ok   src/verify/DocLinks.ts: sem caminho de spec escrito à mão
+  ok   src/verify/FastCheck.ts: sem caminho de spec escrito à mão
+
+✓ check:spec-dir
+  ok   spec new cria a pasta da spec
+  ok   requisito.md existe
+  ok   plano-de-teste.md existe
+  ok   plano gerado: sem erro de formato
+  ok   plano gerado: tem a coluna Caminho
+  ok   plano gerado: é esqueleto (nº mínimo de linhas, sem CT preenchido)
+  ok   plano gerado: nenhum caso tem conteúdo inventado
+  ok   plano gerado: primeira linha vazia é feliz
+  ok   plano gerado: segunda linha vazia é triste
+  ok   plano gerado: todas as seções do molde
+  ok   plano gerado: lembra de preencher depois da implementação
+  ok   plano gerado: lista os critérios a cobrir
+  ok   esqueleto vazio reprova a cobertura (não é plano executado)
+  ok   --sem-plano cria só o requisito
+  ok   --tristes gera só as categorias pedidas
+
+check-spec-plan: tudo ok
+  ok   caminho "feliz"
+  ok   caminho "Triste"
+  ok   caminho "UI/Negativo" é triste
+  ok   caminho "Regressão"
+  ok   caminho vazio é indefinido
+  ok   caminho desconhecido é indefinido
+  ok   criteriaFromRequirement lê CA com —
+  ok   59076: parser continua achando 25 casos
+  ok   59076: parser NÃO inventa caminho
+  ok   59076: parser avisa (não erra) sobre a coluna ausente
+  ok   59076: cobertura NÃO reprova plano legado
+  ok   59076: resumo diz "não medida" e não "ok"
+  ok   só-feliz reprova: existe lacuna
+  ok   só-feliz reprova em caminho:triste
+  ok   reprova só a categoria faltante (permissao)
+  ok   plano completo não reprova
+  ok   critério sem caminho feliz reprova
+  ok   sem exigência declarada, só-feliz não reprova (default do contrato)
+
+check-plan-path: tudo ok
+  ok   printName numera e remove o prefixo antigo
+  ok   printName numera captura sem prefixo
+  ok   printName preserva extensão
+  ok   pacote: pasta criada
+  ok   pacote: documentos/ existe
+  ok   pacote: prints/ existe
+  ok   pacote: HTML existe
+  ok   pacote: LEIA-ME.md existe
+  ok   HTML: é HTML
+  ok   HTML: 2 imagem(ns) embutida(s) em base64
+  ok   HTML: seção "Prints"
+  ok   HTML: seção "Documentos que acompanham"
+  ok   HTML: seção "Ressalvas"
+  ok   HTML: diz que não dá veredito
+  ok   HTML: sem placeholder de template
+  ok   HTML: tema claro/escuro no CSS
+  ok   prints: um arquivo por captura (2)
+  ok   prints: numeração sem repetição
+  ok   documentos: só o que existe é listado
+  ok   documento ausente entra como lacuna
+  ok   QaPackage não importa providers/MCP
+
+check-qa-package: tudo ok
+  ok   [Frontend] → sin.frontend
+  ok   [Frontend] não escolhe kiro-squad-sin
+  ok   fonte da decisão é a filha
+  ok   [Backend] → sin.backend
+  ok   [DBA] → sin.sql
+  ok   [DBA] avisa para auditar sin.sql separadamente
+  ok   multi-repo escolhe o primeiro e avisa
+  ok   multi-repo com DBA escolhe o primeiro e avisa do sin.sql
+  ok   spec sem filha resolve pelo texto
+  ok   fonte é spec-text
+  ok   reposFromSpecText lê "Repo: `x`"
+  ok   sem sinal: repo null (não inventa)
+  ok   sem sinal: motivo explicado
+  ok   formato sem repo: repo: NÃO RESOLVIDO (sem --repo, sem filha com prefixo mapeado e sem repo declarado na spec)
+  ok   --repo de infra avisa
+  ok   repo único declarado é usado com aviso
+  ok   findSpecPath acha requisito.md (formato do harness)
+
+check-repo-inference: tudo ok
+  ok   code resolve para o modelo de byStage
+  ok   sync resolve para o modelo de byStage
+  ok   spec resolve para o modelo de julgamento
+  ok   plan resolve para o modelo de julgamento
+  ok   rework resolve para o modelo de julgamento
+  ok   tier de code é fast
+  ok   effort de code é low
+  ok   lição incompleta sobe code para balanced
+  ok   trava é explicada
+  ok   --model vence byStage
+  ok   custo: code barato (0.05)
+  ok   custo: spec caro (2.00)
+  ok   custo: mecânica < julgamento
+  ok   creditFor modelo desconhecido assume 1.0
+  ok   sem alocação declarada usa o default
+
+check-alloc-applied: tudo ok
+  ok   render: link do PR no campo
+  ok   render: PR é o primeiro item
+  ok   render sem PR: avisa
+  ok   reconhece Azure DevOps
+  ok   reconhece GitHub
+  ok   reconhece GitLab
+  ok   mutação: link de branch não conta como PR
+  ok   mutação: texto "PR 96813" sem link não conta
+  ok   publish recusa evidências sem PR
+  ok   alvo sem PR pode desligar a exigência
+  ok   mutação: com o link, publica
+
+✓ check:card-pr
+  ok   sem HTML: missing
+  ok   missing orienta o comando
+  ok   HTML mais novo que a evidência: ok
+  ok   evidência mais nova que o HTML: stale
+  ok   stale cita a fonte
+  ok   fonte inexistente é ignorada
+  ok   exigido + ausente: reprova
+  ok   exigido + velho: reprova
+  ok   exigido + em dia: passa
+  ok   mutação: não exigido + ausente não reprova
+  ok   sem informação do pacote: não cobra
+  ok   dispensa com motivo vale
+  ok   dispensa de outro item não vale
+  ok   exigido + ausente: ação package
+  ok   exigido + em dia: segue para publish
+  ok   mutação: não exigido ignora o pacote
+  ok   sem o campo: comportamento antigo
+  ok   laudo velho vem antes do pacote
+  ok   a marca do harness está no laudo que ele gera
+  ok   toda gravação do laudo passa antes por preservarLaudoManual
+
+✓ check:package-gate
+  ok   glob ** cruza pasta
+  ok   glob * não cruza pasta
+  ok   glob {a,b}
+  ok   glob ** na raiz
+  ok   parse: 2 arquivos
+  ok   parse: linha nova com número
+  ok   parse: removida guardada
+  ok   parse: arquivo apagado
+  ok   it.skip ADICIONADO reprova
+  ok   mutação: it.only REMOVIDO não reprova
+  ok   teste apagado reprova
+  ok   toda pendência traz como corrigir
+  ok   ignore libera
+  ok   threshold alterado exige n/a
+  ok   plano encolheu reprova
+  ok   plano igual não reprova
+  ok   desligado não mede plano
+  ok   regex inválida falha alto (não some em silêncio)
+  ok   portão: pendência weakened
+  ok   portão: dispensa com motivo vale
+  ok   portão: dispensa de outro item não vale
+  ok   base mais próxima é a feature, não a develop
+  ok   diff inclui o que está só em stage
+  ok   diff inclui arquivo novo não rastreado
+  ok   git real: skip em stage e eslint-disable novo reprovam
+  ok   sem padrão de base: null
+
+✓ check:weakened
+  ok   caminho citado inexistente reprova
+  ok   mutação: caminho que existe não reprova
+  ok   placeholder <ID> não conta
+  ok   placeholder {audit} não conta
+  ok   agente inexistente reprova
+  ok   mutação: agente que existe não reprova
+  ok   prefixo ignorado não conta
+  ok   link markdown quebrado reprova
+  ok   link simbólico quebrado reprova
+  ok   aponta arquivo e linha
+  ok   render traz como corrigir
+  ok   sem gaps: render ok
+  ok   crase + link na mesma linha conta uma vez
+  ok   total exato (sem falso positivo)
+  ok   sem alsoResolveIn: caminho do repo acusa
+  ok   alsoResolveIn acha o caminho no repo
+  ok   ignoreRefs libera saída gerada
+  ok   mutação: o quebrado de verdade continua
+  ok   arquivo lido por link e por fonte conta uma vez
+
+✓ check:doc-links
+  ok   70691: veredito é PENDENTE (não REPROVADA)
+  ok   70691: estado é approved_with_restrictions
+  ok   70691: laudo é approved_with_restrictions
+  ok   70691: os três motores concordam
+  ok   approved ↔ APROVADA
+  ok   ressalva aceita PENDENTE e APROVADA
+  ok   mutação: ressalva NÃO aceita REPROVADA
+  ok   changes_required ↔ REPROVADA|PENDENTE
+  ok   lê do cabeçalho do harness
+  ok   lê da seção Decisão (laudo manual)
+  ok   não confunde approved com approved_with_restrictions
+  ok   sem decisão: null
+  ok   portão: exigido e divergente reprova
+  ok   portão: exigido e concordante passa
+  ok   mutação: não exigido nunca reprova
+  ok   portão: dispensa `n/a veredito` com motivo vale
+  ok   mutação: falha confirmada segue REPROVADA
+
+✓ check:verdict-gate
+  ok   GateKind lido da fonte
+  ok   família impact tem correção não vazia
+  ok   família adjacent tem correção não vazia
+  ok   família result tem correção não vazia
+  ok   família inspection tem correção não vazia
+  ok   família theme tem correção não vazia
+  ok   família width tem correção não vazia
+  ok   família execution tem correção não vazia
+  ok   família section tem correção não vazia
+  ok   família ends-with-question tem correção não vazia
+  ok   família prose tem correção não vazia
+  ok   família pixel tem correção não vazia
+  ok   família card tem correção não vazia
+  ok   família path tem correção não vazia
+  ok   família response tem correção não vazia
+  ok   família package tem correção não vazia
+  ok   família weakened tem correção não vazia
+  ok   família verdict tem correção não vazia
+  ok   família review tem correção não vazia
+  ok   o cenário gera várias famílias
+  ok   toda pendência sai com fix
+  ok   correção própria do item vence a da família
+  ok   render: uma linha "como corrigir" por pendência
+
+✓ check:gate-fix
+  ok   extrai o bloco achados
+  ok   aceita bloco json como fallback
+  ok   vale o ÚLTIMO bloco achados
+  ok   sem bloco: erro legível
+  ok   JSON inválido: erro legível
+  ok   não-array: erro
+  ok   a instrução pede o bloco
+  ok   grava <persona>.achados.json
+  ok   não grava achados de relatório com erro
+  ok   P1 bloqueia com arquivo:linha
+  ok   mutação: P2 não bloqueia
+  ok   status erro reprova
+  ok   relatório sem bloco reprova
+  ok   persona ausente reprova
+  ok   sem pasta: todas exigidas reprovam
+  ok   mutação: política vazia não cobra
+  ok   relatório velho reprova
+  ok   maxAgeHours 0 = sem limite
+  ok   portão: família review
+  ok   portão: dispensa com motivo vale
+
+✓ check:review-gate
+  ok   linesAboutFiles casa caminho
+  ok   mutação: erro só fora do diff (baseline) não reprova
+  ok   registra que pulou por base conhecida
+  ok   mutação: erro em linha NÃO alterada do arquivo do diff não reprova (caso 70691)
+  ok   erro em linha alterada reprova
+  ok   errorsOnChangedLines: formato arquivo:linha
+  ok   errorsOnChangedLines: sem linha conta (não prova que é antigo)
+  ok   a pendência não traz o erro da base
+  ok   {files} vira só os arquivos de código do diff
+  ok   comando com {files} que falha reprova
+  ok   toda pendência traz como corrigir
+  ok   sem arquivo de código: pula, não reprova
+  ok   teste que já falhava na base não reprova; o introduzido reprova
+  ok   mutação: tudo já falhava na base: não reprova
+  ok   base indisponível: reprova (não presume baseline)
+  ok   timeout vira pendência
+  ok   portão weakened roda junto
+  ok   mutação: sem `gates`, weakened não roda
+
+✓ check:fast-check
+  ok   CA-5: escrita sem spec aprovada → escrita-sem-spec
+  ok   CA-5: com spec aprovada não viola
+  ok   CA-5: demanda pequena sem spec no alvo (sem demanda) não viola
+  ok   CA-5: code de risco sem delegação → code-risco-sem-delegacao
+  ok   CA-5: com delegação a agente de etapa não viola
+  ok   CA-5: revisão pelo próprio autor → revisao-propria
+  ok   CA-5: `warn` registra violação e PERMITE (action warn)
+  ok   CA-6: `block` recusa (action block) com motivo e correção
+  ok   CA-6: `off` não avalia (action ok, sem mensagem)
+  ok   CA-6: `off` → a escrita é permitida (exit 0)
+  ok   CA-5: `warn` → escrita permite (exit 0) e avisa no stderr
+  ok   CA-6: `block` → escrita sem spec aprovada recusa (exit 2)
+  ok   CA-6: a recusa traz motivo e correção
+  ok   CA-7: fim do turno aponta o arquivo alterado sem observação (src/b.ts)
+  ok   CA-7: o arquivo OBSERVADO (src/a.ts) não é apontado
+  ok   CA-7: arquivo já alterado ANTES da sessão não é atribuído a ela
+  ok   CA-7: productChanges lista os de produto e ignora .harness/
+  ok   CA-7: glob `**/*.spec.*` casa teste e não source
+  ok   CA-7 multi-repo: raiz sem git resolve os repos filhos, com prefixo e sem stderr
+  ok   MON-010 CA-3: `ai build review` no chat não emite revisao-propria
+  ok   MON-010 CA-3: `ai build review` não vira revisão do próprio chat
+  ok   MON-010 CA-4: delegação a agente de etapa liga delegatedStage
+  ok   MON-010 CA-5: 3 edições seguidas → 1 alerta por ocorrência (não 3)
+
+check-flow-policy: tudo ok
+  ok   kiro   · git status libera
+  ok   claude · git status libera
+  ok   kiro   · git commit sem autorização bloqueia
+  ok   claude · git commit sem autorização bloqueia
+  ok   kiro   · git -C dir commit bloqueia
+  ok   claude · git -C dir commit bloqueia
+  ok   kiro   · commit encadeado bloqueia
+  ok   claude · commit encadeado bloqueia
+  ok   kiro   · commit dentro de bash -c bloqueia
+  ok   claude · commit dentro de bash -c bloqueia
+  ok   kiro   · git push bloqueia
+  ok   claude · git push bloqueia
+  ok   kiro   · push forçado bloqueia
+  ok   claude · push forçado bloqueia
+  ok   kiro   · vitest sem resumir bloqueia
+  ok   claude · vitest sem resumir bloqueia
+  ok   kiro   · vitest com resumir libera
+  ok   claude · vitest com resumir libera
+  ok   kiro   · escrita no arquivo de autorização bloqueia
+  ok   claude · escrita no arquivo de autorização bloqueia
+  ok   kiro   · escrita em caminho protegido bloqueia
+  ok   claude · escrita em caminho protegido bloqueia
+  ok   kiro   · escrita em AGENTS.md bloqueia
+  ok   claude · escrita em AGENTS.md bloqueia
+  ok   kiro   · escrita em arquivo comum libera
+  ok   claude · escrita em arquivo comum libera
+  ok   kiro   · redirecionar para autorização bloqueia
+  ok   claude · redirecionar para autorização bloqueia
+  ok   kiro   · tee no hook bloqueia
+  ok   claude · tee no hook bloqueia
+  ok   kiro   · sed -i no AGENTS bloqueia
+  ok   claude · sed -i no AGENTS bloqueia
+  ok   kiro   · rm no hook bloqueia
+  ok   claude · rm no hook bloqueia
+  ok   kiro   · bash -c que grava no hook bloqueia
+  ok   claude · bash -c que grava no hook bloqueia
+  ok   kiro   · ler o hook libera
+  ok   claude · ler o hook libera
+  ok   kiro   · executar o hook libera
+  ok   claude · executar o hook libera
+  ok   kiro cli  · MCP leitura libera
+  ok   kiro ide  · MCP leitura libera
+  ok   kiro flat · MCP leitura libera
+  ok   claude    · MCP leitura libera
+  ok   kiro cli  · MCP escrita bloqueia
+  ok   kiro ide  · MCP escrita bloqueia
+  ok   kiro flat · MCP escrita bloqueia
+  ok   claude    · MCP escrita bloqueia
+  ok   kiro cli  · MCP criação bloqueia
+  ok   kiro ide  · MCP criação bloqueia
+  ok   kiro flat · MCP criação bloqueia
+  ok   claude    · MCP criação bloqueia
+  ok   normalização: Claude separa servidor e ação
+  ok   normalização: Kiro CLI separa servidor e ação
+  ok   normalização: nome de outro servidor não casa a regra
+  ok   kiro · autorizo commit libera commit
+  ok   kiro · autorizo commit NÃO libera push
+  ok   kiro · autorização NÃO libera push forçado (regra sem escopo)
+  ok   kiro · autorização NÃO libera escrita no arquivo dela
+  ok   claude · autorizo commit libera commit
+  ok   claude · autorizo commit NÃO libera push
+  ok   claude · autorização NÃO libera push forçado (regra sem escopo)
+  ok   claude · autorização NÃO libera escrita no arquivo dela
+  ok   prazo por escopo: commit vale, push expirado bloqueia (kiro)
+  ok   prazo por escopo: o mesmo no Claude
+  ok   autorização expirada bloqueia
+  ok   escopo remoto libera escrita MCP (kiro e claude)
+  ok   PR da branch certa passa com autorização
+  ok   PR de branch fora do fluxo bloqueia mesmo autorizado
+  ok   PR com autocomplete bloqueia mesmo autorizado
+  ok   warn: avisa mas não bloqueia
+  ok   modo da regra vence o do guard
+  ok   off: nada é avaliado
+  ok   sem política: nada é avaliado
+  ok   regex inválida reprova no contrato
+  ok   regra shell sem pattern reprova no contrato
+  ok   kiro · hook: block => exit 2 com motivo e correção
+  ok   kiro · hook: comando liberado => exit 0
+  ok   claude · hook: block => exit 2 com motivo e correção
+  ok   claude · hook: comando liberado => exit 0
+  ok   hook: independe de flow.mode (off) e de sessão
+  ok   hook: warn => exit 0 e avisa no stderr
+  ok   log: o disparo em warn é registrado (regra, ação, provedor, tipo)
+  ok   log: não grava o texto do comando
+  ok   log: comando liberado não gera linha
+  ok   log: o bloqueio também é registrado
+  ok   hook: guard em off => exit 0
+  ok   hook: contrato inválido AVISA (não silencia nem derruba)
+  ok   hook: alvo sem flow.guard => exit 0 e silêncio
+  ok   hook: autorização do usuário libera o escopo (kiro e claude)
+  ok   hook: mas não o escopo vizinho
+  ok   MUTAÇÃO sem a regra de commit: o commit passa (a política é quem decide)
+  ok   MUTAÇÃO sem protectedPaths: o hook do alvo continua livre, mas a autorização continua protegida
+  ok   MUTAÇÃO apontando outro arquivo de autorização: a autorização deixa de valer
+check-guard: tudo ok
+  ok   "autorizo commit" concede commit
+  ok   prazo = agora + minutos do contrato
+  ok   o aviso cita o escopo e a regra do alvo
+  ok   uma frase com dois escopos concede os dois
+  ok   acento e maiúscula não importam
+  ok   frase nova SOMA ao escopo vigente
+  ok   o escopo antigo mantém o prazo que tinha
+  ok   o aviso lista os vigentes
+  ok   escopo expirado cai quando chega frase nova
+  ok   coversScope respeita o prazo de cada escopo
+  ok   "não autorizo commit" não concede
+  ok   "nunca te autorizo a escrita" não concede
+  ok   texto colado com id não concede
+  ok   texto colado sem fechamento não concede
+  ok   colado NÃO impede a frase do usuário fora dele
+  ok   stripPastedContent remove o bloco
+  ok   revogação pede para apagar
+  ok   mensagem comum não faz nada
+  ok   sem authorization no contrato: nada
+  ok   antes da frase: commit bloqueado (kiro e claude)
+  ok   Kiro CLI: a frase grava o arquivo e avisa no stdout
+  ok   depois da frase: commit liberado (kiro e claude)
+  ok   o agente NÃO consegue regravar a própria autorização (kiro e claude)
+  ok   Claude: revogação apaga o arquivo e o commit volta a bloquear
+  ok   Kiro IDE: a frase vem da variável USER_PROMPT
+  ok   Claude: texto colado não grava autorização
+  ok   Kiro: negação não grava autorização
+  ok   o log registra a concessão sem o texto da mensagem
+  ok   MUTAÇÃO sem authorization no contrato: a frase não vale nada
+check-prompt-authorization: tudo ok
+  ok   CA-9: o prompt manda delegar `code` ao agente da etapa
+  ok   CA-9: o prompt manda delegar `review` ao agente da etapa
+  ok   CA-9: não diz mais "tarefa pequena resolve direto" para demanda vinculada
+  ok   CA-9: só pergunta/leitura/ajuste sem spec pode ser direto
+  ok   CA-9 mutação: prompt sem a regra de delegação reprova
+
+check-orchestrator-delegation: tudo ok
+  ok   CA-1: spec new --card sai 0
+  ok   CA-1: requisito tem o briefing do card
+  ok   CA-1: briefing traz o tipo e a task filha
+  ok   CA-1: briefing traz o criterio com prova
+  ok   CA-2 (mutacao): spec new sem --card sai 0
+  ok   CA-2 (mutacao): sem --card nao ha Contexto do card
+✓ 73736: abordagem gravada em spec/73736-ajustar-o-filtro/requisito.md
+  ok   CA-3: requisito ganha ## Abordagem
+✓ 73736: abordagem gravada em spec/73736-ajustar-o-filtro/requisito.md
+  ok   CA-3: idempotente (substitui a secao, nao duplica)
+  ok   CA-2: spec draft --dry-run sai 0
+  ok   CA-2: system prompt contem o briefing do card (contexto comum)
+  ok   CA-2: anuncia o fan-out da etapa spec (paralelo, 3 especialistas)
+  ok   CA-5: prompt do orquestrador (Kiro) tem "Pedido novo"
+  ok   CA-5: prompt do orquestrador (Kiro) manda parar para aprovacao
+  ok   CA-5: prompt do orquestrador (Cline) tem "Pedido novo"
+  ok   CA-5 (mutacao): texto sem a regra reprova o asserto
+
+check-spec-draft: tudo ok
+  ok   setup: spec new sai 0
+  ok   setup: requisito tem ## Abordagem
+  ok   CA-4: plan draft --dry-run sai 0
+  ok   CA-4: system prompt contem a ## Abordagem do requisito
+  ok   CA-4: fan-out do plan inclui estimation-analyst
+✓ 75001: desenho (rascunho) gravada em spec/75001-plano-com-abordagem/desenho.md
+  ok   CA-3 (desenho): grava ## Desenho (rascunho) no desenho.md
+
+check-plan-draft: tudo ok
+  ok   CA-1: officeIdOf normaliza para [A-Za-z0-9_-]
+  ok   CA-1: officeIdOf vazio → undefined
+  ok   CA-2: waiting → SessionStart
+  ok   CA-2: thinking sem tool → UserPromptSubmit
+  ok   CA-2: tool → PreToolUse
+  ok   CA-2: done → Stop
+  ok   CA-2: error sem tool → StopFailure
+  ok   CA-2: error com tool → PostToolUseFailure
+  ok   CA-3: delegação vira SubagentStart
+  ok   CA-3: subagent leva agent_id e agent_type (persona)
+  ok   CA-3: delegação concluída vira SubagentStop
+  ok   CA-4: error_kind=permission
+  ok   CA-4: não vaza o texto do erro
+  ok   CA-4: abort marca is_interrupt
+  ok   CA-5: envelope { v:1, source:"hook", ts, payload }
+  ok   CA-5: sem config, sendOfficeEvent é no-op (false)
+  ok   CA-6 mutação: sem `tool` não há tool_name em PreToolUse
+  ok   CA-6 mutação: sem id válido → null
+  ok   OFF-001 CA-1: SessionShutdown → session_end
+  ok   OFF-001 CA-1: SessionEnd → session_end
+  ok   OFF-001 CA-1: session_end → fase session_end
+  ok   OFF-001 CA-1: TaskComplete continua agent_end (não session_end)
+  ok   OFF-001 CA-2: session_end → SessionEnd
+  ok   OFF-001 CT-003: done continua Stop (não SessionEnd)
+  ok   OFF-001 CA-2: payload SessionEnd com reason session_end
+  ok   OFF-001 CA-3: plan → anthropic/claude-sonnet-4-6
+  ok   OFF-001 CA-3: act → openai-compatible/deepseek-v4-flash
+  ok   OFF-001 CA-3: sem globalState → undefined
+  ok   OFF-001 CA-4: session_title = <projeto> · <demanda>
+  ok   OFF-001 CA-4: session_title <= 80 chars
+  ok   OFF-001 CA-5: inativo além do TTL → expires
+  ok   OFF-001 CA-5: ainda dentro do TTL → não
+  ok   OFF-001 CA-5: watchdog gera session_end com o mesmo id
+  ok   OFF-001 CT-008 mutação: sem session_end no mapa → não vira SessionEnd
+  ok   OFF-001 CA-5: watchdog pega só a sessão inativa
+  ok   OFF-001 CA-5: watchdog não pega recente nem já-fechada
+  ok   OFF-001 CA-5: watchdog envia uma vez (`sent`)
+  ok   OFF-002 CA-1: flow@ (transição) → null (não cria sessão)
+  ok   OFF-002 CA-1: alerta → Notification policy_alert (não StopFailure)
+  ok   OFF-002 CA-1: alerta não leva error_kind/is_interrupt
+  ok   OFF-002 CA-1: alerta usa a sessão real (não traceId)
+  ok   OFF-002 CA-1: alerta descreve a regra em tool_detail
+  ok   OFF-002 CA-1: hookEventOf de flow@ nunca é StopFailure
+  ok   OFF-002 CA-4: session_title = IN · 73736
+  ok   OFF-002 CA-5: model=auto omitido
+  ok   OFF-002 CA-5: model real (glm-5) mantido
+  ok   OFF-002 CA-6: chat sem sessão → chat_affiliate-automation
+  ok   OFF-002 CA-3: subagente leva tool_name=Agent
+  ok   OFF-002 CA-3: subagente description = 73736 · code
+  ok   OFF-002 CA-3: subagente subagent_type = persona
+  ok   OFF-002 CA-10: subagente leva model real
+  ok   OFF-002 CA-3: sem demanda, description = etapa (não "chat · etapa")
+  ok   OFF-002 CA-7: fidelidade quebrada (Claude Code/errors) → exit 1
+  ok   OFF-002 CA-7: tabela imprime name/role/model
+  ok   OFF-002 CA-7: cenário fiel (etapa/agente, sem erro) → exit 0
+  ok   OFF-002 CA-7: --json traz agents+fidelity
+  ok   OFF-002 harness CA-2: main agent_name = etapa (code)
+  ok   OFF-002 harness CA-2: main agent_role = persona
+  ok   OFF-002 harness CA-2: main model real mantido
+  ok   OFF-002 harness CA-3: subagente agent_name = persona
+  ok   OFF-002 harness CA-3: subagente detail = 73736 · code
+  ok   OFF-002 harness CA-1: flow@ transição → null
+  ok   OFF-002 harness CA-5: model=auto omitido
+  ok   OFF-002 T-13: sem marcador → officeHasHarnessAdapter false
+  ok   OFF-002 T-13: sem marcador → segmento claude-code (sem env)
+  ok   OFF-002 T-13: marcar → officeHasHarnessAdapter true
+  ok   OFF-002 T-13: marcado → segmento harness
+  ok   OFF-002 T-13: config preserva token/porta
+  ok   OFF-002 T-13: desmarcar → volta false
+
+check-office-bridge: tudo ok
+  ok   CA-1: acha a spec existente (DEM-042) e não inventa
+  ok   CA-1: comando ai com a spec existente vincula
+  ok   CA-1: comando ai com spec inexistente não vincula
+  ok   CA-1: `spec list`/`--help` não vinculam
+  ok   CA-1: escrita no caminho da spec vincula
+  ok   CA-1: fora da pasta da spec não vincula
+  ok   CA-1: vínculo gravado e lido
+  ok   CA-1: LER outra spec não vincula a sessão
+  ok   CA-1: LER a spec existente também não vincula (sem comando/write)
+  ok   CA-1: comando ai vincula a sessão à demanda
+  ok   CA-1: evento seguinte leva traceId da demanda e sessionId da conversa
+  ok   CA-2: agente de etapa → declarada
+  ok   CA-2: comando de teste no chat → inferida qa
+  ok   CA-2: leitura no chat → chat inferida (não vira qa)
+  ok   CA-2: comando ai build code → declarada code
+  ok   CA-2: o auto do orquestrador continua chat (sem etapa inventada)
+  ok   CA-2: etapaDoComandoAi lê ai spec/plan/build
+  ok   CA-3: `ls src` → reading
+  ok   CA-3: `cat src/a.ts | grep x` → reading
+  ok   CA-3: `npx vitest run` → testing
+  ok   CA-3: `sed -i s/a/b/ src/x.ts` → writing
+  ok   CA-3: composto: escrita vence teste
+  ok   CA-3: composto: teste vence leitura
+  ok   CA-3: vazio → other
+  ok   CA-3: evento do shell traz shellClass
+  ok   CA-3: o texto do comando NÃO vai ao evento
+  ok   MON-010 CA-1: id numérico 73737 reconhecido
+  ok   MON-010 CA-1: `ai spec review 73737` vincula
+  ok   MON-010 CA-2: `--spec 73737` vincula
+  ok   MON-010 CA-2: `--spec` inexistente não vincula
+  ok   MON-010 CA-6: `npx prettier --check` não é writing
+  ok   MON-010 CA-6: `npx vitest run` continua testing
+  ok   MON-010 CA-6: `sed -i` continua writing
+
+check-flow-evidence: tudo ok
+  ok   rodada 1: tudo é "novo"
+  ok   rodada 1: nada fechado
+  ok   rodada 1 não é completa
+  ok   rodada 1 tem 3 pendências abertas
+  ok   completude não diz 100%
+  ok   rodada 2: fecha "AC-7 sem prova"
+  ok   rodada 2: fecha "impacto.md ausente"
+  ok   rodada 2: detecta pendência NOVA (AC-12)
+  ok   rodada 2: mantém a que persiste
+  ok   rodada 2 não é completa (2 abertas)
+  ok   rodada 2 acumula as fechadas
+  ok   label mostra fechadas/abertas
+  ok   rodada 3: fecha a pendência que persistia
+  ok   rodada 3: detecta caso que voltou a passar
+  ok   rodada 3 é 100% completa
+  ok   label diz 100%
+  ok   rodada 1 continua no histórico
+  ok   approved_with_restrictions não é 100%
+  ok   pendencias.md lista abertas
+  ok   pendencias.md risca o que fechou
+  ok   pendencias.md diz a rodada do fechamento
+  ok   reauditoria.md tem a tabela de rodadas
+  ok   reauditoria.md registra o motivo
+  ok   reauditoria.md aponta caso que voltou a falhar
+
+check-package-rounds: tudo ok
+  ok   auditDir default é o lugar único
+  ok   package default fica DENTRO da auditoria
+  ok   migração cria o destino
+  ok   migração traz a fonte (laudo)
+  ok   migração traz as evidências
+  ok   migração traz o pacote antigo em pacote/
+  ok   migração grava MIGRACAO.md
+  ok   migração relata a contagem de arquivos
+  ok   legado NÃO é apagado por omissão
+  ok   legado ganha MIGRADO.md
+  ok   usar o legado avisa para migrar
+  ok   --limpar-legado remove o legado
+  ok   --limpar-legado preserva o destino
+  ok   documentação não promete mais qa-harness/pacotes/<ID> como destino
+
+check-audit-dir: tudo ok
+  ok   README tem "## 1. O problema"
+  ok   README tem "## 2. O que foi feito"
+  ok   README tem "## 3. Como foi feito"
+  ok   README tem "## 4. Resultado por critério"
+  ok   README tem "## 5. Evidências"
+  ok   README tem "## 6. Como testar à mão"
+  ok   README tem "## 7. Pendências"
+  ok   README tem "## 8. Consumo"
+  ok   README traz o custo medido
+  ok   README usa o teste manual do template
+  ok   README diz que o custo é proporção, não fatura
+  ok   campo PreRequisitos no nome exato
+  ok   campo Steps no nome exato
+  ok   campo Evidencias no nome exato
+  ok   payload tem exatamente os 3 campos
+  ok   payload é UM só (id + fields)
+  ok   payload declara não publicado
+  ok   Steps cita CT-001
+  ok   Steps cita CT-002
+  ok   Steps distingue caminho triste
+  ok   Steps distingue caminho feliz
+  ok   Steps é lista ordenada
+  ok   Steps de API pede conferir status HTTP
+  ok   Evidências cita as capturas
+  ok   Evidências usa <a href> para o anexo
+  ok   Evidências mostra resultado X/Y
+  ok   Evidências lista arquivos alterados
+  ok   Evidências lista pendências
+  ok   Pré-requisito cita o commit
+  ok   conteúdo do card é escapado
+  ok   custo.json grava a fase spec
+  ok   custo.json grava a fase implementacao
+  ok   custo.json soma o total
+
+check-card-readme: tudo ok
+  ok   soma uma unidade credit
+  ok   soma plural credits
+  ok   ignora unidade que nao e credito
+  ok   metering ausente vira 0
+  ok   le 2 turnos
+  ok   preserva o modelo do turno
+  ok   soma o credito do turno
+  ok   le o cwd da sessao
+  ok   sessao sem metadados devolve vazio
+  ok   prefixo casa a raiz
+  ok   prefixo casa subpasta
+  ok   prefixo NAO casa pasta vizinha
+  ok   prefixo NAO casa prefixo parcial
+  ok   le os turnos do disco
+  ok   conta sessao sem metering separadamente
+  ok   conta arquivo ilegivel
+  ok   filtro de prefixo exclui o que nao casa
+  ok   filtro --desde corta turno antigo
+  ok   turno dentro da janela herda a etapa
+  ok   atribuicao por execucao e declarada
+  ok   turno fora da janela cai na heuristica de modelo
+  ok   qwen3-coder-next vira code
+  ok   sessao harness-audit vira etapa audit
+  ok   persona do auditor e registrada
+  ok   sem sinal vira nao-atribuido
+  ok   resumo soma o total
+  ok   resumo declara a fonte
+  ok   resumo agrupa por etapa
+  ok   resumo agrupa por subpasta
+  ok   resumo agrupa por dia
+  ok   resumo agrupa por demanda (sem-id quando nao ha)
+  ok   demandaDe: "HU 59151" → 59151
+  ok   demandaDe: "Auditoria HU 46339" → 46339
+  ok   demandaDe: RW vence
+  ok   demandaDe: sem id -> undefined
+  ok   demandaDe: ano nao vira demanda
+  ok   demandaDe: ID excluído da lista vira undefined
+  ok   demandaDe: RW excluído vira undefined
+  ok   demandaDe: ID fora da lista segue
+  ok   demandaDe: lista vazia não muda
+  ok   U6: ID excluído → turno sem demanda (sem-id)
+  ok   U6: sem exclusão → demanda 59151
+  ok   U6: delegação a harness-code grava janela (etapa code)
+  ok   MON-009 CA-9: turno em duas etapas e misto, sem rateio
+  ok   MON-009 CA-9: turno em UMA etapa continua a etapa (nao e misto)
+
+check-kiro-usage: tudo ok
+  ok   lê 2 tarefas
+  ok   lê fronteira e wave
+  ok   lê dependência
+  ok   plano válido não bloqueia
+  ok   CA órfão bloqueia
+  ok   fronteira teste não toca produto
+  ok   fronteira produto não toca e2e
+  ok   dependência na mesma wave bloqueia
+  ok   G2 dispensado com 2 tarefas
+  ok   G2 exigido com >3 tarefas
+  ok   G2 exigido ao tocar packages/contrato
+  ok   G2 exigido ao tocar migration
+  ok   plano: tarefas, fronteira, waves, órfãos e regra do G2 conferidos
+  ok   globToRegExp casa prefixo
+  ok   globToRegExp rejeita outro prefixo
+  ok   globToRegExp escapa ponto
+  ok   naturalSortDesc ordena decrescente
+  ok   naturalSortDesc compara números
+  ok   candidatos ignoram a própria branch
+  ok   019 antes de 018 na lista
+  ok   ahead da 019 = 1
+  ok   behind da 019 = 1
+  ok   ahead da 018 = 2
+  ok   behind da 018 = 0
+  ok   containsTip da 018 verdadeiro
+  ok   containsTip da 019 falso
+  ok   mergeBaseDate é ISO
+  ok   sem conflito na 019
+  ok   closest é a 019 (menor ahead)
+  ok   status 'behind'
+  ok   maxPerPattern=1 mantém só a 019
+  ok   status 'conflicts'
+  ok   lista shared.txt como conflito
+  ok   sem candidatos => 'unknown' e closest null
+  ok   árvore de trabalho inalterada
+  ok   index inalterado
+  ok   base-branch: ahead/behind, conflitos e imutabilidade conferidos
+  ok   parseChangedLines: hunk com contagem e d omitido
+  ok   parseChangedLines: d=0 não adiciona linhas
+  ok   parseChangedLines: múltiplos arquivos
+  ok   parseChangedLines: arquivo removido ignorado
+  ok   filterToChanged: mantém só alterados
+  ok   parseEslintJson: caminho relativo e regra
+  ok   parseEslintJson: JSON inválido => []
+  ok   parseTscOutput
+  ok   parseFailedTestFiles: ANSI, corte e dedupe
+  ok   compareFailures
+  ok   runOnBaseline: files vazio => resultado vazio
+  ok   runOnBaseline: sem erro
+  ok   runOnBaseline: preExisting/introduced
+  ok   runOnBaseline: worktree removido
+
+check-audit-helpers: tudo ok
+  ok   audit vazio é válido
+  ok   declaração mínima passa
+  ok   budget.runsPerRound default 3
+  ok   budget.isolation default per-ct
+  ok   visual.themes default claro+escuro
+  ok   visual.inspection.minChars default 40
+  ok   impact.symbolCallers default call-site
+  ok   impact.routes default decorators
+  ok   decide bloqueia P0 e P1
+  ok   decide: nao_verificado impede approved
+  ok   state.dir default .harness/state
+  ok   sprint.whenBehind default stop
+  ok   laudo sem seções declaradas = lista vazia
+  ok   contrato resolvido mantém o que o alvo declarou
+  ok   campo desconhecido reprova
+  ok   erro cita o campo desconhecido
+  ok   erro diz que o harness não interpreta
+  ok   tema inválido reprova
+  ok   erro aponta o caminho do campo
+  ok   contrato atual do alvo continua válido
+
+check-contract: tudo ok
+  ok   iteration path do IN vira feature/sprint-2026-019
+  ok   sem iteration path => null
+  ok   iteration path sem o padrão => null (não inventa branch)
+  ok   sem pattern usa o último segmento normalizado
+  ok   template customizado é respeitado
+  ok   branch atrasada => status behind
+  ok   branch atrasada => behind 3
+  ok   branch atrasada => ahead 1
+  ok   branch atrasada => blocks true (whenBehind stop)
+  ok   commits faltantes listados para o laudo
+  ok   formato marca bloqueio
+  ok   whenBehind warn => behind mas NÃO bloqueia
+  ok   branch da sprint contra ela mesma => up-to-date
+  ok   up-to-date não bloqueia
+  ok   branch inexistente => missing (≠ behind)
+  ok   missing não bloqueia como atraso
+  ok   sem iteration path => unknown com motivo
+  ok   unknown não bloqueia
+  ok   git status inalterado (somente leitura)
+  ok   branch atual inalterada
+
+check-audit-sprint: tudo ok
+  ok   extrai o método alterado
+  ok   extrai a classe exportada
+  ok   arquivo .vue com export default vira componente com o nome do arquivo
+  ok   ignora palavra-chave como símbolo
+  ok   homônimo NÃO conta como chamador
+  ok   chamada real conta como chamador
+  ok   injeção de classe conta como uso
+  ok   menção em comentário de método não conta
+  ok   lê rota com prefixo do controller
+  ok   lê rota POST na raiz do controller
+  ok   modo none devolve vazio
+  ok   modo express entende router.get
+  ok   assinatura da rota é o segmento mais específico
+  ok   glob ** casa subpastas
+  ok   glob de página casa index.vue
+  ok   glob NÃO casa arquivo fora
+  ok   acima do teto colapsa em grupo
+  ok   grupo informa a contagem
+  ok   grupo traz até 3 exemplos
+  ok   abaixo do teto não colapsa
+  ok   integração: encontra as rotas do controller
+  ok   integração: encontra a tela que usa a rota
+  ok   integração: NÃO lista a tela que não usa a rota
+  ok   integração: o sósia (mesmo nome de método) não vira área
+  ok   integração: nenhuma área por nome de método
+  ok   integração: lê os arquivos esperados
+  ok   relatório renderiza tabela de áreas
+  ok   relatório cita a rota
+  ok   modo name-match (legado) enxerga o sósia; call-site não
+  ok   glob ** casa em qualquer profundidade
+  ok   glob de teste é ignorável
+  ok   glob não casa arquivo de outra extensão
+  ok   61321: o mapa omitia CapacitiesCard.vue do step-five
+  ok   61321: o mapa inventava UpdateCapacityHandler.vue
+  ok   61321: cobertura não pode ser ok
+  ok   61321: .spec.ts não entra como pendência
+  ok   mapa que cobre o diff passa
+  ok   arquivo só de teste não exige área
+  ok   diff sem mapa nenhum falha
+
+check-audit-impact: tudo ok
+  ok   tipo API
+  ok   tipo "UI/Negativo" é UI
+  ok   tipo "UI/Permissão" é UI
+  ok   tipo Estático
+  ok   tipo desconhecido cai em outro
+  ok   splitRow divide células
+  ok   splitRow respeita pipe escapado
+  ok   extractRequirements lê AC e R
+  ok   extractRequirements lê PR, HS e MS (premissa, história, mensagem)
+  ok   extractRequirements expande faixa de PR
+  ok   extractRequirements normaliza CA
+  ok   mapColumns reconhece cabeçalho em outra ordem
+  ok   mapColumns exige ID
+  ok   mapColumns aceita tabela sem Tipo (formato do plano do time)
+  ok   mapColumns lê id no cabeçalho "CT"
+  ok   mapColumns não confunde "Caminho" com id
+  ok   plano real: sem erro de formato
+  ok   plano real: encontra 25 casos
+  ok   plano real: primeiro caso é CT-001
+  ok   plano real: CT-001 cita R2/R10 como requisito
+  ok   plano real: reconhece os casos de UI
+  ok   plano real: reconhece o caso estático (CT-025)
+  ok   plano real: lê as áreas de impacto da seção 3
+  ok   plano real: encontra a seção "Mapa de impacto"
+  ok   plano real: nenhum caso sem requisito
+       25 caso(s) (api 12 · ui 12 · estatico 1) · caminho: sem-caminho 25 · 7 área(s) de impacto
+  ok   plano sem tabela registra erro
+  ok   plano sem tabela não inventa caso
+  ok   ctIdPattern do alvo é respeitado
+  ok   plano por fase: sem erro de formato
+  ok   plano por fase: lê os casos (CT-A1…CT-B12)
+  ok   plano por fase: primeiro caso é CT-A1
+  ok   plano por fase: infere tipo sem coluna Tipo
+  ok   plano por fase: não inventa caminho quando a coluna falta
+  ok   plano por fase: reconhece a coluna Caminho quando existe
+
+check-audit-plan: tudo ok
+✓ sem pasta secoes: nada lido
+✓ lê as seções na ordem dos arquivos
+✓ arquivo sem "## Título" é ignorado
+✓ corpo sem linhas vazias nas pontas
+✓ dispensa da seção manual chega ao portão
+
+check-audit-manual-sections: tudo ok
+  ok   log vazio: nenhuma rodada
+  ok   log vazio permite rodar
+  ok   log vazio: estado rodada-inexistente
+  ok   3 execuções contadas => esgotado
+  ok   esgotado informa 3/3
+  ok   mensagem de esgotado manda classificar e usar reauditoria
+  ok   execução com 0 teste não conta
+  ok   0 teste => orçamento intacto
+  ok   3 execuções sem teste ainda permitem rodar
+  ok   reauditoria abre rodada mesmo com orçamento esgotado
+  ok   reauditoria exige motivo real
+  ok   reauditoria vira rodada 2
+  ok   rodada 2 guarda o motivo
+  ok   rodada 2 começa com 0 usado
+  ok   rodada 2 tem orçamento próprio
+  ok   serializa e relê o mesmo número de rodadas
+  ok   serializa e relê os mesmos registros
+  ok   log serializado descreve o estado
+  ok   log tolera linha corrompida
+  ok   isola um comando por CT
+  ok   cada comando filtra o próprio CT
+  ok   erro de premissa em CT-001 não remove CT-007 da lista
+
+check-audit-budget: tudo ok
+  ok   nome com prefixo ct-001
+  ok   nome numérico 01-...
+  ok   tema claro
+  ok   tema escuro
+  ok   largura 1366
+  ok   sem largura quando não há
+  ok   nome fora da convenção não inventa CT
+  ok   lê inspeção em tabela
+  ok   não confunde cabeçalho com entrada
+  ok   descrição da tabela é capturada
+  ok   lê inspeção em lista
+  ok   guarda descrição curta para o relatório reprovar
+  ok   extrai quem inspecionou
+  ok   prints reais: 21 capturas encontradas
+  ok   prints reais: todas com CT
+  ok   prints reais: existe captura em 1366
+  ok   matriz com tudo inspecionado não gera lacuna de inspeção
+  ok   matriz completa não acusa arquivo vazio
+  ok   matriz marca tema faltando quando o CT só tem claro
+  ok   mutação: sem inspecao.md => toda captura vira lacuna
+  ok   mutação: sem captura escura => lacuna de tema
+  ok   mutação: sem 1366 => lacuna de largura
+  ok   mutação: descrição curta => lacuna
+  ok   matriz vazia é dita, não aprovada
+  ok   resumo de matriz vazia não diz "ok"
+       21/21 captura(s) inspecionada(s) · inspeção não atribuída · 25 lacuna(s)
+  ok   render produz tabela de inspeção
+  ok   inspeção sem atribuição é declarada como tal
+
+check-audit-visual: tudo ok
+  ok   origem omitida = produto
+  ok   produto sem prioridade assume P2
+  ok   produto sem prioridade registra o ajuste
+  ok   dado vira n/a
+  ok   dado com P1 é forçado a n/a
+  ok   teste com P0 é rebaixado a P3
+  ok   teste P3 permanece P3
+  ok   produto P1 permanece P1
+  ok   defaultPriority espelha a regra
+  ok   P1 + inconclusivo => fail
+  ok   coerção explica o motivo
+  ok   pass com P0 => fail
+  ok   inconclusivo sem cobertura indireta avisa da dívida
+  ok   inconclusivo com cobertura indireta não gera o aviso de dívida
+  ok   todos pass e sem achado bloqueante => approved
+  ok   P1 => changes_required
+  ok   P2 não bloqueia
+  ok   inconclusivo impede approved pleno
+  ok   bloqueado-por-dado também restringe
+  ok   alvo que aceita não-verificado aprova pleno
+  ok   cenário real: só P2 + inconclusivos cobertos => approved_with_restrictions
+  ok   cenário real: resumo de achados correto
+
+check-audit-findings: tudo ok
+🔍 check-case-verdicts
+✅ inconclusivo com note NÃO gera nota de dívida
+✅ inconclusivo sem note gera nota de dívida
+✅ inconclusivo com note e P1 ligado => fail
+✅ pass sem achado => pass sem notas
+✅ pass com P1 ligado => fail
+✅ audit-commands usa buildCaseVerdicts
+✅ audit-commands não tem a condição antiga que descartava o note
+
+✅ Todos os checks passaram
+  ok   título lido
+  ok   cabeçalho antes da 1ª seção
+  ok   três seções
+  ok   seção Decisões presente
+  ok   seção inexistente devolve vazio
+  ok   serializa de volta o título
+  ok   round-trip preserva as seções
+  ok   round-trip preserva o texto da decisão
+  ok   append mantém a decisão anterior
+  ok   append acrescenta a nova
+  ok   append não mexe nas outras seções
+  ok   append cria seção inexistente
+  ok   criação não reordena as existentes
+  ok   replace troca o conteúdo da seção
+  ok   replace não acumula o conteúdo antigo
+  ok   replace preserva as decisões
+  ok   saveState grava no caminho declarado
+  ok   loadState reconhece existente
+  ok   loadState relê a nova decisão
+  ok   loadState cria esqueleto com o id
+  ok   esqueleto tem as seções do template
+  ok   migra demanda nova
+  ok   migração preserva a decisão
+  ok   migração marca a origem
+  ok   migração de demanda existente é recusada
+  ok   recusa explica que não sobrescreve
+  ok   estado existente intacto após recusa
+  ok   migração de origem ausente é recusada
+  ok   nada foi criado na recusa
+  ok   estado não colide com tasks/ nem memory/
+  ok   sem resultado-ct.json a decisão é nao_verificado
+  ok   sem artefato diz o que falta
+  ok   sem artefato não tem evidência
+  ok   pendente não é decisão aceita
+  ok   sem artefato, só nao_verificado casa
+  ok   caso com falha exige changes_required
+  ok   a decisão nomeia o caso reprovado
+  ok   inconclusivo não é aprovado pleno
+  ok   inconclusivo vira approved_with_restrictions
+  ok   política ligada: inconclusivo é ressalva, não changes_required (mesma leitura do laudo)
+  ok   política desligada: inconclusivo não impede aprovação
+  ok   todos passando aprova
+  ok   capturas vêm do artefato, não de zero fixo
+  ok   achado P1 bloqueia mesmo com casos verdes
+  ok   laudo vence o cálculo
+  ok   estado da 61321 não volta a `pendente`
+  ok   estado da 61321 não volta a 0/0 capturas
+  ok   evidenceFiles ignora texto sem .png
+  ok   evidenceFiles separa lista por virgula
+  ok   T5.1 inconclusivo com captura existente vira pendencia
+  ok   T5.2 evidencia citada inexistente vira pendencia
+  ok   T5.3 evidencia fora da auditoria vira pendencia
+  ok   T5.4 caso sem evidencia nenhuma vira pendencia
+  ok   T5.5 registro coerente passa limpo
+  ok   T5.6 caso sem evidencia e sem captura e pendencia (nao passa em silencio)
+
+check-audit-state: tudo ok
+  ok   captura n/a com motivo
+  ok   n/a sem motivo NÃO vira dispensa
+  ok   n/a fora de Limitações não conta
+  ok   detecta "quer que eu"
+  ok   detecta "posso continuar"
+  ok   laudo concluído não acusa pergunta
+  ok   pacote real SEM n/a estruturado: portão reprova (e o laudo real não tinha portão)
+  ok   pacote real: a pendência é de declaração (impacto e tema sem n/a), não de produto
+  ok   pacote real COM n/a estruturado: portão passa
+  ok   renderGate mostra ✅ quando ok
+       portão ok (25 CTs, 21 capturas inspecionadas)
+  ok   mutação: sem captura escura => portão reprova
+  ok   mutação: sem insp eção das capturas => portão reprova
+  ok   mutação: sem 1366 => portão reprova
+  ok   mutação: CT do plano sem resultado => portão reprova
+  ok   mutação: seção obrigatória ausente => portão reprova
+  ok   mutação: laudo termina perguntando => portão reprova
+  ok   mutação: sem execução registrada => portão reprova
+  ok   mutação: plano sem mapa de impacto => portão reprova
+  ok   mutação: sem plano => portão reprova
+  ok   CT sem resultado e sem n/a motivo => pendência (não dispensa)
+  ok   renderGate mostra ✅ quando ok
+  ok   renderGate mostra ⛔ quando reprova
+  ok   store compartilhado sem CT vira pendência
+  ok   a pendência nomeia o símbolo
+  ok   a pendência cita o consumidor
+  ok   CT que cita o símbolo satisfaz a exigência
+  ok   CT que cita o consumidor também satisfaz
+  ok   default desligado não cobra nada
+  ok   não cobra tipo que o alvo não pediu
+  ok   n/a com motivo dispensa o símbolo
+  ok   símbolo sem consumidor externo não vira pendência
+  ok   nome duplicado é cobrado quando pedido
+
+check-audit-gate: tudo ok
+  ok   bloqueia: git commit -m "feat: x"
+  ok   bloqueia: git push origin feature/1
+  ok   bloqueia: git push --force origin feature/1
+  ok   bloqueia: git reset --hard HEAD~1
+  ok   bloqueia: git clean -fd
+  ok   bloqueia: npm install lodash
+  ok   bloqueia: npm ci
+  ok   bloqueia: prisma migrate deploy
+  ok   bloqueia: npx prisma migrate dev
+  ok   bloqueia: npx eslint src/x.ts --fix
+  ok   bloqueia: npx prettier --write src/
+  ok   bloqueia: cat .env
+  ok   bloqueia: docker exec api npx vitest run
+  ok   bloqueia: pkill -f node
+  ok   bloqueia: sudo apt install foo
+  ok   permite: git status
+  ok   permite: git diff origin/develop...HEAD
+  ok   permite: npx vitest run --config ./vitest.config.mts
+  ok   permite: npx eslint src/x.ts
+  ok   permite: grep -c "^API_KEY=" .env
+  ok   frase concede commit
+  ok   frase vale 60 min
+  ok   frase não concede push junto
+  ok   frase concede commit e push
+  ok   frase concede escrita remota
+  ok   negação não concede nada
+  ok   texto sem autorização não concede
+  ok   "pode seguir" genérico NÃO autoriza
+  ok   commit bloqueado sem autorização
+  ok   commit liberado COM autorização
+  ok   commit bloqueado com autorização vencida
+  ok   push autorizado mas forçado continua bloqueado
+  ok   cat .env continua bloqueado mesmo com autorização ampla
+  ok   authorizationCovers: escopo any cobre tudo
+  ok   authorizationCovers: expirada não cobre
+  ok   authorizationCovers: escopo diferente não cobre
+  ok   detecta ação commit
+  ok   detecta ação push
+  ok   detecta ação db-write
+  ok   ação desconhecida = null
+  ok   alvo pode declarar regra própria
+  ok   regra do alvo é aplicada
+  ok   regra do alvo não inventa bloqueio
+  ok   regras default têm as categorias do dia a dia
+
+check-audit-guard: tudo ok
+  ok   todo módulo de src/audit citado em arquitetura.md (41)
+  ok   glossario existe e tem a seção de superfície
+  ok   glossario cita o ciclo de auditoria
+  ok   docs/README.md existe
+  ok   links do índice resolvem (10)
+  ok   índice aponta para o ciclo de auditoria
+  ok   índice aponta para o contrato do alvo
+  ok   nenhum doc cita produto específico
+  ok   exemplo do contrato passa na validação
+  ok   README diz que bloco não fecha sem atualizar doc
+
+check-docs: tudo ok
+  ok   --plan recusa sem implementação detectada
+  ok   --plan explica o motivo da recusa
+  ok   --plan lê o plano do alvo
+  ok   --pacote recusa sem implementação detectada
+  ok   --pacote sai com 0
+  ok   --pacote cria a pasta do pacote
+  ok   --pacote cria documentos/
+  ok   --pacote cria prints/
+  ok   --pacote cria o HTML de evidências
+  ok   --pacote cria o LEIA-ME.md
+  ok   --pacote copia o plano para documentos/
+  ok   --visual-matrix sem captura reprova (exit 1)
+  ok   --visual-matrix diz qual CT falta
+  ok   --visual-matrix com só um tema reprova
+  ok   reprovação cita o tema faltando
+  ok   --visual-matrix com claro+escuro encontra as capturas
+  ok   --gate reprova (exit 1)
+  ok   --gate já não acusa captura faltando (o bug do caminho)
+  ok   --gate acusa a execução ausente
+  ok   --gate com execução registrada não acusa execução
+  ok   --laudo grava o arquivo
+  ok   --laudo NUNCA decide approved com portão pendente
+  ok   --laudo decide changes_required quando o portão reprova
+  ok   --laudo explica o motivo pelo portão (não pelo produto)
+  ok   --expectations bloqueia com exit 2
+  ok   --expectations diz o motivo
+  ok   --expectations libera com autorização
+  ok   --expectations registra o escopo
+  ok   push --force continua bloqueado mesmo autorizado
+  ok   --state grava em .harness/state
+  ok   --state é idempotente (não falha na segunda vez)
+  ok   pixel desligado não aparece no relatório
+  ok   pixel ligado mede as capturas
+  ok   pixel ligado não acusa captura legítima
+  ok   mutação pixel: captura clara nomeada escura reprova
+  ok   mutação pixel: cita theme-mismatch
+  ok   mutação pixel: traz a medição
+
+check-audit-cli: tudo ok
+  ok   mais ocorrência pontua mais
+  ok   lição sem arquivo pontua menos
+  ok   estado incompleta pesa
+  ok   causa raiz curta pontua menos
+  ok   import proibido => regra
+  ok   segredo => guard
+  ok   tipo => tipo
+  ok   comportamento => teste
+  ok   sugestão de teste cita o arquivo
+  ok   sugestão de teste exige prove-it
+  ok   sugestão traz justificativa
+  ok   sugestão de regra é lint
+  ok   aposentada sai da fila
+  ok   repetida sem prevenção é acionável
+  ok   com prevenção não sugere de novo
+  ok   com prevenção aponta para promote
+  ok   ocorrência 1 não é acionável
+  ok   ocorrência 1 explica por que não entrou
+  ok   ordem é por score (repetida primeiro)
+  ok   min configuravel filtra
+  ok   relatório lista a acionável
+  ok   relatório diz que a memória está em dia quando não há acionável
+  ok   lições reais encontradas (33)
+       33 lição(ões) real(is) · 3 acionável(is) com >=2 ocorrências
+  ok   lições reais são classificadas sem erro
+  ok   nenhuma lição real fica sem decisão (acionável, promovível ou não-padrão)
+
+check-lesson-improve: tudo ok
+  ok   add: cria a condição
+  ok   add: id legível
+  ok   active: 1 entrada
+  ok   add repetido: não duplica
+  ok   add repetido: continua 1
+  ok   match: casou a saída
+  ok   match: não é tocado pelo diff
+  ok   diff toca arquivo do KB: invalida
+  ok   match: outro repo não casa
+  ok   match: outra ferramenta não casa
+  ok   match: saída sem a assinatura não casa
+  ok   matchesOutput: regex
+  ok   matchesOutput: literal
+  ok   matchesOutput: ausente
+  ok   isExpired: futuro não expira
+  ok   isExpired: passado expira
+  ok   expired(): lista a vencida
+  ok   active(): não inclui a vencida
+  ok   blockFor: inclui a ativa
+  ok   blockFor: não inclui a expirada
+  ok   blockFor: sem repo e sem termo, não vaza
+  ok   validate: tudo ok nas entradas válidas
+  ok   add: recusa sem prova
+  ok   add: recusa prazo inválido
+  ok   validate: entrada válida passa
+
+check-known-baseline: tudo ok
+  ok   test: extrai os specs que falharam
+  ok   test: inclui o ❯ spec
+  ok   typecheck: assinatura por contagem
+  ok   lint: assinatura por contagem
+  ok   snyk: assinatura por contagem
+  ok   snyk: assinatura por pacote
+  ok   classify: o spec que falha na base é pré-existente
+  ok   classify: o spec que só falha no head NÃO é pré-existente
+  ok   autoCapture: gravou 1 (o pré-existente)
+  ok   autoCapture: ignorou o do head
+  ok   autoCapture: KB existe no store
+  ok   autoCapture: KB tem prova
+  ok   diff toca a assinatura: não grava
+  ok   só head (nada na base): não grava
+  ok   cap: 10 individuais + 1 resumo
+  ok   cap: resumo cita as excedentes
+
+check-auto-baseline: tudo ok
+  ok   parse: extrai candidato de bloco markdown
+  ok   parse: kind lesson
+  ok   parse: baseline exige match
+  ok   parse: json inválido → vazio
+  ok   parse: sem candidates → vazio
+  ok   parse: candidato sem sintoma (lesson) é descartado
+  ok   parse: candidato baseline sem match é descartado
+  ok   parse: cap de 3
+  ok   writePending: grava 1 arquivo
+  ok   writePending: arquivo em pending/
+  ok   listPending: lista o candidato
+  ok   listPending: ainda NÃO é memória ativa
+  ok   writePending: novo candidato não sobrescreve
+  ok   prompt: pede JSON com candidates
+  ok   prompt: cita o repo
+  ok   prompt: teto de 3
+
+check-memory-debrief: tudo ok
+  ok   lerAchados: array
+  ok   lerAchados: {findings}
+  ok   lerAchados: {achados}
+  ok   achadosParaLicao: só o que tem causa e origem produto
+  ok   hash: determinístico
+  ok   hash: muda quando o artefato muda
+  ok   idempotência: antes de marcar = false
+  ok   idempotência: depois de marcar = true
+  ok   idempotência: hash antigo não é o processado
+  ok   estado gravado em .harness/state/memory-auto.json
+  ok   gravarCandidatos: lesson gravada
+  ok   gravarCandidatos: baseline gravada
+  ok   gravarCandidatos: candidato inválido não derruba
+  ok   ferramentaDoArquivo: snyk-backend.txt → snyk
+  ok   ferramentaDoArquivo: typecheck-x.txt → typecheck
+  ok   repoDoArquivo: snyk-backend.txt casa pelo nome
+  ok   sbSaidas: extrai `1 issues` e `pdfmake@0.2.23`
+  ok   sbSaidas: NÃO usa o alvo do upgrade (0.3.14) como assinatura
+  ok   capturarBaselineDeSaidas: grava 2 KB (1 issues + pdfmake)
+  ok   capturarBaselineDeSaidas: prova aponta o txt
+  ok   capturarBaselineDeSaidas: ferramenta=snyk e repo=sin.backend
+
+check-memory-auto: tudo ok
+  ok   builder gerou fluxos
+  ok   builder gerou index.json
+  ok   builder citou fluxo domain:area
+  ok   builder citou fluxo de views
+  ok   fluxo tem arquivos-âncora
+  ok   fluxo separa testes
+  ok   fluxo lista quem consome
+  ok   router disponível
+  ok   objetivo de área recebe o fluxo
+  ok   objetivo de views recebe o fluxo
+  ok   objetivo não relacionado não recebe ruído
+  ok   bloco respeita o teto de tokens
+  ok   sem índice: router não está disponível
+  ok   sem índice: bloco é vazio (falha silenciosa, não quebra)
+  ok   knowledge check reprova sem índice (exit 1)
+  ok   filtro mantém a seção relevante
+  ok   filtro mantém a seção de regra (idioma)
+  ok   filtro corta a tabela de navegação
+  ok   filtro reduz o tamanho
+  ok   objetivo vazio devolve o guia inteiro (seguro)
+
+check-knowledge-router: tudo ok
+  ok   agentes gerados -> check passa
+  ok   AUD-002 spec: tools inclui subagent
+  ok   AUD-002 spec: availableAgents tem context-gatherer
+  ok   AUD-002 spec: availableAgents tem risk-analyst
+  ok   AUD-002 spec: availableAgents tem test-engineer
+  ok   AUD-002 especialista context-gatherer.json existe na raiz
+  ok   AUD-002 especialista risk-analyst.json existe na raiz
+  ok   AUD-002 especialista test-engineer.json existe na raiz
+  ok   U9 (H10): context-gatherer NÃO tem shell
+  ok   U9 (H10): risk-analyst NÃO tem shell
+  ok   U9: test-engineer mantém shell (testa)
+  ok   AUD-002 debrief (sem specialists): NÃO ganha subagent
+  ok   AUD-007 code (com specialists): ganha subagent
+  ok   AUD-002 mutação: agente de etapa sem subagent reprova o check
+  ok   AUD-002 restaurado -> check passa
+  ok   agente em auto reprova (exit 1)
+  ok   etapa sem agente reprova
+  ok   orquestrador sem subagent reprova
+  ok   restaurado -> check passa de novo
+  ok   MCP: sem `mcpServers`, nenhum agente ganha @servidor (comportamento anterior)
+  ok   MCP: orquestrador recebe @azure-devops e @azure-devops-cni, sem duplicar
+  ok   MCP: agente de etapa mantém subagent e ganha @servidor
+  ok   MCP: especialista do fan-out não ganha MCP (continua read/shell)
+  ok   MCP por etapa: lista vazia em `code` remove o MCP global
+  ok   MCP por etapa: `qa` troca a lista global por @playwright
+  ok   MCP por etapa: etapa sem override herda a lista global
+  ok   MCP: agentes com @servidor passam no check-agents
+
+check-kiro-agents: tudo ok
+  ok   CT-001 sync --emit sai 0
+  ok   CT-001 harness-code.yaml existe
+  ok   CT-001 harness-code: providerId=openai-compatible
+  ok   CT-001 harness-code: modelId=deepseek-v4-flash
+  ok   CT-001 harness-code: tem tools
+  ok   CT-001 harness-code: frontmatter + corpo
+  ok   CT-001 harness-spec: providerId=anthropic
+  ok   U9 (paridade): harness-qa NÃO tem bash
+  ok   U9 (paridade): harness-review NÃO tem bash
+  ok   U9 (paridade): harness-debug NÃO tem bash
+  ok   U9 (paridade): harness-webperf NÃO tem bash
+  ok   U9 (paridade): harness-audit NÃO tem bash
+  ok   U9 (paridade): harness-code mantém bash
+  ok   CT-001 harness-orchestrator.yaml existe
+  ok   CT-001 orquestrador tem providerId/modelId
+  ok   CT-002 .clinerules/harness-roteamento.md existe
+  ok   CT-002 tem o bloco ORQUESTRADOR (marcadores)
+  ok   CT-002 manda delegar antes de responder
+  ok   CT-002 tabela etapa→agente→modelo→provedor
+  ok   CT-002 tabela tem code→openai-compatible
+  ok   CT-002 idempotente (re-sync não duplica)
+  ok   CT-003 tabela acompanha o byStage (qa=deepseek-v4-pro)
+  ok   CT-004 orchestrator-prompt sai 0
+  ok   CT-004 prompt tem a tabela e o ciclo
+  ok   CT-004 prompt manda delegar antes de responder
+  ok   CT-004 prompt não chama modelo (só texto)
+  ok   CT-005 sync sem providerByStage sai 0
+  ok   CT-005 YAML sem providerId (herda do chat)
+  ok   CT-005 YAML mantém modelId
+  ok   CT-005 check passa no modo 1-provedor
+  ok   CT-009 cline.delegationTools inclui spawn_agent
+  ok   CT-009 kiro continua com subagent (regressão)
+  ok   CT-006 mutação: sem bloco ORQUESTRADOR → exit 1
+  ok   CT-006 restaurado → check passa
+  ok   CT-007 mutação: modelId vazio → exit 1
+  ok   CT-008 mutação: providerId divergente → exit 1
+  ok   CT-008 restaurado → check passa
+  ok   CT-010 transcript com spawn_agent é PASS
+  ok   CT-010 transcript com harness-code é PASS
+  ok   CT-010 sem evidência é nao_verificado (não PASS)
+
+check-cline-agents: tudo ok
+  ok   check reprova antes do sync
+  ok   sync --emit roda
+  ok   gerou .clinerules
+  ok   gerou .cursor/rules
+  ok   gerou CLAUDE.md
+  ok   não gerou provedor não declarado (kiro)
+  ok   check passa depois do sync
+  ok   bloco tem marcador
+  ok   re-sync não duplica o bloco
+  ok   provedor sem arquivo reprova
+  ok   sem .harness/ o check passa (não exige)
+  ok   U8: sandbox.chat=required sem lançador gera aviso
+
+check-umbrella: tudo ok
+  ok   sync --emit roda
+  ok   gerou o adaptador canônico .harness/hook.mjs
+  ok   gerou .clinerules/hooks/TaskStart
+  ok   gerou .clinerules/hooks/UserPromptSubmit
+  ok   gerou .clinerules/hooks/PreToolUse
+  ok   gerou .clinerules/hooks/PostToolUse
+  ok   gerou .clinerules/hooks/TaskComplete
+  ok   gerou .clinerules/hooks/TaskError
+  ok   gerou .clinerules/hooks/TaskCancel
+  ok   gerou .clinerules/hooks/TaskResume
+  ok   kiro: harness-orchestrator tem hook do harness nos 5 triggers do agente
+  ok   kiro: harness-orchestrator passa o próprio nome ao hook
+  ok   kiro: harness-orchestrator recebe o hook importado do alvo (preToolUse)
+  ok   kiro: harness-code tem hook do harness nos 5 triggers do agente
+  ok   kiro: harness-code passa o próprio nome ao hook
+  ok   kiro: harness-code recebe o hook importado do alvo (preToolUse)
+  ok   kiro: comando usa caminho absoluto da raiz (sessão aberta em subdiretório)
+  ok   kiro: agente fora do prefixo não é tocado
+  ok   kiro: preserva os campos do agente
+  ok   kiro: .kiro/settings/cli.json define chat.defaultAgent do contrato
+  ok   kiro: removeu .kiro/hooks/harness-sessao.* (destino que o Kiro CLI não lê)
+  ok   kiro: hook próprio do alvo continua no lugar
+  ok   kiro: 2º sync não duplica hooks
+  ok   kiro: recebe os mesmos hooks do alvo que o Claude (frase, início, fecha)
+  ok   kiro: hook retirado de importHooks sai dos agentes
+  ok   kiro: hook reimportado volta
+  ok   claude: recebe o guard importado no PreToolUse (matcher *)
+  ok   claude: recebe o hook da frase no UserPromptSubmit
+  ok   claude: recebe o hook de início no SessionStart
+  ok   claude: Stop traduz "exit 1 = continue" do Kiro para exit 2 do Claude
+  ok   claude: tradução do Stop — 1 vira 2, 0 fica 0, 2 fica 2
+  ok   claude: o hook do harness continua em cada evento
+  ok   claude: hook de evento que o Claude não tem fica fora (PostFileCreate)
+  ok   claude: hook do tipo agent fica fora (igual ao Kiro)
+  ok   claude: 2º sync não duplica
+  ok   claude: hook retirado de importHooks sai do settings (inclusive o Stop traduzido)
+  ok   claude: hook de outro dono sobrevive
+  ok   claude: hook reimportado volta
+  ok   adaptador: exit 2 do harness chega ao provedor com o motivo
+  ok   adaptador: erro comum (1) não derruba a sessão
+  ok   adaptador: sucesso continua 0
+  ok   kiro: `kiro-cli agent validate` aceita o agente com hooks
+  ok   kiro: mutação negativa — validate reprova hook malformado
+  ok   gerou .claude/settings.json com hooks
+  ok   hook do Cline é executável
+  ok   cursor aparece em semHook (sem mecanismo de hook)
+  ok   check passa com provedor sem hook
+  ok   adaptador de hook ausente reprova
+  ok   re-sync restaura o adaptador
+  ok   kiro: hook em .kiro/hooks/ (destino não lido) reprova
+  ok   kiro: agente padrão sem os hooks reprova
+  ok   kiro: chat.defaultAgent diferente do contrato reprova
+  ok   kiro: sem umbrella.defaultAgent reprova com a correção
+  ok   kiro: re-sync deixa o check verde
+  ok   merge guarda permissions de outro dono
+  ok   merge guarda hook PreToolUse de outro dono
+  ok   merge não duplica SessionStart em 2 syncs
+  ok   Claude usa o adaptador canônico no comando
+  ok   Claude recebe PreToolUse/PostToolUse do harness (delegação visível)
+  ok   Claude: merge não duplica o PreToolUse do harness
+  ok   Cline prompt_submit → user_prompt_submit
+  ok   Claude UserPromptSubmit → user_prompt_submit
+  ok   Kiro SessionStart → session_start
+  ok   Kiro agentSpawn (agente) → session_start
+  ok   Cline TaskStart → session_start
+  ok   Cline PreToolUse → tool_call
+  ok   Cline PostToolUse → tool_result
+  ok   Cline TaskError → agent_error
+  ok   Cline TaskCancel → agent_abort
+  ok   Cline TaskComplete → agent_end
+  ok   agent_end → fase done
+  ok   PreToolUse readFile → fase reading
+  ok   PreToolUse write → fase writing
+  ok   PreToolUse bash → fase testing
+  ok   agent_error → fase error
+  ok   taskId do payload vira traceId
+  ok   agentId é UM por provedor (chat@cline), não por conversa
+  ok   sessionId = a conversa (taskId)
+  ok   runId preenchido (turno dentro da sessão)
+  ok   2 conversas não criam 2 personas (mesmo agentId, sessions diferentes)
+  ok   sem payload, provedor default é cline (não "provedor")
+  ok   sem .harness/: hook sai 0
+  ok   sem .harness/: nenhum arquivo criado
+  ok   hook com .harness/ sai 0
+  ok   events.jsonl criado
+  ok   1 evento gravado
+  ok   evento tem squad=chat
+  ok   evento tem phase=thinking (prompt)
+  ok   2º call grava 2ª linha
+  ok   MON-006: hook grava no monitor CENTRAL (HARNESS_HOME)
+  ok   MON-006: evento no central tem squad=chat
+  ok   MON-006: evento traz project (basename do cwd)
+  ok   MON-006: evento traz cwd
+  ok   MON-006: espelho no projeto também tem project
+  ok   CA-1: início/mensagem/fim viram waiting/thinking/done
+  ok   CA-1: source=real fora do diretório temporário
+  ok   CA-1: provider=kiro
+  ok   CA-1: sessionId = KIRO_SESSION_ID
+  ok   CA-1: agentId = agente nomeado @ provedor
+  ok   OFF-001 CA-6: run-check-isolated desliga o office (HARNESS_OFFICE_DISABLED)
+  ok   OFF-001 CA-6: check-hooks isola o office no próprio processo
+
+check-hooks: tudo ok
+  ok   20/20 executados, 18 pass, 2 fail => REPROVADA
+  ok   execução 100%
+  ok   aprovação 90%
+  ok   não declara 100% verde com falha
+  ok   CT não executado => PENDENTE
+  ok   conta 2 não executados
+  ok   bloqueio cita os CTs
+  ok   P1 com tudo pass => REPROVADA
+  ok   inconclusivo => PENDENTE
+  ok   unverifiedBlocksApproval => inconclusivo fica PENDENTE (não REPROVADA)
+  ok   unverifiedBlocksApproval:false => inconclusivo não impede aprovação
+  ok   mutação: falha confirmada continua REPROVADA mesmo com a política desligada
+  ok   requisito sem cenário => PENDENTE
+  ok   lista o requisito descoberto
+  ok   mutação: 1 pass + 1 não executado NÃO aprova
+  ok   tudo executado e pass => APROVADA
+  ok   render mostra estado e taxas
+
+check-audit-verdict: tudo ok
+  ok   cria BUG-001
+  ok   status inicial aberto
+  ok   deduplica por ct+where
+  ok   awaiting-reteste NÃO fecha
+  ok   retest pass sem evidência NÃO fecha
+  ok   retest pass com evidência fecha
+  ok   openBugs exclui o fechado
+  ok   retest fail => reteste-falhou (reabre)
+  ok   openBugs inclui o reaberto
+  ok   sync: fail cria bug com queue da filha
+  ok   sync: transição reportada (aberto)
+  ok   sync: reteste com pass+evidência fecha
+  ok   sync: transição reteste-passou
+  ok   sync: reteste com fail reabre
+  ok   sync: aberto + pass NÃO fecha sem reteste declarado
+  ok   render cita o bug
+
+check-bug-ledger: tudo ok
+  ok   sem impacto => impact
+  ok   sem plano => plan
+  ok   CT sem execução => run
+  ok   CT sem execução NUNCA é done
+  ok   teto de rodadas => done + stop max-rounds
+  ok   o motivo do stop é declarado
+  ok   orçamento esgotado => stop budget
+  ok   bug aguardando reteste => retest
+  ok   laudo velho => laudo
+  ok   portão pendente => gate
+  ok   APROVADA não publicada => publish
+  ok   REPROVADA não publica
+  ok   tudo feito => done
+  ok   bloqueio externo => done + stop blocked
+  ok   bloqueio cita o motivo exato
+  ok   snapshot: laudo velho → ação laudo
+  ok   snapshot: laudo novo → não pede laudo de novo
+  ok   bug aberto NAO faz awaitingRetest
+  ok   bug aberto NAO vira acao retest
+  ok   bug aguardando-reteste => awaitingRetest 1
+  ok   bug aguardando-reteste => acao retest
+
+check-audit-autonomy: tudo ok
+  ok   sem autorização não publica
+  ok   publica campos
+  ok   publica comentário
+  ok   publica anexo
+  ok   marca published
+  ok   gravou published.json
+  ok   mesmo hash => skipped (não repete)
+  ok   hash novo publica de novo
+  ok   falha de tool vai para problems
+  ok   isError do MCP vai para problems
+  ok   isError do MCP NAO marca published
+  ok   mcpErrorText detecta isError
+  ok   mcpErrorText null quando ok
+
+check-azure-cards: tudo ok
+  ok   ctTests string → comando exato
+  ok   testCommands com {ct} substitui
+  ok   repos.test vira base + --grep CT
+  ok   nada declarado → source none
+  ok   comando exit 0 → pass
+  ok   pass tem evidência
+  ok   comando exit 1 → fail
+  ok   fail guarda a saída
+  ok   sem comando → inconclusivo (nunca pass)
+  ok   sem comando nota o motivo
+  ok   timeout → bloqueado-por-dado
+
+check-ct-runner: tudo ok
+  ok   arquivo do usuário no prazo => autoriza (arquivo)
+  ok   arquivo expirado => NÃO autoriza
+  ok   escopo diferente => NÃO autoriza
+  ok   flag sem TTY (agente) => NÃO autoriza
+  ok   flag com TTY humano => autoriza (flag-tty)
+  ok   flag com HARNESS_AGENT => NÃO autoriza
+  ok   flag com CI => NÃO autoriza
+  ok   sem arquivo e sem flag => ausente
+  ok   coversScope: any cobre remote-write
+  ok   coversScope: prazo vencido não cobre
+
+check-authorization: tudo ok
+  ok   só julgamento => veredicto ok
+  ok   dívida é proporcional
+  ok   lint existente + nova => divida
+  ok   dívida conta as duas categorias
+  ok   muita prosa convertível => excessiva
+  ok   exemplos acionáveis listados
+  ok   exemplos citam origem
+  ok   teto configurável muda o veredicto
+  ok   relatório vazio é dito, não aprovado
+  ok   lê regras do AGENTS.md real
+       18 regra(s) · 0/18 regra(s) poderiam ser determinísticas (0 já têm lint, 0 convertíveis, 18 exigem julgamento)
+  ok   classifica cada regra em uma das três categorias
+  ok   render mostra o número
+  ok   render não inventa ✅ quando há dívida
+
+check-audit-prose: tudo ok
+  ok   src/ tem 190 arquivo(s) TypeScript
+  ok   nenhum nome de produto em código de src/
+  ok   o check detecta vazamento quando existe
+  ok   o check ignora comentário de linha
+  ok   o check ignora bloco de comentário
+  ok   o check não esconde string em código
+
+check-genericity: tudo ok
+  ok   prints encontrados (21)
+  ok   decoder lê o primeiro PNG
+  ok   largura 1920
+  ok   altura 1080
+  ok   3 canais (RGB)
+  ok   dados desfiltrados com tamanho certo
+  ok   não-PNG é recusado com motivo
+  ok   todas as 21 foram lidas
+  ok   reconhece as 6 capturas escuras
+  ok   reconhece as 11 capturas claras
+  ok   4 capturas sem tema no nome (não são exigidas em par)
+  ok   ZERO falso positivo nas 21 capturas legítimas
+  ok   nenhum aviso de não-medido
+       escuro max=57.0 · claro min=136.3 (folga 79.4)
+  ok   separação claro/escuro existe e é grande (>70)
+  ok   limiar default fica DENTRO da folga real (sem falso positivo)
+  ok   limiar default tem margem dos dois lados (>40)
+  ok   mutação R1: captura clara nomeada "escuro" reprova
+  ok   mutação R1: a lacuna traz a medição
+  ok   mutação R2: par sem diferença de tema reprova
+  ok   mutação R2: o par sem diferença também é incoerente com o nome (R1)
+  ok   mutação R2: a lacuna traz as duas luminâncias
+  ok   R3 com recorte real: modal escuro NÃO é lacuna
+  ok   mutação R3: modal branco no escuro reprova
+  ok   mutação R3: cita a região e o percentual
+  ok   desligado por default (o alvo decide)
+  ok   desligado não gera lacuna
+  ok   relatório diz que está desligado
+  ok   arquivo ilegível não vira lacuna
+  ok   arquivo ilegível vira aviso
+  ok   themeOfName lê escuro
+  ok   themeOfName lê claro
+  ok   themeOfName devolve null sem tema
+  ok   pairKey ignora tema, largura e prefixo
+  ok   render de sucesso usa ✅
+  ok   render com lacuna usa ⛔
+
+check-pixel-inspector: tudo ok
+  ok   AuditContract expõe plan.responseFamilies
+  ok   responseFamilies default é objeto vazio
+  ok   responseFamilies aceita família com detect+variants
+  skip sensor do alvo ausente (scripts/check-response-coverage.mjs)
+  ok   parser lê a coluna Resposta
+  ok   ResponseCoverage: 1 variante faltante (inicial-nome)
+  ok   ResponseCoverage: família ativa listada
+  ok   ResponseCoverage: sem diff não reprova
+  ok   ResponseCoverage: detect em lista ativa pelo serviço do fluxo
+  ok   ResponseCoverage: detect em lista ativa pelo conversor
+  ok   gate expõe a pendência kind=response
+
+check-response-coverage (harness): tudo ok
+  ok   personaFromAgentPath extrai o nome curto
+  ok   review tem especialistas
+  ok   review é paralelo por padrão
+  ok   review: primary persona
+  ok   ship tem especialistas (3)
+  ok   spec: tem especialistas (fan-out do fluxo)
+  ok   spec: é paralelo por padrão
+  ok   qa: tem especialistas (fan-out do fluxo)
+  ok   qa: é paralelo por padrão
+  ok   plan: tem especialistas (fan-out do fluxo)
+  ok   plan: é paralelo por padrão
+  ok   plan: tem >=1 especialista (fan-out)
+  ok   code: tem >=1 especialista (fan-out)
+  ok   qa: tem >=1 especialista (fan-out)
+  ok   e2e: tem >=1 especialista (fan-out)
+  ok   rework: tem >=1 especialista (fan-out)
+  ok   sync: tem >=1 especialista (fan-out)
+  ok   spec: tem >=1 especialista (fan-out)
+  ok   review: tem >=1 especialista (fan-out)
+  ok   ship: tem >=1 especialista (fan-out)
+  ok   simplify: tem >=1 especialista (fan-out)
+  ok   constraints: tem >=1 especialista (fan-out)
+  ok   webperf: tem >=1 especialista (fan-out)
+  ok   debug: tem >=1 especialista (fan-out)
+  ok   design: tem >=1 especialista (fan-out)
+  ok   design-review: tem >=1 especialista (fan-out)
+  ok   design-code: tem >=1 especialista (fan-out)
+  ok   audit: tem >=1 especialista (fan-out)
+  ok   code: é paralelo com especialistas
+  ok   --sequential desliga o paralelo
+  ok   --sequential mantém os especialistas
+  ok   render: diz (paralelo)
+  ok   render: lista primary e especialistas
+  ok   render: diz (sequencial)
+  ok   render: etapa serial diz nenhum
+  ok   mutação: ship sem specialists deixaria de ser fan-out (prova que a guarda pega)
+
+check-fanout-plan: tudo ok
+  ok   paralelo: maxConcurrent = 3 (primário + 2 esp.)
+  ok   paralelo: texto fundido traz os relatórios
+  ok   paralelo: modelo do especialista é o dele
+  ok   paralelo: modelo do primário também aparece
+  ok   --sequential: maxConcurrent = 1
+  ok   semáforo: maxConcurrent ≤ 3 (1 primário + 2)
+  ok   fanOutLimit default = 3
+  ok   fanOutLimit lê HARNESS_FANOUT_MAX
+  ok   fanOutLimit ignora inválido
+
+check-fanout-orchestrator: tudo ok
+  ok   spec: 2 especialistas
+  ok   spec: risk-analyst usa glm-5 (não o primário)
+  ok   spec: test-engineer usa gpt-5.6-luna
+  ok   spec: source = specialist
+  ok   review: esp sem model herda o do primário
+  ok   review: esp com tier fast é recusado (vira balanced)
+  ok   review: a trava explica o ajuste
+  ok   code: sem specialists → vazio
+  ok   spec: enableTools=true é preservado
+  ok   mutação: sem model e sem primário → model undefined (a guarda exige declarar)
+
+check-alloc-specialists: tudo ok
+  ok   bench paralelo: TOTAL extraído
+  ok   bench sequencial: TOTAL extraído
+  ok   paralelo é mais rápido que o sequencial
+  ok   crédito é o mesmo nos dois modos (não depende do modo)
+  ok   paralelo ≤ 50% do sequencial (2× ou mais rápido)
+
+check-fanout-bench: tudo ok
+  ok   orquestrador: cita paralelismo/fan-out
+  ok   orquestrador: exige o mesmo turno
+  ok   orquestrador: merge fica com o orquestrador
+  ok   auditoria: Fase 1 e Fase 2 podem rodar em paralelo
+  ok   auditoria-in: fan-out das personas
+
+check-orchestrator-fanout: tudo ok
+  ok   A: sem resultado-ct.json => não encontrado
+  ok   A: sem arquivo avisa
+  ok   A: CT sem arquivo => INCONCLUSIVO (nunca presumido pass)
+  ok   A: lê o arquivo
+  ok   A: pass com evidência é pass
+  ok   A: fail é fail
+  ok   A: pass SEM evidência é rebaixado
+  ok   A: status inválido vira inconclusivo
+  ok   A: entrada sem ct é ignorada com aviso
+  ok   A: CT inexistente no arquivo é inconclusivo
+  ok   A: resumo conta os status
+  ok   A: pass com ressalva é REBAIXADO para inconclusivo
+  ok   A3: ressalva com aceite completo continua pass
+  ok   A3: o aceite aparece na nota do caso
+  ok   A3: o aceite aparece nos avisos
+  ok   A3 mutação: aceite sem a frase literal continua rebaixado
+  ok   A3 mutação: aceite com data inválida continua rebaixado
+  ok   A2: "sem instrumentação" não é ressalva (negação declarada)
+  ok   A2: "nenhum mock" não é ressalva
+  ok   A2 mutação: instrumentação afirmada continua ressalva
+  ok   A2 mutação: negação de uma não esconde outra ressalva
+  ok   A: pass sem ressalva continua pass
+  ok   A: resultado órfão (CT fora do plano) é detectado
+  ok   A: JSON inválido não lança
+  ok   A: aceita formato {results:[...]}
+  ok   A: writeCaseResults grava
+  ok   A: ida e volta
+  ok   B: sem achados.json => não encontrado
+  ok   B: lê 3 achados válidos (2 inválidos descartados)
+  ok   B: P2 permanece P2
+  ok   B: teste com P0 é rebaixado para P3
+  ok   B: dado com P1 vira n/a
+  ok   B: achado sem where é descartado com aviso
+  ok   B: pixel gap vira achado P2
+  ok   B: matriz gap vira achado de origem teste
+  ok   B: merge não duplica
+  ok   B: merge soma fontes distintas
+  ok   C: sem card.json => não conferido
+  ok   C: lê os critérios do card
+  ok   C: aceita "criterion" como id
+  ok   C: critério sem id é descartado com aviso
+  ok   C: normaliza AC2 == AC-2
+  ok   C: 2 critérios cobertos
+  ok   C: 2 critérios sem CT (gaps)
+  ok   C: gap cita o texto do critério
+  ok   C: requisito inventado (R9) é sinalizado
+  ok   C: sem plano não gera gap falso
+  ok   D: sem cardGaps o portão não inventa pendência de card
+  ok   D: cardGap vira pendência do portão
+  ok   D: impacto exigido e ausente reprova
+  ok   D: impacto exigido e presente não reprova
+  ok   D: impacto opcional não bloqueia
+  ok   D: cardGap pode ser dispensado com motivo
+
+check-audit-inputs: tudo ok
+  ok   STAGE_CONFIG.audit existe
+  ok   audit tem persona
+  ok   audit tem 4 especialistas
+  ok   audit: especialista code-reviewer
+  ok   audit: especialista security-auditor
+  ok   audit: especialista architecture-reviewer
+  ok   audit: especialista test-engineer
+  ok   fan-out de audit: 4 especialistas
+  ok   fan-out de audit: paralelo por padrão
+  ok   audit: resolveSpecialists devolve 4
+  ok   audit: code-reviewer usa o modelo próprio (gpt-5.6-luna)
+  ok   audit: tier fast no especialista de julgamento é recusado
+  ok   audit: a trava explica o ajuste
+  ok   mutação: audit sem specialists deixa de ser fan-out (a guarda pega)
+
+check-audit-stage: tudo ok
+  ok   buildAuditSpecialists devolve 4
+  ok   cada spec tem o seu modelo
+  ok   cada spec tem base do core + persona
+  ok   cada spec usa o prompt da persona
+  ok   runOne chamado 1x por especialista
+  ok   falha de 1 especialista não derruba os outros
+  ok   o especialista que falhou vira status erro
+  ok   o motivo da falha é preservado
+  ok   o modelo do especialista vai no outcome
+  ok   writeAgentReports grava 4 arquivos
+  ok   1 relatório .md por persona
+  ok   achados.json só das personas ok
+  ok   relatório do erro tem status erro
+  ok   relatório ok tem o texto do especialista
+  ok   renderAgentReport mostra o modelo
+  ok   agentReportsDir segue o padrão do time
+
+check-audit-fanout: tudo ok
+  ok   loadWindows lê 1 janela
+  ok   janela tem etapa audit
+  ok   turno dentro da janela tem etapa audit
+  ok   turno dentro da janela tem atribuicao execucao
+  ok   turno fora da janela continua nao-atribuido
+  ok   porEtapa tem audit
+  ok   audit soma o crédito do turno
+  ok   mutação: sem windows.json -> []
+  ok   mutação: sem janela o turno volta a nao-atribuido
+  ok   windows.json malformado -> [] (não quebra)
+
+check-audit-usage: tudo ok
+  ok   todas as 17 etapas têm >=1 specialist
+  ok   ai spec draft existe
+  ok   ai plan draft existe
+  ok   o CLI chama runFanOut
+  ok   o CLI usa stageCfg.specialists para o fan-out
+  ok   mutação: etapa sem specialist é detectada
+
+check-flow-fanout: tudo ok
+  ok   sem autonomy.enabled -> --auto bloqueado
+  ok   sem --auto -> bloqueado (mesmo com autonomy)
+  ok   autonomy.enabled -> --auto liberado
+  ok   applyAutoApproval: estado aprovado
+  ok   applyAutoApproval: origem auto
+  ok   applyAutoApproval: aprovado_sha presente
+  ok   CLI --auto (autonomy.enabled) aprova
+  ok   CLI --auto: frontmatter tem origem auto
+  ok   mutação: sem autonomy.enabled, --auto reprova
+  ok   mutação: spec continua skeleton
+  ok   spec aprovada -> flag --auto liberada mesmo sem autonomy.enabled
+  ok   spec aprovada -> specApproved true
+  ok   spec aprovada -> remote-write NÃO autorizado (ausente)
+  ok   mutação: spec skeleton + sem autonomy -> --auto bloqueado
+  ok   mutação: spec skeleton -> autenticação ausente
+
+check-autonomy: tudo ok
+  ok   Ticket: usa byDemand.Ticket.code
+  ok   Ticket: source = byDemand:Ticket
+  ok   User Story (sem byDemand): cai em byStage
+  ok   User Story: source = byStage
+  ok   sem tipo: mantém byStage
+  ok   ai build code aceita --demand
+
+check-demand-router: tudo ok
+  ok   diff em auth → security-auditor + glm-5
+  ok   matched traz a regra
+  ok   diff em schema → techlead
+  ok   sem regra → {} (cai na persona da etapa)
+  ok   render sem regra diz "sem regra"
+  ok   regra de code não vale em plan
+  ok   regex inválida é ignorada (segue para a próxima)
+  ok   mutação: sem rules → persona da etapa
+
+check-agent-router: tudo ok
+  ok   listener recebe o evento
+  ok   agentId no formato persona@trace.squad
+  ok   parentId aponta para o pai
+  ok   JSONL recebe uma linha com o evento
+  ok   readEventLines ignora linha quebrada e devolve o evento válido
+  ok   mutação: sem logPath não toca disco, mas notifica
+  ok   defaultEventLogPath aponta para .harness/logs/events.jsonl
+  ok   run() emite eventos (>=2)
+  ok   run() sem fan-out: parentId é null
+  ok   run() emite fase final done
+  ok   agentId do run é persona@trace.squad
+  ok   fan-out: especialistas emitem eventos
+  ok   fan-out: especialista tem parentId do primário (developer@71356.code)
+  ok   fan-out: especialista tem agente próprio (persona@trace.squad)
+  ok   falha do agente: phase=error com motivo
+  ok   appendStageWindow grava janela de qualquer etapa em windows.json
+  ok   windows.json existe no caminho esperado
+  ok   KiroUsage.loadWindows le a janela gravada (extrapolacao de atribuicao)
+  ok   relacoesDeSessao tolera sessao quebrada e le 2 sessoes boas
+  ok   relacoesDeSessao: filho aponta o pai (parent_session_id)
+  ok   relacoesDeSessao: pai lista o filho (subagente)
+  ok   relacoesDeSessao: sessao filha e marcada subagente
+  ok   turno carrega parentSessionId e subagente (T-8)
+  ok   fan-out de 4 especialistas: todos emitem evento
+  ok   fan-out de 4: cada especialista aponta o pai (auditor@71356.audit)
+  ok   fan-out de 4: arvore tem 1 primario + 4 filhos
+  ok   MON-003: location preenchido (room=squad, desk=persona)
+  ok   MON-003: especialista de fan-out carrega handoff pai->filho
+  ok   MON-003: primario delega e espera (phase=waiting antes de rodar)
+  ok   MON-003: tool de leitura emite phase=reading
+  ok   MON-003: tool de escrita emite phase=writing
+✓ Dashboard disponível em http://127.0.0.1:0 (auto-refresh 3s)
+  ok   GET /api/events devolve o evento (replay JSONL)
+  ok   GET /api/events?since=1 nao repete o primeiro
+  ok   GET /events responde text/event-stream
+  ok   GET / responde (200) ou 302 (redireciona para o office) ou pagina minima
+  ok   GET / nao devolve mais o HTML antigo (sem id="tests")
+  ok   GET /campus foi removido (404) — a UI e o agent-office-3d
+  ok   GET /vendor/three foi removido (404)
+  ok   GET /vendor/models foi removido (404)
+  ok   GET /api/tests foi apagado (404)
+  ok   GET /api/traces/:id foi apagado (404)
+  ok   GET /api/traces segue respondendo (fonte/fallback)
+  ok   GET /api/projects segue respondendo (filtro por projeto)
+  ok   GET /api/now segue respondendo (painel Agora)
+  ok   MON-006: harnessHome respeita HARNESS_HOME
+  ok   MON-006: centralEventLogPath = <HARNESS_HOME>/logs/events.jsonl
+  ok   MON-006: emitAgentEvent grava no CENTRAL
+  ok   MON-006: evento central tem project (basename do cwd)
+  ok   MON-006: evento central tem cwd
+  ok   e2e fan-out: todos os eventos têm o contrato completo (traceId/agentId/parentId/squad/persona/phase/at)
+  ok   e2e fan-out: squads inclui audit (sala do palco)
+  ok   e2e fan-out: 1 primário (parentId null) e 4 filhos apontando o primário
+  ok   e2e fan-out: filhos têm phase final done (a página vira badge)
+  ok   SSE entrega o evento novo (data:) sem reload
+  ok   agent-event: contrato, bus e JSONL conferidos
+  ok   CA-4 kiro: início da delegação grava o agente delegado
+  ok   CA-4 kiro: squad = etapa do agente (harness-code → code)
+  ok   CA-4 kiro: model = modelo do agente delegado
+  ok   CA-4 kiro: parentId = agente que delegou
+  ok   CA-4 kiro: provider e sessão
+  ok   CA-4 kiro: delegação a etapa vira passo do fluxo (start)
+  ok   CA-4 kiro: fim da delegação grava done
+  ok   CA-4 kiro: passo do fluxo fecha (done)
+  ok   CA-4 kiro: delegação que falha grava error com o motivo
+  ok   CA-4 kiro: ferramenta que não delega não cria agente filho
+  ok   CA-9 kiro: delegação gravada em thinking (sem done ainda)
+  ok   CA-9 kiro: antes do agent_end não há done (Kiro não manda postToolUse do subagent)
+  ok   CA-9 kiro: agent_end do pai grava done para o subagente pendente
+  ok   CA-9 kiro: done mantém parentId/handoff (vira SubagentStop)
+  ok   CA-9 kiro: subagente já concluído não recebe outro done
+  ok   CA-4 claude: Task grava o subagente delegado
+  ok   CA-4 claude: parentId = sessão do chat
+  ok   CA-4 claude: provider=claude e sessão do payload
+  ok   CA-5 kiro: etapa emite eventos
+  ok   CA-5 kiro: source=real e provider=kiro
+  ok   CA-5 openai: etapa emite eventos
+  ok   CA-5 openai: source=real e provider=openai
+  ok   CA-5 claude: etapa emite eventos
+  ok   CA-5 claude: source=real e provider=claude
+  ok   CA-5 fake: provider de simulação grava source=simulated
+  ok   CA-5: HARNESS_EVENT_SOURCE (runner/simulação) vence a classificação
+  ok   CA-7: fake-model ⇒ simulated
+  ok   CA-7: HU-SIM-* ⇒ simulated
+  ok   CA-7: DEMO-* ⇒ simulated
+  ok   CA-7: cwd no diretório temporário ⇒ test
+  ok   CA-7: cwd normal ⇒ real
+  ok   CA-7: source gravado vence a dedução
+  ok   CA-7: leitura classifica e esconde o simulado
+  ok   CA-7: o arquivo não foi reescrito
+  ok   CA-6: check que usa o HARNESS_HOME do runner passa
+  ok   CA-6: o log central não recebeu linha do check limpo
+  ok   CA-6: mutação negativa — check que escreve no log real reprova
+  ok   CA-6: `npm run check` passa pelo runner isolado
+  ok   MON-008 CA-1: padrão mostra só real e fora do tmp
+  ok   MON-008 CA-1: "mostrar simulação" traz os outros com a origem marcada
+  ok   MON-008 CA-1: lista de projetos esconde pasta temporária por padrão
+  ok   MON-008 CA-2: painel Agora traz o agente ativo
+  ok   MON-008 CA-2: com projeto, provedor, demanda, etapa, modelo, fase, ferramenta e tempo
+  ok   MON-008 CA-2: parado há mais de 15 min e concluído não aparecem
+  ok   MON-008 CA-2: meta do fluxo não vira item
+  ok   MON-008 CA-5: falha recente aparece primeiro, com motivo e etapa
+  ok   MON-008 CA-3: linha do tempo traz as etapas na ordem
+  ok   MON-008 CA-3: gate humano com quem aprovou
+  ok   MON-008 CA-3: sem metrics.credits o custo é "sem medição" (null)
+  ok   MON-008 CA-3: com medição, soma só o medido
+  ok   MON-009 CA-4: `ai plan approve` emite o passo `plan`
+  ok   MON-009 CA-4: a dispensa do G2 carrega quem dispensou
+  ok   MON-009 CA-8: spec aprovada, sem próximo portão G1
+  ok   MON-009 CA-8: critério com a prova declarada e existente
+  ok   MON-009 CA-8: demanda sem spec no alvo → sem-spec (não quebra)
+  ok   MON-009 CA-10: evento antigo (sem stageOrigin) continua visível no painel
+
+check-monitor-fidelity: tudo ok
+✓ Dashboard disponível em http://127.0.0.1:0 (auto-refresh 3s)
+  ok   Opção A: home sem office = página mínima (200/302)
+  ok   CA-1: replay padrão só com real
+  ok   CA-1: include=simulated traz a simulação marcada
+  ok   CA-1: projetos padrão sem pasta temporária
+  ok   CA-1: SSE entrega text/event-stream só com real
+  ok   CA-1: SSE com include=simulated entrega a simulação
+  ok   CA-2: /api/now traz o agente ativo com os campos do painel
+  ok   CA-5: falha no "Agora" com motivo e etapa, antes dos demais
+  ok   MON-009 CA-8: /api/now traz a origem da etapa e a classe do shell
+  ok   MON-009 CA-8: chat que agiu sem delegar aparece marcado (semDelegacao)
+  ok   MON-010 CA-7: 2 eventos do mesmo alerta(regra+etapa) viram 1 item
+  ok   MON-010 CA-7: mesma regra em outra etapa é outro item
+  ok   CA-3: linha do tempo com gate e quem aprovou
+  ok   CA-3: custo sem medição
+  ok   CA-4: só simulação no log ⇒ /api/now vazio
+  ok   CA-4: só simulação no log ⇒ replay vazio (nenhum avatar)
+
+check-monitor-ui: tudo ok
+  ok   sem alteração: nenhum marcador
+  ok   `=======` sozinho (Markdown) não é falso positivo
+  ok   sem marcador: o comando do alvo roda
+  ok   mutação: marcador staged em repo declarado é achado
+  ok   mutação: `ai verify ready` reprova (exit 1)
+  ok   mutação: a mensagem aponta arquivo e linha
+  ok   mutação: o comando do alvo não roda
+
+check-conflict-markers: tudo ok
+  ok   briefing lê requisito.md (sem ENOENT)
+  ok   briefing: tipo vem do front
+  ok   briefing: critérios do requisito
+  ok   briefing: task filha → repo pelo contrato do alvo
+  ok   plan verify lê tasks.md do Kiro
+  ok   tarefa "(sem código)" fica fora do plano
+  ok   T-1 é teste, T-2 é produto
+  ok   arquivo da própria spec não vira escopo
+  ok   plano íntegro: sem bloqueio
+  ok   mutação: produto e teste na mesma tarefa reprova
+  ok   mutação: CA sem tarefa reprova (órfão)
+  ok   Repos entre crases: qualquer nome
+  ok   Repos sem crases: tokens com forma de repo
+
+check-spec-formats: tudo ok
+  ok   pacote lista staged, não staged e novo
+  ok   pacote traz o patch do staged e do não staged
+  ok   teto por arquivo corta e marca
+  ok   review --spec --dry-run roda
+  ok   repo resolvido pela task filha do contrato
+  ok   critérios e prova declarada no pedido ao modelo
+  ok   diff no pedido ao modelo
+  ok   evidência de execução anexada ao pedido
+  ok   mutação: evidência inexistente não conta
+  ok   decisões de desenho da spec no pedido, marcadas como intencionais
+  ok   mutação: sem repo resolvível a etapa falha alto
+
+check-change-packet: tudo ok
+  ok   passa --agent explícito
+  ok   default é o agente embutido sem hooks (kiro_default)
+  ok   modelo da etapa continua no --model
+  ok   HARNESS_KIRO_AGENT troca o agente interno
+
+check-kiro-internal-agent: tudo ok
+  ok   FakeProvider: texto
+  ok   FakeProvider: tool call com id
+  ok   FakeProvider: erro com status
+  ok   FakeProvider: match consome o passo condicionado
+  ok   FakeProvider: roteiro esgotado usa o fallback
+  ok   FakeProvider: registra modelo e ferramentas da chamada
+  ok   FakeProvider: abort rejeita com AbortError
+  ok   FakeProvider: abort chama clearTimeout exatamente 1x
+  ok   FakeProvider: o timer do delay não disparou após o abort
+  ok   FakeMcpServer: lista as 3 ferramentas
+  ok   FakeMcpServer: chamada ok
+  ok   FakeMcpServer: isError devolvido
+  ok   FakeMcpServer: registra as chamadas recebidas
+  ok   FakeMcpServer: pid do processo stdio exposto pelo McpClient
+  ok   FakeMcpServer: servidor que sai na partida faz connect falhar
+  ok   FakeKiroCli: texto + rodapé de créditos
+  ok   FakeKiroCli: registra argumentos
+  ok   FakeKiroCli: pseudo-JSON de ferramenta
+  ok   FakeKiroCli: falha vazia
+  ok   FakeHttpLlm openai: 200 com chat.completion
+  ok   FakeHttpLlm openai: status configurado
+  ok   FakeHttpLlm: registra corpo e caminho
+  ok   FakeHttpLlm claude: formato messages
+check-fakes: tudo ok
+› Stage "review" · task "u2-review" · provider "fake" · model "default"
+
+fim do roteiro
+
+--- Relatórios dos especialistas ---
+### security-auditor
+resultado de review
+
+### architecture-reviewer
+fim do roteiro
+
+✓ Concluído: stage=review iterações=1 toolCalls=0
+  ok   runStageForTest(review): grava status
+  ok   runStageForTest(review): grava executionTrace
+  ok   runStageForTest(review): grava cost
+› Stage "code" · task "u2-code" · provider "fake" · model "default"
+
+fim do roteiro
+
+--- Relatórios dos especialistas ---
+### test-engineer
+resultado de code
+
+### code-reviewer
+fim do roteiro
+
+✓ Concluído: stage=code iterações=1 toolCalls=0
+  ok   runStageForTest(code): grava status
+  ok   runStageForTest(code): grava executionTrace
+  ok   runStageForTest(code): grava cost
+  ok   check estático: factory é acessada via `deps.providerFactory`
+  ok   check estático: nenhuma variável de ambiente escolhe a factory
+  ok   check estático: nenhuma flag da CLI escolhe a factory
+  ok   check estático: o módulo não importa/instancia `FakeProvider`
+  ok   check estático: a factory não é lida do contrato (config)
+check-session-deps: tudo ok
+  ok   orchestrator: texto -> done
+  ok   orchestrator: tool call executada
+⚠ Orchestrator: modelo "primario" falhou; usando reserva "reserva".
+  ok   orchestrator: reserva apos model not found sem consumo extra
+  ok   orchestrator: teto de iteracoes
+  ok   orchestrator: 401 nao troca de modelo
+  legacy AUD-008: orchestrator: tool fora da whitelist executa (sem mcpTools)
+check-orchestrator-core: tudo ok (1 @legacy)
+  ok   transient: retryable, atraso da tabela
+  ok   transient: 2º retry usa 3s
+  ok   rate_limit (429): retryable, atraso 5s/15s/45s
+  ok   server (5xx): retryable, atraso da tabela transient
+  ok   auth (401): não retryable
+  ok   billing (402): não retryable
+  ok   model_not_found (404): não retryable
+  ok   fatal (400): não retryable
+  ok   maxAttemptsFor: fatal = 0, server = 2, rate_limit = 3
+  ok   withRetry maxTries=1: não repete
+  ok   withRetry: erro auth não repete (independente do maxTries)
+check-retry-policy: tudo ok
+  ok   comando da whitelist roda (git)
+  ok   comando declarado roda
+  ok   timeoutMs mata (SIGKILL)
+  ok   clipped corta saída longa (200>150)
+  ok   recusa genérico removido: "node -e 1"
+  ok   recusa genérico removido: "docker ps"
+  ok   recusa genérico removido: "python3 -c 1"
+  ok   raiz fora da whitelist lança
+  ok   `;` não encadeia (root com `;` não casa whitelist)
+  legacy AUD-019: execSafe: ambiente completo herdado (FAKE_SECRET aparece no filho)
+check-exec-safe: tudo ok (1 @legacy)
+  ok   McpManager: sobe e lista ferramentas
+  ok   McpManager: killAll encerra o pid (kill -0 confirma)
+⚠ McpManager[morto]: falha ao iniciar — MCP error -32000: Connection closed
+  ok   McpManager: servidor que sai na partida não derruba os demais
+  ok   McpManager: sem servidores → lista vazia
+  ok   MCP: servidor sem autoApprove NEGA update_x (negação por padrão)
+  ok   MCP: heurística read (list_) aprova sem autoApprove
+  ok   MCP: nome desconhecido NÃO cai no 1º servidor (undefined)
+check-mcp-runtime: tudo ok
+  ok   50 appendTrace concorrentes → 50 entradas
+  ok   arquivo da tarefa é JSON válido (atomically written)
+  ok   após gravação, load retorna registro coerente
+check-execution-memory: tudo ok
+› QALoop: tentativa 1/3 — rodando node -e "process.exit(0)"
+✓ QALoop: "node -e "process.exit(0)"" passou.
+  ok   QALoop: passa na 1ª
+› QALoop: tentativa 1/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-beeyiS/corrigido.flag') ? process.exit(0) : process.exit(1)"
+⚠ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-beeyiS/corrigido.flag') ? process.exit(0) : process.exit(1)"" falhou (code=1, timedOut=false).
+› QALoop: tentativa 2/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-beeyiS/corrigido.flag') ? process.exit(0) : process.exit(1)"
+✓ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-beeyiS/corrigido.flag') ? process.exit(0) : process.exit(1)"" passou.
+  ok   QALoop: falha → runFix chamado → passa
+› QALoop: tentativa 1/3 — rodando node -e "process.exit(1)"
+⚠ QALoop: "node -e "process.exit(1)"" falhou (code=1, timedOut=false).
+› QALoop: tentativa 2/3 — rodando node -e "process.exit(1)"
+⚠ QALoop: "node -e "process.exit(1)"" falhou (code=1, timedOut=false).
+› QALoop: tentativa 3/3 — rodando node -e "process.exit(1)"
+⚠ QALoop: "node -e "process.exit(1)"" falhou (code=1, timedOut=false).
+  ok   QALoop: 3 falhas → passed:false
+  ok   QALoop: falha registrada no qaFeedbackHistory
+check-qa-loop: tudo ok
+  ok   openai: texto via FakeHttpLlm
+  ok   openai: endpoint /chat/completions usado
+  ok   openai: tool_calls normalizado (server.tool)
+  ok   deepseek: assistant.tool_calls preservado com id/name/arguments
+  ok   deepseek: role:tool leva tool_call_id da âncora
+  ok   deepseek: role:tool com âncora volta texto (200)
+  ok   openai: 400 não repete (barra na 1ª, sem retry)
+check-openai-provider: tudo ok
+  ok   claude: texto via FakeHttpLlm
+  ok   claude: endpoint /v1/messages usado
+  ok   claude: tool_use vira tool call normalizado
+  ok   claude: 401 não repete (1 requisição só)
+check-claude-provider: tudo ok
+  ok   kiro: texto via FakeKiroCli
+  ok   kiro: pseudo-JSON vira tool call
+  ok   kiro: saída vazia + código ≠ 0 lança
+  ok   cleanKiroOutput: remove ANSI e rodapé de créditos
+  legacy AUD-019: kiro: spawnSync bloqueia o event loop (timer paralelo não dispara)
+  ok   U8: KIRO_CLI_BIN fora de trustedBinaries é recusado
+check-kiro-provider: tudo ok (1 @legacy)
+  ok   core.md: sempre carregado (não é placeholder de ausência)
+  ok   skills da etapa entram no prompt base
+  ok   regras do alvo entram (architectureRules)
+  ok   etapa sync monta sem agentPath
+  legacy AUD-019: context: conteúdo do repo entra sem envelope de dado confiável
+check-context-assembler: tudo ok (1 @legacy)
+  ok   precedência: HARNESS_* vence OPENAI_*
+  ok   precedência: OPENAI_* vence ANTHROPIC_* (auto infere openai)
+  ok   ANTHROPIC_* (sem HARNESS/OPENAI) → claude
+  ok   sem endpoint HTTP → fallback kiro
+  ok   base URL normalizada (não cola /v1/chat/completions)
+  ok   qualifica modelo groq
+  ok   slug unknown não mexe
+  ok   fallbacks: vírgula e vazio ignorados, qualificados
+check-endpoint-resolver: tudo ok
+  ok   adaptador: gera .harness/hook.mjs com spawnSync timeout 15000
+  ok   adaptador: repassa stdin para `ai ops hook`
+  ok   hook-adapter (U6): leitura + CLI falha -> exit 0
+  ok   hook-adapter (U6): escrita + CLI falha -> exit 2 (fail-closed)
+  ok   hook-adapter (U6): trata timeout/falha (r.error + status null)
+check-hook-adapter-timeout: tudo ok
+  ok   approval: frontmatter forjado (estado+sha) NÃO libera G1 (invertido)
+  ok   approval: spec aprovada NÃO concede remote-write (invertido) 
+  legacy AUD-001: approval: TTY + sem marca de agente libera a guarda (forjável via script(1))
+check-approval-legacy: tudo ok (1 @legacy)
+  ok   ausência: política vazia, 0 problema
+  ok   contrato válido passa
+  ok   campo desconhecido reprova (strict)
+  ok   argv vazio reprova
+  ok   failModeFor default closed
+  ok   failModeFor respeita open
+check-security-policy: tudo ok
+  ok   redigiu sk-
+  ok   redigiu ghp_
+  ok   redigiu github_pat_
+  ok   redigiu jwt
+  ok   redigiu bearer
+  ok   redigiu akia
+  ok   redigiu slack
+  ok   redigiu url
+  ok   texto comum preservado
+  ok   redactSecrets redige valor de variável marcada
+  ok   variável não marcada preservada
+check-redactor: tudo ok
+  ok   cadeia íntegra: 0 problema
+  ok   linha removida detectada (prevHash quebra)
+  ok   linha alterada detectada (hash não confere)
+  ok   hashArgs determinístico (mesmo input → mesmo hash)
+  ok   hashArgs não vaza o valor (é hash, não JSON)
+check-audit-log: tudo ok
+  ok   baseEnv: PATH/HOME/LANG/TERM presentes
+  ok   FAKE_SECRET ausente sem declaração (negação por padrão)
+  ok   credencial declarada presente
+  ok   FAKE_SECRET continua ausente mesmo com credencial declarada
+  ok   curinga exec:* concede a credencial
+  ok   consumidor específico só com as credenciais DECLARADAS (não o curinga)
+  ok   sufixo `?` removido do nome
+check-credential-broker: tudo ok
+  ok   T-SBX-00: probe ok nesta máquina (bwrap funciona)
+  ok   T-SBX-01: não lê $HOME/.ssh/id_fake (tmpfs vazio)
+  ok   T-SBX-01: touch /usr bloqueado (ro-bind)
+  ok   T-SBX-01: touch fora da worktree bloqueado
+  ok   T-SBX-01: comando na worktree roda
+  ok   T-SBX-05: sem /sys montado
+  ok   T-SBX-05: /proc próprio (pid 1 não é o do host)
+  ok   buildBwrapArgs: inclui --unshare-all e --die-with-parent
+  ok   T-SBX-02: só a variável do broker (FOO=do-broker)
+  ok   T-SBX-02: FAKE_SECRET não passa (clearenv; S vazio)
+  ok   T-SBX-02: $HOME é tmpfs vazio
+  ok   T-SBX-06: mcp-net alcança 127.0.0.1 (risco H2 provado, não fechado)
+  ok   T-SBX-02b: exec (sem rede) não alcança 127.0.0.1
+  ok   U3: execSafe em enforce roda comando da whitelist (via bwrap)
+  ok   U3: execSafe enforce não lê o $HOME real
+check-sandbox: tudo ok
+  ok   templates.lock existe
+  ok   nenhum arquivo de templates fora do lock (AUD-018)
+  ok   nenhum prompt/template alterado sem atualizar o lock
+  ok   nenhum arquivo do lock que sumiu
+check-templates-lock: tudo ok
+  ok   .harness/context.json.example existe
+  ok   example: contrato carrega (provider/stages/verification/e2e/audit/flow)
+  ok   example: verification.readiness resolve
+  ok   IN: contrato real carrega no schema atual
+  ok   IN: verification.readiness resolvida
+  ok   default fastCheck: enabled=false, repos={}, maxSeconds=120, gates=[]
+  ok   default docLinks: scan=[AGENTS.md], ignore=[], ignorePrefixes padrão, alsoResolveIn=[], ignoreRefs=[]
+  ok   default flow: mode=off + productPaths/testPaths preenchidos
+  ok   campo desconhecido não passa pelo schema (não aparece resolvido)
+check-context-schema: tudo ok
+  ok   declaração do alvo manda no efeito
+  ok   servidor confiável: readOnlyHint=true → read
+  ok   servidor confiável: destructiveHint=true → destructive
+  ok   T-15: readOnlyHint de servidor não confiável não vira read
+  ok   heurística: get_/list_/search_/read_ → read
+  ok   sem heurística e sem declaração → write-remote (fecha)
+  ok   ferramenta que escreve não é promovida por nome de leitura
+  ok   registro: id canônico e defaults
+  ok   registro: schemaHash estável e sensível ao schema
+  ok   registro: get/has/all
+  ok   registro: idempotente só quando declarado
+check-tool-registry: tudo ok
+  ok   id canônico resolve
+  ok   forma srv__tool resolve para o mesmo id
+  ok   ferramenta nativa resolve
+  ok   T-03: inexistente → unknown_tool, sem candidatos
+  ok   T-02: ambíguo → unknown_tool com candidatos
+  ok   nome único sem servidor resolve
+  ok   nome de servidor desconhecido não cai no 1º servidor
+check-tool-router: tudo ok
+  ok   glob: srv.* casa srv.x e não outro.x
+  ok   read dentro da concessão: permitido
+  ok   T-09: write-remote sem escopo → denied
+  ok   escopo autorizado pela frase: write-remote permitido
+  ok   T-10: destructive sem aprovação assinada → denied
+  ok   T-10: destructive COM aprovação assinada específica → permitido
+  ok   T-10: aprovação de OUTRA ferramenta não libera
+  ok   T-11: efeito não permitido à etapa → denied
+  ok   id fora da concessão → denied
+  ok   efeito deny → denied
+  ok   T-15: entrada do registry vira write-remote e o engine nega sem escopo
+check-tool-permission: tudo ok
+  ok   válido passa
+  ok   obrigatório ausente → invalid_args
+  ok   tipo errado (string esperada) → invalid_args
+  ok   integer com float → invalid_args
+  ok   enum fora → invalid_args
+  ok   maxLength excedido → invalid_args
+  ok   array com item errado → invalid_args
+  ok   pattern não casa → invalid_args
+  ok   argRule que falha → invalid_args
+  ok   argRule que passa → ok
+  ok   oneOf é recusado explicitamente (não aprovado em silêncio)
+check-arg-validator: tudo ok
+  ok   read permitida executa e devolve envelope DADO
+  ok   T-12: isError → tool_error
+  ok   T-05: ferramenta que dorme → timeout no prazo
+  ok   T-08: resultado grande cortado em maxResultBytes, truncated=true, hash presente
+  ok   T-09: write-remote sem escopo → denied
+  ok   T-09: denied não chamou o servidor (log vazio)
+  ok   T-16: resultado da ferramenta está dentro do envelope no texto entregue
+  ok   T-16: a chamada que a injeção pede é denied (efeito fora da etapa)
+  ok   auditoria: há tool_executed e tool_denied
+  ok   auditoria: registro leva agentId, stage, decisão e efeito
+  ok   T-18: argumento injetado vira literal (sem shell), o comando roda
+  ok   T-18: nada do injection foi executado
+  ok   T-19: host declarado é aceito
+  ok   T-19: host não declarado → não permitido
+  ok   T-19: sem alvo declarado → não permitido
+  ok   T-04: servidor que sai na partida → server_unavailable em menos que timeout
+  ok   T-06: escrita não idempotente é chamada uma vez (sem retry)
+  ok   T-07: resultado fora do outputSchema → invalid_result
+  ok   T-14: ferramenta nova fora da política → unknown_tool (não executável)
+  ok   T-13: nenhum pid sobra depois do closeAll
+check-tool-executor: tudo ok
+  ok   envelope abre com origem e sha
+  ok   envelope fecha com FIM DADO
+  ok   isWrapped reconhece o envelope
+  ok   T-17: marcador forjado no conteúdo é neutralizado
+  ok   T-17: o envelope continua fechando no fim (não escapa)
+  ok   T-17: marcador de abertura forjado é neutralizado
+  ok   escapeData neutraliza FIM DADO (com espaços)
+  ok   instrução fixa existe e diz que dado não é ordem
+check-content-trust: tudo ok
+  ok   critério 1: nenhum callTool fora de src/tools/adapters/ (e primitivos)
+  ok   Orchestrator usa ToolExecutor no caminho único
+  ok   Orchestrator mantém o caminho compatível sem toolExecutor
+  ok   critério 6: catálogo filtra pela concessão (só srv.* read)
+  ok   critério 6: write-remote não entra no catálogo read-only
+check-tool-runtime: tudo ok
+  ok   T-01: resultado só tem ferramentas read permitidas
+  ok   T-01: nenhuma write-remote no resultado
+  ok   busca fora da concessão devolve vazio
+  ok   ranking: o item mais relevante vem primeiro
+  ok   limit respeitado
+check-tool-discovery: tudo ok
+  ok   critério 5: nenhuma bandeira policy:legacy / approval.mode:legacy no código
+  ok   McpRegistry sem tratamento de policy:legacy
+  ok   CodeGateCheck sem tratamento de approval.mode:legacy
+check-legacy-flags: tudo ok
+  ok   todas as transições válidas do spec 3.4 existem
+  ok   RUN-03: transição inválida lança InvalidTransitionError
+  ok   RUN-03: transição inválida não grava (estado continua pending)
+  ok   amostra de transições inválidas todas lançam
+  ok   refreshReady libera B quando A está done
+  ok   B não fica ready enquanto A não está satisfeita (P-03)
+  ok   ciclo de dependência reprova na construção
+  ok   dependência de tarefa inexistente reprova
+check-task-graph: tudo ok
+  ok   save devolve o path do graph.json
+  ok   load devolve o grafo com o mesmo estado
+  ok   grafo legível anterior permanece com .tmp órfão
+  ok   o .tmp órfão não vira o grafo
+  ok   nenhum .tmp sobra depois do save
+  ok   load de trace inexistente → null
+check-task-store: tudo ok
+  ok   tarefas.md: 2 tarefas no grafo
+  ok   tarefas.md: T-1 escopo/fronteira/cobre/state
+  ok   tarefas.md: T-2 depende de T-1
+  ok   tarefas.md: repos derivados do escopo
+  ok   tasks.md: checklist vira grafo com 2 tarefas
+  ok   tasks.md: escopo/cobre inferidos
+  ok   tasks.md: frontier teste no T-2
+check-plan-to-graph: tudo ok
+  ok   createIntegrationBranch cria a branch de integração
+  ok   P-13: worktree criada para cada repositório
+  ok   P-08: escrita aparece na worktree da tarefa
+  ok   P-08: git status do usuário inalterado (hash antes == depois)
+  ok   P-08: o arquivo novo NÃO existe na árvore do usuário
+  ok   P-11: worktree criada mesmo com árvore suja
+  ok   P-11: arquivo não commitado do usuário fica byte a byte igual
+  ok   P-11: hash da árvore do usuário inalterado
+  ok   P-11: o arquivo sujo do usuário não vaza para a worktree
+check-workspace-manager: tudo ok
+  ok   openai: usage lido (input/output/total)
+  ok   openai: signal da tarefa cancela o fetch (AbortError/timeout)
+  ok   claude: usage lido (input/output/total)
+check-provider-signal-usage: tudo ok
+  ok   inScope: src/a.ts dentro de src/**
+  ok   inScope: e2e/a.ts fora de src/**
+  ok   inScope: escopo vazio aceita qualquer
+  ok   RUN-01: diff fora do escopo → out_of_scope
+  ok   RUN-01: filesChanged é o diff real da worktree
+  ok   diff dentro do escopo e sem verifier → ok
+  ok   RUN-02: evidenceRef inexistente → missing_evidence
+  ok   RUN-02: evidenceRef antigo → stale_evidence
+  ok   evidenceRef existente e novo → ok
+  ok   SUP-11: fake diz pronto sem verifier passar → não ok
+check-verification-engine: tudo ok
+  ok   P-03: A executa e falha → blocked
+  ok   P-03: B não começa (pending)
+  ok   P-03: apenas A foi chamado
+  ok   A e B em ordem → ambos done
+  ok   P-12: done não reexecuta (só B é chamado)
+  ok   needs_input → awaiting_human (não blocked)
+  ok   cancelamento → cancelled
+check-task-runner: tudo ok
+  ok   ai run start: exit 0 e JSON com tasks + triagem
+  ok   ai run start: graph.json criado
+  ok   ai run status --json: lista as tarefas
+  ok   ai run rollback: rolled_back (ou estado não permite)
+check-run-cli: tudo ok
+  ok   3 worktrees criadas
+  ok   P-10: rollback da tarefa 2 remove a worktree
+  ok   P-10: worktrees 1 e 3 preservadas
+  ok   P-10: branch da tarefa 2 removida
+  ok   P-10: branches 1 e 3 preservadas
+  ok   P-10: árvore do usuário intocada (hash igual)
+  ok   rollback de tarefa inexistente não explode
+check-checkpoint-manager: tudo ok
+  ok   caracterização: agentPath principal de cada etapa == papel no registro
+  ok   caracterização: todo especialista do STAGE_CONFIG está no registro
+  ok   registro tem o papel developer
+  ok   registro tem code-reviewer (revisor → sem write:scope)
+  ok   registro tem developer com write:scope
+  ok   todo papel tem read:repo
+  ok   capabilitiesSubset: {read:repo} ⊆ {read:repo, write:scope}
+  ok   capabilitiesSubset: write:scope ⊄ {read:repo}
+check-agent-registry: tudo ok
+  ok   spawn: filho criado com concessão ⊆ pai, depth 1
+  ok   CAP-01: capacidade pedida fora do pai → negado
+  ok   DEL-01: depth+1 > maxDepth → negado (depth_limit)
+  ok   DEL-03: 3 agentes cabem (maxAgents 3)
+  ok   DEL-03: 4º agente → negado (max_agents)
+  ok   DEL-04: cancelTree cancela raiz, filho e neto
+  ok   BUD-01: orçamento não esgotado antes de gastar
+  ok   BUD-01: orçamento esgotado → exhausted (reason tokens)
+  ok   BUD-01: spawn negado com orçamento esgotado
+  ok   ESC-03: HARNESS_FANOUT_MAX=99 é ignorado (limite vem do contrato)
+check-agent-manager: tudo ok
+  ok   TRI-01: "onde fica X" → trivial
+  ok   TRI-02: spec aprovada, 2 tarefas, sem risco → normal
+  ok   TRI-03: risco do G2 (migration) → complexa
+  ok   TRI-03: ≥2 repositórios → complexa
+  ok   sem plano e pede escrita → complexa
+  ok   sem plano e sem escrita → trivial
+check-triage: tudo ok
+  ok   initKeys gera chave + allowed_signers
+  ok   APV-01: assinatura gravada
+  ok   APV-01: verify valido libera
+  ok   APV-02: spec sem registro assinado e recusada
+  ok   APV-04: criteriaSha diferente e recusado
+  ok   APV-05: assinatura expirada e recusada
+  ok   APV-07a: antes de revogar, verify libera
+  ok   APV-07b: depois de revogar, verify recusa
+  ok   APV-09: sign recusa dentro do sandbox (HARNESS_SANDBOX=1)
+  ok   APV-11: reapprove --all assina uma por spec (S1 e S2)
+check-approval-service: tudo ok
+✓ Dashboard disponível em http://127.0.0.1:0 (auto-refresh 3s)
+  ok   DSH-02: GET /api/pending 200 e lista a pendência P1
+  ok   DSH-01: POST /api/pending → 405 (somente leitura)
+check-pending-endpoint: tudo ok
+monitor-isolation: tudo ok (log central: 5000 → 5000 linhas, 0 do check)

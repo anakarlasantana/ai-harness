@@ -120,6 +120,10 @@
 | 30/12/2026 | PHASE-03 U7 | TaskRunner (grafo sequencial; P-03/P-12) | check-task-runner 7 ok; mutante refreshReady reprova | `docs/implementation-evidence/PHASE-03/U7-task-runner/` |
 | 30/12/2026 | PHASE-03 U8 | `ai run start/status/resume/cancel/rollback` + glossario | check-run-cli 4 ok; check-cli 78 | `docs/implementation-evidence/PHASE-03/U8-run-cli/` |
 | 30/12/2026 | PHASE-03 U9 | CheckpointManager (rollback por tarefa; P-10) | check-checkpoint-manager 7 ok | `docs/implementation-evidence/PHASE-03/U9-checkpoint-manager/` |
+| 30/12/2026 | PHASE-04 U1 | AgentSpec + AgentRegistry (caracterização do STAGE_CONFIG) | check-agent-registry 7 ok; mutante reprova | `docs/implementation-evidence/PHASE-04/U1-agent-registry/` |
+| 30/12/2026 | PHASE-04 U2 | AgentManager + BudgetGuard (DEL-01/03/04, CAP-01, BUD-01, ESC-03) | check-agent-manager 13 ok; mutante DEL-01 reprova | `docs/implementation-evidence/PHASE-04/U2-agent-manager/` |
+| 30/12/2026 | PHASE-04 U5 | Triage (TRI-01/02/03) | check-triage 6 ok | `docs/implementation-evidence/PHASE-04/U5-triage/` |
+| 30/12/2026 | PHASE-04 U8 | `ai run start --supervisor auto|off` + triagem no JSON | check-run-cli 4 ok; check-cli 78 | `docs/implementation-evidence/PHASE-04/U8-cli-supervisor/` |
 
 ## 5. Gates aprovados
 

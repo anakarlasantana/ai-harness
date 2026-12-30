@@ -14,6 +14,8 @@ import { planToGraph } from '../runtime/PlanToGraph.js';
 import { TaskStore, runDir } from '../runtime/TaskStore.js';
 import { WorkspaceManager } from '../runtime/WorkspaceManager.js';
 import { CheckpointManager } from '../runtime/CheckpointManager.js';
+import { triage } from '../agents/Triage.js';
+import { evaluatePlanRisk } from '../spec/TaskPlan.js';
 import { readdirSync, existsSync } from 'node:fs';
 
 function targetOf(cwd: string): string {
@@ -55,8 +57,9 @@ export function registerRunCommands(program: Command): void {
     .command('start')
     .argument('<trace>', 'identificador do run')
     .argument('[spec]', 'id da spec com tarefas.md/tasks.md')
+    .option('--supervisor <modo>', 'auto|off (decide pela Triagem determinística)', 'off')
     .option('--json', 'saída em JSON')
-    .action((trace: string, spec: string | undefined, opts: { json?: boolean }) => {
+    .action((trace: string, spec: string | undefined, opts: { json?: boolean; supervisor?: string }) => {
       const cwd = process.cwd();
       const specId = spec ?? trace;
       const specDir = findSpecDir(cwd, specId);
@@ -74,6 +77,18 @@ export function registerRunCommands(program: Command): void {
       const graph = planToGraph(plano, trace);
       const store = new TaskStore(targetOf(cwd), trace);
       const fp = store.save(graph);
+      // PHASE-04 U8: `--supervisor auto|off` — a Triagem determinística decide
+      // se o Supervisor é usado. O padrão é `off` até o gate (spec 3.9).
+      const risco = evaluatePlanRisk(plano);
+      const reposPlano = planToGraphRepos(plano.tarefas.map((t) => t.escopo));
+      const cls = triage({
+        prompt: specId,
+        hasApprovedPlan: true,
+        taskCount: plano.tarefas.length,
+        requiresHumanRisk: risco.exige,
+        repoCount: reposPlano.length,
+      }).cls;
+      const supervisor = opts.supervisor === 'auto' ? cls === 'complex' : false;
       // branch de integração em cada repositório (raiz .git ou repos filhos)
       const wm = new WorkspaceManager(targetOf(cwd), trace);
       const repos = planToGraphRepos(plano.tarefas.map((t) => t.escopo));
@@ -81,8 +96,8 @@ export function registerRunCommands(program: Command): void {
         const repoDir = path.join(cwd, r);
         if (existsSync(path.join(repoDir, '.git'))) wm.createIntegrationBranch(repoDir);
       }
-      if (opts.json) process.stdout.write(JSON.stringify({ trace, tasks: graph.all().length, graph: fp }) + '\n');
-      else log.ok(`run ${trace}: ${graph.all().length} tarefa(s); grafo em ${fp}`);
+      if (opts.json) process.stdout.write(JSON.stringify({ trace, tasks: graph.all().length, graph: fp, triage: cls, supervisor }) + '\n');
+      else log.ok(`run ${trace}: ${graph.all().length} tarefa(s); grafo em ${fp} (triagem=${cls}, supervisor=${supervisor ? 'on' : 'off'})`);
     });
 
   run

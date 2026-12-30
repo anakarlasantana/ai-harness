@@ -33,8 +33,8 @@ function run(args) {
   }
 }
 
-const start = run(['run', 'start', 'trace-x', 'RUN-1', '--json']);
-c.ok('ai run start: exit 0 e JSON com tasks', start.ok && /"tasks":\s*2/.test(start.stdout), `${start.stdout.slice(0, 120)} ${start.stderr.slice(0, 80)}`);
+const start = run(['run', 'start', 'trace-x', 'RUN-1', '--supervisor', 'auto', '--json']);
+c.ok('ai run start: exit 0 e JSON com tasks + triagem', start.ok && /"tasks":\s*2/.test(start.stdout) && /"triage"/.test(start.stdout), `${start.stdout.slice(0, 120)} ${start.stderr.slice(0, 80)}`);
 
 const graphFp = path.join(home, 'runs', path.basename(ws), 'trace-x', 'graph.json');
 c.ok('ai run start: graph.json criado', existsSync(graphFp), graphFp);

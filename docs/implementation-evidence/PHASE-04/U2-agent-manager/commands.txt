@@ -1,0 +1,2 @@
+check-agent-manager: exit=0 (13 ok)
+mutante (depth sem limite): DEL-01 reprova (exit 1)

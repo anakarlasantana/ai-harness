@@ -1,0 +1,3 @@
+mutante: src/agents/AgentManager.ts depth > maxDepth -> false &&
+  => FALHOU (exit 1): DEL-01 depth_limit
+restaurado: tudo ok (exit 0)

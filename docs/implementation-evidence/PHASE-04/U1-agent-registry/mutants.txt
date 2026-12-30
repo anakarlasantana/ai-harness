@@ -1,0 +1,3 @@
+mutante: src/agents/AgentRegistry.ts capabilitiesFromManifest sempre adiciona write:scope
+  => FALHOU (exit 1): code-reviewer revisor sem write:scope
+restaurado: tudo ok (exit 0)
