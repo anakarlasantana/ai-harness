@@ -1,0 +1,2 @@
+check-content-trust: exit=0 (8 ok)
+mutante (escape desligado): T-17 reprova (exit 1)

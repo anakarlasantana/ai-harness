@@ -1,0 +1,2 @@
+check-tool-executor: exit=0 (18 ok, ~3s)
+mutante (permissao ignorada): T-09 e T-16 reprovam (exit 1)

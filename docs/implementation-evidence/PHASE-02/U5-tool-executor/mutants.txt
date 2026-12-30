@@ -1,0 +1,3 @@
+mutante: src/tools/ToolExecutor.ts if (!decisao.allowed) -> false && ...
+  => FALHOU (exit 1): T-09 denied; T-09 log vazio; T-16 denied
+restaurado: tudo ok (exit 0)

@@ -1,0 +1,3 @@
+mutante: src/security/ContentTrust.ts escapeData devolve content cru
+  => FALHOU (exit 1): T-17 marcador de abertura forjado
+restaurado: tudo ok (exit 0)
