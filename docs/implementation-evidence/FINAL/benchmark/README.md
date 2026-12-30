@@ -5,6 +5,13 @@
   negativo). Sintético (latência fictícia 5 ms).
 - `sintetico-baseline.md` — a linha de base sintética da PHASE-00 (S1–S6).
 
-**Benchmark real (D11/H9): NÃO MEDIDO** — H9 autorizada em 30/12/2026, mas a seleção
-(2 demandas por classe) e a execução real (créditos Kiro sobre worktrees dos repos do IN)
-não foram executadas. Sem ele, o veredito do 6.5 é `APROVADA COM RESSALVAS`.
+**Benchmark real (D11/H9): EM ANDAMENTO com Cline (Opção A)** — H9 autorizada em
+30/12/2026. O fluxo antigo deixou de ser só-Kiro: `ai build code --runner cline`
+(`src/cli/command-registry.ts`, `src/agents/runtimes/ClineCliRuntime.ts`) delega a
+etapa que escreve ao Cline CLI com deepseek. Driver: `scripts/bench-real-64.mjs`
+(antigo × novo, anonimizado por hash).
+- `real-simples.md` — 1ª medição (demanda 71354, já implementada → antigo sem diff;
+  novo rodou T-1..T-4 com diffs reais e bateu no timeout do driver).
+- Falta: demanda ainda **não implementada** + timeout 180 min + 2 demandas/classe
+  × 2 fluxos × 2 execuções.
+- Sem o 6.4 completo, o veredito do 6.5 segue `APROVADA COM RESSALVAS`.

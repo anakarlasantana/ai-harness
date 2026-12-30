@@ -24,11 +24,24 @@ export interface ClineCliOptions {
   onLine?: (line: string) => void;
 }
 
+/** Uso informado pelo Cline no `run_result` (o provedor informa → tokens reais). */
+export interface ClineCliUsage {
+  inputTokens?: number;
+  outputTokens?: number;
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
+  totalCost?: number;
+}
+
 export interface ClineCliResult {
   ok: boolean;
   exitCode: number | null;
   text: string;
   iterations?: number;
+  /** uso do provedor quando o Cline informa (para o 6.4 medir custo real). */
+  usage?: ClineCliUsage;
+  /** duração que o Cline mediu (ms), quando informa. */
+  durationMs?: number;
 }
 
 /** Executa `cline` com um prompt no diretório dado. Não lança: devolve o resultado. */
@@ -42,7 +55,9 @@ export function runClineCli(prompt: string, opts: ClineCliOptions): Promise<Clin
     prompt,
   ];
   return new Promise<ClineCliResult>((resolve) => {
-    const child = spawn('cline', args, {
+    // Seam de teste: `CLINE_BIN` troca o binário (default: `cline` do PATH).
+    const bin = process.env.CLINE_BIN?.trim() || 'cline';
+    const child = spawn(bin, args, {
       cwd: opts.cwd,
       env: { ...process.env, ...(opts.trust ? { CLINE_TRUST_WORKSPACE: '1' } : {}) },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -68,22 +83,35 @@ export function runClineCli(prompt: string, opts: ClineCliOptions): Promise<Clin
       if (finished) return;
       finished = true;
       clearTimeout(timer);
-      // o Cline emite JSONL; procura o run_result para o texto/iters.
+      // o Cline emite JSONL; procura o run_result para o texto/iters/uso.
       let text = '';
       let iterations: number | undefined;
+      let usage: ClineCliUsage | undefined;
+      let durationMs: number | undefined;
       for (const line of out.split('\n')) {
         const t = line.trim();
         if (!t.startsWith('{')) continue;
         try {
-          const j = JSON.parse(t) as { type?: string; text?: string; iterations?: number };
+          const j = JSON.parse(t) as {
+            type?: string;
+            text?: string;
+            iterations?: number;
+            durationMs?: number;
+            usage?: ClineCliUsage;
+            aggregateUsage?: ClineCliUsage;
+          };
           if (j.type === 'run_result') {
             text = j.text ?? '';
             iterations = j.iterations;
+            durationMs = typeof j.durationMs === 'number' ? j.durationMs : undefined;
+            // O provedor informa usage → tokens reais (não estimar).
+            const u = j.usage ?? j.aggregateUsage;
+            if (u && typeof u === 'object') usage = u;
           }
         } catch { /* linha não-JSON */ }
       }
       if (!text) text = (out || err).slice(0, 2000);
-      resolve({ ok: code === 0, exitCode: code, text: text.slice(0, 4000), iterations });
+      resolve({ ok: code === 0, exitCode: code, text: text.slice(0, 4000), iterations, usage, durationMs });
     });
     child.on('error', (e) => {
       if (finished) return;

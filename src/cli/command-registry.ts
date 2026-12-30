@@ -73,6 +73,7 @@ import { resolveDemandRepo } from '../audit/RepoResolver.js';
 import { registerSpecCommand } from './spec-commands.js';
 import { runFastCheck, renderFastCheck, type FastCheckPolicy } from '../verify/FastCheck.js';
 import { resolveAuditContract } from '../audit/AuditContract.js';
+import { orientationFor } from '../context/AgentOrientation.js';
 
 export interface CommonFlags {
   provider?: ProviderKind;
@@ -93,6 +94,13 @@ export interface CommonFlags {
   repo?: string;
   /** Etapa de julgamento: arquivos com saída de verificação já executada. */
   evidence?: string[];
+  /**
+   * Quem executa a etapa que ESCREVE código: `stage` (plano interno, default) ou
+   * `cline` (delega ao Cline CLI — o chat que tem ferramenta de arquivo).
+   * Só vale para `code` e `simplify`: `review`/`ship` são julgamento e ficam no
+   * provider do harness (real, sem ferramenta).
+   */
+  runner?: string;
 }
 
 /**
@@ -563,12 +571,64 @@ async function runStage(args: RunStageArgs): Promise<void> {
   emitStage('start');
   rememberStage(env.cwd, flowTraceId, stage);
 
+  // ── `--runner cline` (Opção A do 6.4) ─────────────────────────────────────
+  // O plano interno NÃO tem ferramenta de arquivo (só `repo_map`/`tools_search`):
+  // quem ESCREVE código é o chat. Para `code`/`simplify`, o `--runner cline`
+  // delega ao Cline CLI (deepseek etc.) no diretório do alvo, com o escopo do
+  // prompt fechado ("não leia fora da worktree" — evita o loop de exploração
+  // medido no 6.4). `review`/`ship` são julgamento: ficam no provider do harness.
+  const clineStage = stage === 'code' || stage === 'simplify';
+  const runnerCline = (flags.runner ?? 'stage') === 'cline' && clineStage;
+
   let result: Awaited<ReturnType<Orchestrator['run']>>;
   try {
-    result =
-      specialistDefs.length > 0
-        ? await orchestrator.runFanOut(runOpts, specialistDefs, flags.sequential === true)
-        : await orchestrator.run(runOpts);
+    if (runnerCline) {
+      const { runClineCli } = await import('../agents/runtimes/ClineCliRuntime.js');
+      const escopo = (task.filesChanged ?? []).filter(Boolean).join(', ');
+      const promptCline = [
+        orientationFor({ etapa: stage }),
+        '',
+        promptComContexto,
+        '',
+        '=== TAREFA ===',
+        userText,
+        ...(escopo ? [`Escopo (só mexa nestes caminhos): ${escopo}`] : []),
+        `Diretório de trabalho (raiz): ${env.cwd}`,
+        'Leia e escreva SÓ dentro do diretório de trabalho acima. Não abra arquivos ' +
+          'de outros repositórios nem caminhos absolutos fora dele. Deixe o diff dentro do escopo e resuma o que fez.',
+      ].join('\n');
+      const clineRes = await runClineCli(promptCline, {
+        cwd: env.cwd,
+        provider: flags.provider ?? 'openai',
+        model: flags.model ?? model ?? 'deepseek-flash',
+        trust: true,
+        timeoutMs: 20 * 60_000,
+      });
+      log.info(
+        `[runner cline] stage=${stage} ok=${clineRes.ok} iterações=${clineRes.iterations ?? '-'}` +
+          (clineRes.usage ? ` in=${clineRes.usage.inputTokens ?? 0} out=${clineRes.usage.outputTokens ?? 0}` : ''),
+      );
+      result = {
+        finalText: clineRes.text,
+        iterations: clineRes.iterations ?? 0,
+        toolCallsExecuted: 0,
+        hitIterationCap: !clineRes.ok,
+      } as Awaited<ReturnType<Orchestrator['run']>>;
+      if (clineRes.usage) {
+        await session.memory.appendCost(taskId, {
+          stage,
+          model: flags.model ?? model ?? 'deepseek-flash',
+          effort: effort ?? 'n/a',
+          credits: creditFor(flags.model ?? model, session.local.config.agents?.credits as Record<string, number>),
+          units: clineRes.iterations ?? 1,
+          at: now().toISOString(),
+        });
+      }
+    } else if (specialistDefs.length > 0) {
+      result = await orchestrator.runFanOut(runOpts, specialistDefs, flags.sequential === true);
+    } else {
+      result = await orchestrator.run(runOpts);
+    }
   } catch (err) {
     emitStage('blocked');
     throw err;
@@ -648,7 +708,8 @@ export function registerCommands(program: Command, env: AppEnv): void {
       .option('--mcp-from-kiro', 'herdar MCPs de ~/.kiro/settings/mcp.json')
       .option('--model <name>', 'override do modelo para esta execução')
       .option('--sequential', 'especialistas em sequência (modo econômico)')
-      .option('--demand <tipo>', 'tipo de demanda (Ticket, Incident, User Story, Improvement) — usa agents.byDemand');
+      .option('--demand <tipo>', 'tipo de demanda (Ticket, Incident, User Story, Improvement) — usa agents.byDemand')
+      .option('--runner <nome>', 'quem executa a etapa que escreve: stage (plano interno) | cline (Cline CLI)', 'stage');
 
   /**
    * Nome antigo: continua funcionando, avisa no stderr e não aparece no `--help`.
