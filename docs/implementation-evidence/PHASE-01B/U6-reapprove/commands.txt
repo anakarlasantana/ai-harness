@@ -1,0 +1,14 @@
+# U6 (PHASE-01B) — Reaprovação em lote (H14)
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm run build
+node scripts/check-approval-service.mjs   # + APV-11
+```
+
+Mudança:
+- `ai spec reapprove --all` (TTY; `--por` para declarado): inicializa a chave e
+  assina uma por uma as specs aprovadas (`ApprovalService.sign`); mostra sha e
+  critérios. Glossário atualizado (check-cli, 72 comandos).
+- `check-approval-service`: APV-11 (reapprove assina uma por spec, S1 e S2).

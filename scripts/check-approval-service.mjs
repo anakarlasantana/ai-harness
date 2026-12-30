@@ -60,6 +60,29 @@ c.ok('APV-04: criteriaSha diferente e recusado', AS.verify(cwd, 'spec', 'S1', 'b
   if (antes === undefined) delete process.env.HARNESS_SANDBOX; else process.env.HARNESS_SANDBOX = antes;
 }
 
+// ── APV-11: reaprovação em lote assina uma por uma ──────────────────────────
+{
+  const { execFileSync } = await import('node:child_process');
+  const { writeFileSync } = await import('node:fs');
+  const reap = mkdtempSync(path.join(tmpdir(), 'harness-apv-reap-'));
+  const reapHome = mkdtempSync(path.join(tmpdir(), 'harness-apv-reap-home-'));
+  for (const id of ['S1', 'S2']) {
+    mkdirSync(path.join(reap, 'spec', `${id}-x`), { recursive: true });
+    writeFileSync(path.join(reap, 'spec', `${id}-x`, 'requisito.md'), `---\nid: ${id}\nestado: aprovado\n---\n\n## Critérios de aceite\n\n- **CA-1** — ${id}\n  prova: \`unit:${id}\`\n`);
+  }
+  const CLI = path.join(RAIZ, 'dist', 'index.js');
+  execFileSync(process.execPath, [CLI, 'spec', 'reapprove', '--all', '--por', 'teste'], { cwd: reap, encoding: 'utf8', env: { ...process.env, HARNESS_HOME: reapHome } });
+  process.env.HARNESS_HOME = reapHome;
+  // verifica via ApprovalService.list: uma assinatura por spec
+  const lista = AS.list(reap);
+  const ok1 = lista.some((p) => p.id === 'S1');
+  const ok2 = lista.some((p) => p.id === 'S2');
+  c.ok('APV-11: reapprove --all assina uma por spec (S1 e S2)', ok1 && ok2, JSON.stringify(lista.map((p) => p.id)));
+  rmSync(reap, { recursive: true, force: true });
+  rmSync(reapHome, { recursive: true, force: true });
+  process.env.HARNESS_HOME = home;
+}
+
 rmSync(home, { recursive: true, force: true });
 rmSync(cwd, { recursive: true, force: true });
 c.end();

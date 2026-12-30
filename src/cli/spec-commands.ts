@@ -312,6 +312,61 @@ export function registerSpecCommand(parent: Command, env: AppEnv): Command {
       );
     });
 
+  spec
+    .command('reapprove')
+    .description('Reaprovação em lote (TTY): assina uma por uma as specs aprovadas (H14)')
+    .option('--all', 'reassina todas as specs com estado aprovado')
+    .option('--por <nome>', 'aprovar em nome de alguém (registrado como declarado)')
+    .option('--dir <path>', 'diretório do repositório (default: cwd)')
+    .action(async (opts: { all?: boolean; por?: string; dir?: string }) => {
+      const cwd = resolveDir(opts as SpecFlags, env);
+      const guardas = environmentGuards();
+      if (!guardas.ok && !opts.por) {
+        for (const motivo of guardas.motivos) log.err(motivo);
+        throw new Error('reaprovação exige terminal humano (ou --por, registrado como declarado).');
+      }
+      const AS = await import('../security/ApprovalService.js');
+      const ASinit = AS.initKeys(opts.por ?? undefined);
+      if (!ASinit.ok) throw new Error(`falha ao iniciar chave: ${ASinit.reason}`);
+      const quem = identity(cwd, opts.por);
+      const alvos = listSpecs(cwd).filter((s) => s.estado === 'aprovado');
+      if (alvos.length === 0) {
+        log.info('nenhuma spec aprovada para reaprovar.');
+        return;
+      }
+      let assinadas = 0;
+      for (const s of alvos) {
+        try {
+          const registro = findSpec(cwd, s.id);
+          if (!opts.all) {
+            // mostra critérios e sha (APV-11) antes de assinar
+            log.info(`${s.id}: sha ${registro.sha.slice(0, 12)} · ${registro.criterios.length} critério(s)`);
+          }
+          const r = AS.sign(
+            AS.buildPayload({
+              target: AS.targetHash(cwd),
+              kind: 'spec',
+              id: registro.front.id ?? s.id,
+              criteriaSha: registro.sha,
+              planSha: null,
+              scopes: [],
+              by: quem.por,
+              oneShot: false,
+            }),
+          );
+          if (r.ok) {
+            assinadas++;
+            log.ok(`${s.id}: reassinada (sha ${registro.sha.slice(0, 12)})`);
+          } else {
+            log.warn(`${s.id}: não assinou — ${r.reason}`);
+          }
+        } catch (e) {
+          log.warn(`${s.id}: falha (${(e as Error).message})`);
+        }
+      }
+      log.ok(`reaprovação: ${assinadas}/${alvos.length} spec(s) assinada(s)`);
+    });
+
   return spec;
 }
 

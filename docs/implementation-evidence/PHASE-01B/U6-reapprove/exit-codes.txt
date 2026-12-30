@@ -1,0 +1,1 @@
+check-approval-service: exit=0 (+APV-11)
