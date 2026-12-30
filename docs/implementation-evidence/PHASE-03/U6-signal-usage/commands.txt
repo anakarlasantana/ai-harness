@@ -1,0 +1,1 @@
+check-provider-signal-usage: exit=0 (3 ok)

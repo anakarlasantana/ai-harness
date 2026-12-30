@@ -104,7 +104,7 @@ export class OpenAIProvider implements LLMProvider {
     // único transporte (mesma URL `chat/completions`, mesmos headers e `parseChatCompletion`).
     const result = await withRetry<ProviderResponse>(
       this.label,
-      async () => this.completionViaFetch(model, payload),
+      async () => this.completionViaFetch(model, payload, options?.signal),
       this.maxTries,
     );
 
@@ -124,6 +124,7 @@ export class OpenAIProvider implements LLMProvider {
   private async completionViaFetch(
     model: string,
     payload: Record<string, unknown>,
+    signal?: AbortSignal,
   ): Promise<ProviderResponse> {
     const url = `${this.baseUrl}/chat/completions`;
     const res = await fetch(url, {
@@ -134,7 +135,8 @@ export class OpenAIProvider implements LLMProvider {
         ...(this.extraHeaders ?? {}),
       },
       body: JSON.stringify({ ...payload, model }),
-      signal: AbortSignal.timeout(this.timeoutMs),
+      // PHASE-03 U6: o sinal da tarefa cancela o fetch; o timeout continua.
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(this.timeoutMs)]) : AbortSignal.timeout(this.timeoutMs),
     });
 
     if (!res.ok) {
@@ -150,7 +152,10 @@ export class OpenAIProvider implements LLMProvider {
   /** Translate an OpenAI `chat.completion` body into a ProviderResponse. */
   private parseChatCompletion(data: ChatCompletionPayload): ProviderResponse {
     const choice = data.choices?.[0];
-    if (!choice) return { type: 'text', text: '', raw: data };
+    const usage = data.usage
+      ? { inputTokens: data.usage.prompt_tokens, outputTokens: data.usage.completion_tokens, totalTokens: data.usage.total_tokens }
+      : undefined;
+    if (!choice) return { type: 'text', text: '', usage, raw: data };
 
     const toolCalls = choice.message?.tool_calls ?? [];
     if (toolCalls.length > 0) {
@@ -160,10 +165,10 @@ export class OpenAIProvider implements LLMProvider {
         name: tc.function.name.replace('__', '.'),
         arguments: safeJsonParse(tc.function.arguments),
       }));
-      return { type: 'tool_calls', toolCalls: calls, raw: data };
+      return { type: 'tool_calls', toolCalls: calls, usage, raw: data };
     }
 
-    return { type: 'text', text: stripToolArtifacts(choice.message?.content ?? ''), raw: data };
+    return { type: 'text', text: stripToolArtifacts(choice.message?.content ?? ''), usage, raw: data };
   }
 
   private toOpenAIMessages(messages: ChatMessage[]): Array<Record<string, unknown>> {
@@ -205,6 +210,7 @@ function safeJsonParse(input: string): Record<string, unknown> {
 
 /** Minimal shape of an OpenAI `chat.completion` response body. */
 interface ChatCompletionPayload {
+  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
   choices?: Array<{
     message?: {
       content?: string | null;

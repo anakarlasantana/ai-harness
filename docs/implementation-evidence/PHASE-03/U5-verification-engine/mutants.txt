@@ -1,0 +1,3 @@
+mutante: src/runtime/VerificationEngine.ts requireDiffInScope -> false &&
+  => FALHOU (exit 1): RUN-01 diff fora do escopo
+restaurado: tudo ok (exit 0)

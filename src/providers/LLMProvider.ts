@@ -60,10 +60,21 @@ export interface ProviderResponse {
   toolCalls?: ToolCall[];
   /** Optional reasoning/thoughts the provider exposes (used by the trace). */
   reasoning?: string;
+  /** PHASE-03 U6: tokens das respostas (quando o provedor informa). */
+  usage?: TokenUsage;
   raw?: unknown;
 }
 
+/** PHASE-03 U6: uso de tokens declarado pelo provedor (opcional). */
+export interface TokenUsage {
+  inputTokens?: number;
+  outputTokens?: number;
+  totalTokens?: number;
+}
+
 export interface CompletionOptions {
+  /** PHASE-03 U6: cancela a chamada (AbortController da tarefa). */
+  signal?: AbortSignal;
   temperature?: number;
   maxTokens?: number;
   /**

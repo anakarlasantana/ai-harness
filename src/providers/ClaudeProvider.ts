@@ -95,6 +95,8 @@ export class ClaudeProvider implements LLMProvider {
             'anthropic-version': '2023-06-01',
           },
           body: JSON.stringify(body),
+          // PHASE-03 U6: o sinal da tarefa cancela o fetch.
+          ...(options?.signal ? { signal: options.signal } : {}),
         });
 
         if (!raw.ok) {
@@ -109,7 +111,17 @@ export class ClaudeProvider implements LLMProvider {
       this.maxTries,
     );
 
-    const data = (await resp.json()) as { content?: AnthropicContentBlock[]; stop_reason?: string };
+    const data = (await resp.json()) as {
+      content?: AnthropicContentBlock[];
+      stop_reason?: string;
+      /** PHASE-03 U6: uso de tokens (Anthropic informa sempre). */
+      usage?: { input_tokens?: number; output_tokens?: number };
+    };
+    const usage = data.usage
+      ? { inputTokens: data.usage.input_tokens, outputTokens: data.usage.output_tokens,
+          ...(data.usage.input_tokens !== undefined && data.usage.output_tokens !== undefined
+            ? { totalTokens: data.usage.input_tokens + data.usage.output_tokens } : {}) }
+      : undefined;
     const blocks = data.content ?? [];
 
     const toolUses = blocks.filter((b) => b.type === 'tool_use');
@@ -119,7 +131,7 @@ export class ClaudeProvider implements LLMProvider {
         name: (b.name ?? '').replace('__', '.'),
         arguments: b.input ?? {},
       }));
-      return { type: 'tool_calls', toolCalls: calls, raw: data };
+      return { type: 'tool_calls', toolCalls: calls, usage, raw: data };
     }
 
     const text = blocks
@@ -127,7 +139,7 @@ export class ClaudeProvider implements LLMProvider {
       .map((b) => b.text ?? '')
       .join('\n')
       .trim();
-    return { type: 'text', text: stripToolArtifacts(text), raw: data };
+    return { type: 'text', text: stripToolArtifacts(text), usage, raw: data };
   }
 
   private toAnthropicMessages(messages: ChatMessage[]): Array<Record<string, unknown>> {

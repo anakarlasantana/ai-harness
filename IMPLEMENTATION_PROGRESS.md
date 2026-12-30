@@ -114,6 +114,12 @@
 | 30/12/2026 | PHASE-03 U1 | TaskGraph (transições válidas + ciclo) | check-task-graph 8 ok; mutante RUN-03 reprova | `docs/implementation-evidence/PHASE-03/U1-task-graph/` |
 | 30/12/2026 | PHASE-03 U2 | TaskStore (checkpoint atômico graph.json) | check-task-store 6 ok; mutante reprova | `docs/implementation-evidence/PHASE-03/U2-task-store/` |
 | 30/12/2026 | PHASE-03 U3 | PlanToGraph (tarefas.md e tasks.md → grafo) | check-plan-to-graph 7 ok | `docs/implementation-evidence/PHASE-03/U3-plan-to-graph/` |
+| 30/12/2026 | PHASE-03 U4 | WorkspaceManager (worktree por tarefa/repo; P-08/P-11/P-13) | check-workspace-manager 10 ok; mutante vaza sujo reprova | `docs/implementation-evidence/PHASE-03/U4-workspace-manager/` |
+| 30/12/2026 | PHASE-03 U5 | VerificationEngine (RUN-01/RUN-02/SUP-11) | check-verification-engine 12 ok; mutante escopo reprova | `docs/implementation-evidence/PHASE-03/U5-verification-engine/` |
+| 30/12/2026 | PHASE-03 U6 | signal + usage nos provedores (LLMProvider) | check-provider-signal-usage 3 ok | `docs/implementation-evidence/PHASE-03/U6-signal-usage/` |
+| 30/12/2026 | PHASE-03 U7 | TaskRunner (grafo sequencial; P-03/P-12) | check-task-runner 7 ok; mutante refreshReady reprova | `docs/implementation-evidence/PHASE-03/U7-task-runner/` |
+| 30/12/2026 | PHASE-03 U8 | `ai run start/status/resume/cancel/rollback` + glossario | check-run-cli 4 ok; check-cli 78 | `docs/implementation-evidence/PHASE-03/U8-run-cli/` |
+| 30/12/2026 | PHASE-03 U9 | CheckpointManager (rollback por tarefa; P-10) | check-checkpoint-manager 7 ok | `docs/implementation-evidence/PHASE-03/U9-checkpoint-manager/` |
 
 ## 5. Gates aprovados
 

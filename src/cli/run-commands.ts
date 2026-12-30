@@ -1,0 +1,193 @@
+/**
+ * PHASE-03 U8 — `ai run start|status|resume|cancel|rollback` (spec 3.5).
+ *
+ * A superfície do CLI é a de `docs/glossario.md` (fonte única). O comando é
+ * genérico: o plano vem do `tarefas.md`/`tasks.md` aprovado; o `trace` é o id
+ * do run; o estado vive em `<HARNESS_HOME>/runs/<target>/<trace>/graph.json`.
+ */
+import type { Command } from 'commander';
+import path from 'node:path';
+import { LocalContextLoader } from '../context/LocalContextLoader.js';
+import { log } from '../core/logger.js';
+import { parseTaskPlan } from '../spec/TaskPlan.js';
+import { planToGraph } from '../runtime/PlanToGraph.js';
+import { TaskStore, runDir } from '../runtime/TaskStore.js';
+import { WorkspaceManager } from '../runtime/WorkspaceManager.js';
+import { CheckpointManager } from '../runtime/CheckpointManager.js';
+import { readdirSync, existsSync } from 'node:fs';
+
+function targetOf(cwd: string): string {
+  return path.basename(cwd);
+}
+
+function specsDir(cwd: string): string {
+  const cfg = LocalContextLoader.load(cwd).config as { demands?: { specDir?: string } };
+  return cfg.demands?.specDir ?? 'spec';
+}
+
+function findSpecDir(cwd: string, id: string): string | null {
+  const base = path.join(cwd, specsDir(cwd));
+  if (!existsSync(base)) return null;
+  for (const d of readdirSync(base, { withFileTypes: true })) {
+    if (d.isDirectory() && (d.name === id || d.name.startsWith(`${id}-`) || d.name.startsWith(`${id}_`))) {
+      return path.join(base, d.name);
+    }
+  }
+  return null;
+}
+
+/** Resolve o trace a usar: `--trace` ou `ai run status` lista. */
+function resolveTrace(cwd: string, trace?: string): string {
+  if (trace) return trace;
+  const dir = path.join(runDir(targetOf(cwd), '_'));
+  const base = path.dirname(dir);
+  if (existsSync(base)) {
+    const cands = readdirSync(base, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+    if (cands.length === 1) return cands[0]!;
+  }
+  return 'latest';
+}
+
+export function registerRunCommands(program: Command): void {
+  const run = program.command('run').description('Executa um plano aprovado como grafo de tarefas (PHASE-03)');
+
+  run
+    .command('start')
+    .argument('<trace>', 'identificador do run')
+    .argument('[spec]', 'id da spec com tarefas.md/tasks.md')
+    .option('--json', 'saída em JSON')
+    .action((trace: string, spec: string | undefined, opts: { json?: boolean }) => {
+      const cwd = process.cwd();
+      const specId = spec ?? trace;
+      const specDir = findSpecDir(cwd, specId);
+      if (!specDir) {
+        log.err(`spec não encontrada: "${specId}" (procurei em ${specsDir(cwd)}/)`);
+        process.exitCode = 1;
+        return;
+      }
+      const plano = parseTaskPlan(specDir);
+      if (!plano.existe || plano.tarefas.length === 0) {
+        log.err(`sem plano de tarefas em ${specDir} (tarefas.md/tasks.md)`);
+        process.exitCode = 1;
+        return;
+      }
+      const graph = planToGraph(plano, trace);
+      const store = new TaskStore(targetOf(cwd), trace);
+      const fp = store.save(graph);
+      // branch de integração em cada repositório (raiz .git ou repos filhos)
+      const wm = new WorkspaceManager(targetOf(cwd), trace);
+      const repos = planToGraphRepos(plano.tarefas.map((t) => t.escopo));
+      for (const r of repos) {
+        const repoDir = path.join(cwd, r);
+        if (existsSync(path.join(repoDir, '.git'))) wm.createIntegrationBranch(repoDir);
+      }
+      if (opts.json) process.stdout.write(JSON.stringify({ trace, tasks: graph.all().length, graph: fp }) + '\n');
+      else log.ok(`run ${trace}: ${graph.all().length} tarefa(s); grafo em ${fp}`);
+    });
+
+  run
+    .command('status')
+    .argument('[trace]', 'identificador do run')
+    .option('--json', 'saída em JSON')
+    .action((trace: string | undefined, opts: { json?: boolean }) => {
+      const cwd = process.cwd();
+      const t = resolveTrace(cwd, trace);
+      const store = new TaskStore(targetOf(cwd), t);
+      const g = store.load();
+      if (!g) {
+        if (opts.json) process.stdout.write(JSON.stringify({ trace: t, tasks: [] }) + '\n');
+        else log.warn(`run "${t}" não encontrado`);
+        process.exitCode = 1;
+        return;
+      }
+      if (opts.json) {
+        process.stdout.write(JSON.stringify({ trace: t, tasks: g.all().map((n) => ({ id: n.id, state: n.state, attempts: n.attempts })) }) + '\n');
+        return;
+      }
+      for (const n of g.all()) log.info(`${n.id} · ${n.state}${n.blockedReason ? ` (${n.blockedReason})` : ''}`);
+    });
+
+  run
+    .command('resume')
+    .argument('[trace]', 'identificador do run')
+    .option('--json', 'saída em JSON')
+    .action((trace: string | undefined, opts: { json?: boolean }) => {
+      const cwd = process.cwd();
+      const t = resolveTrace(cwd, trace);
+      const store = new TaskStore(targetOf(cwd), t);
+      const g = store.load();
+      if (!g) {
+        if (opts.json) process.stdout.write(JSON.stringify({ trace: t, resumed: false }) + '\n');
+        else log.warn(`run "${t}" não encontrado`);
+        process.exitCode = 1;
+        return;
+      }
+      // running sem processo vivo → ready (spec 3.4); done/integrated não reexecuta
+      const retomadas: string[] = [];
+      for (const n of g.all()) {
+        if (n.state === 'running') {
+          try { g.transition(n.id, 'cancelled'); } catch { /* transição inválida não derruba */ }
+          retomadas.push(n.id);
+        }
+      }
+      store.save(g);
+      if (opts.json) process.stdout.write(JSON.stringify({ trace: t, tasks: g.all().map((n) => ({ id: n.id, state: n.state })) }) + '\n');
+      else log.ok(`run ${t}: retomada pronta (${retomadas.length} tarefa(s) liberada(s) para new run)`);
+    });
+
+  run
+    .command('cancel')
+    .argument('<trace>', 'identificador do run')
+    .argument('[task]', 'tarefa específica (default: todas as running)')
+    .option('--json', 'saída em JSON')
+    .action((trace: string, task: string | undefined, opts: { json?: boolean }) => {
+      const cwd = process.cwd();
+      const store = new TaskStore(targetOf(cwd), trace);
+      const g = store.load();
+      if (!g) { process.exitCode = 1; return; }
+      const alvos = task ? [task] : g.all().filter((n) => n.state === 'running' || n.state === 'ready').map((n) => n.id);
+      let n = 0;
+      for (const id of alvos) {
+        try { g.transition(id, 'cancelled'); n++; } catch { /* inválida */ }
+      }
+      store.save(g);
+      if (opts.json) process.stdout.write(JSON.stringify({ trace, cancelled: alvos.length - (alvos.length - n) }) + '\n');
+      else log.ok(`run ${trace}: ${n} tarefa(s) cancelada(s)`);
+    });
+
+  run
+    .command('rollback')
+    .argument('<trace>', 'identificador do run')
+    .argument('<task>', 'tarefa a reverter')
+    .option('--json', 'saída em JSON')
+    .action((trace: string, task: string, opts: { json?: boolean }) => {
+      const cwd = process.cwd();
+      const store = new TaskStore(targetOf(cwd), trace);
+      const g = store.load();
+      if (!g) { process.exitCode = 1; return; }
+      const node = g.get(task);
+      if (!node) { log.err(`tarefa "${task}" não existe no run "${trace}"`); process.exitCode = 1; return; }
+      // PHASE-03 U9: antes da integração remove a worktree e a branch; depois,
+      // git revert na branch de integração. Nunca reset/force.
+      const ck = new CheckpointManager(targetOf(cwd), trace);
+      const repoDir = node.repos?.[0] ? path.join(cwd, node.repos[0]) : cwd;
+      const rb = ck.rollbackTask(repoDir, task, node.state === 'integrated');
+      let rolled = false;
+      if (rb.ok) { try { g.transition(task, 'rolled_back'); rolled = true; } catch { /* estado não permite */ } }
+      else { try { g.transition(task, 'blocked'); node.blockedReason = rb.reason; } catch { /* nada */ } }
+      store.save(g);
+      if (opts.json) process.stdout.write(JSON.stringify({ trace, task, rolled, action: rb.action, reason: rb.reason ?? null }) + '\n');
+      else if (rolled) log.ok(`run ${trace}: ${task} → rolled_back (${rb.action})`);
+      else log.warn(`run ${trace}: ${task} rollback falhou (${rb.action}): ${rb.reason ?? ''}`);
+    });
+}
+
+/** Repos do plano: primeiro segmento dos escopos que têm subpasta. */
+function planToGraphRepos(escopos: string[][]): string[] {
+  const out = new Set<string>();
+  for (const e of escopos) for (const p of e) {
+    const seg = p.split('/')[0];
+    if (seg && !seg.includes('*')) out.add(seg);
+  }
+  return [...out];
+}

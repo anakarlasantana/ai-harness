@@ -1,0 +1,1 @@
+check-workspace-manager: exit=0 (10 ok)

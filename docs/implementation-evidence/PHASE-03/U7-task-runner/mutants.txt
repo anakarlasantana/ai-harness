@@ -1,0 +1,3 @@
+mutante: src/runtime/TaskGraph.ts refreshReady ignora dependencias -> if (true)
+  => FALHOU (exit 1): P-03 B nao comeca; A e B em ordem
+restaurado: git checkout + tudo ok (exit 0)

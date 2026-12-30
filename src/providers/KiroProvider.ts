@@ -221,7 +221,7 @@ export class KiroProvider implements LLMProvider {
 
     let resp: Response;
     try {
-      resp = await fetch(url, { method: 'POST', headers, body });
+      resp = await fetch(url, { method: 'POST', headers, body, ...(options?.signal ? { signal: options.signal } : {}) });
     } catch (err) {
       throw new Error(`KiroProvider HTTP falhou: ${(err as Error).message}`);
     }
@@ -233,6 +233,7 @@ export class KiroProvider implements LLMProvider {
     const data = (await resp.json()) as {
       content?: string;
       tool_calls?: Array<{ id?: string; name: string; arguments?: Record<string, unknown> }>;
+      usage?: { input_tokens?: number; output_tokens?: number; total_tokens?: number };
     };
 
     if (data.tool_calls && data.tool_calls.length > 0) {
@@ -243,6 +244,7 @@ export class KiroProvider implements LLMProvider {
           name: tc.name,
           arguments: tc.arguments ?? {},
         })),
+        ...(data.usage ? { usage: { inputTokens: data.usage.input_tokens, outputTokens: data.usage.output_tokens, totalTokens: data.usage.total_tokens } } : {}),
         raw: data,
       };
     }

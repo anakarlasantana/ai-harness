@@ -1,0 +1,2 @@
+check-task-runner: exit=0 (7 ok)
+mutante (refreshReady libera tudo): P-03 reprova (exit 1)

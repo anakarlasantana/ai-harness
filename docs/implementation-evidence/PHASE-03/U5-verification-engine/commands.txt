@@ -1,0 +1,2 @@
+check-verification-engine: exit=0 (12 ok)
+mutante (escopo desligado): RUN-01 reprova (exit 1)

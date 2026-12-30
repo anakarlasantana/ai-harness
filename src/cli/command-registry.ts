@@ -54,6 +54,7 @@ import { registerBaselineCommands } from './baseline-commands.js';
 import { registerMemoryCommands } from './memory-commands.js';
 import { registerKnowledgeCommands } from './knowledge-commands.js';
 import { registerUmbrellaCommands } from './umbrella-commands.js';
+import { registerRunCommands } from './run-commands.js';
 import { registerHookCommands } from './hook-commands.js';
 import { registerApprovalCommands } from './approval-commands.js';
 import { registerChatSandboxCommands } from './chat-sandbox-commands.js';
@@ -1122,6 +1123,7 @@ ${session.assembler.buildSpecialistPrompt(agentPath)}`,
   registerAuditCommand(verify);
   registerProofsCommand(verify, env);
   registerFixCommand(program, env);
+  registerRunCommands(program);
 
   const ops = program.command('ops').description('Ferramentas: configuração, modelos, mapa e dashboard');
 
