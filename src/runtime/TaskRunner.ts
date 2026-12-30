@@ -144,9 +144,9 @@ export class TaskRunner {
       graph.transition(taskId, 'done');
       this.deps.store?.save(graph);
     } else if (task.attempts < task.maxAttempts) {
+      // retry: deixa a tarefa em `retry` e o loop a re-despacha (retry → running).
+      // (antes ia para `running` sem executor → tarefa fantasma).
       graph.transition(taskId, 'retry');
-      this.deps.store?.save(graph);
-      graph.transition(taskId, 'running');
       this.deps.store?.save(graph);
     } else {
       task.blockedReason = ver.reason ?? result.status;

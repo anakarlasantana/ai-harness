@@ -97,4 +97,20 @@ function node(id, dependsOn = []) {
   c.ok('cancelamento → cancelled', sum.cancelled.includes('A'), JSON.stringify(sum));
 }
 
+// ── retry: falha na verificação → retry → re-despacha (sem tarefa fantasma) ────
+{
+  const g = new TaskGraph('t', [node('A')]);
+  // maxAttempts > 1 para permitir retry
+  g.get('A').maxAttempts = 2;
+  let tentativas = 0;
+  let verificacoes = 0;
+  // usa um verificador que falha a 1a vez e passa depois
+  const { VerificationEngine } = await import(path.join(RAIZ, 'dist', 'runtime', 'VerificationEngine.js'));
+  const real = new VerificationEngine();
+  const stub = { verify: async (input) => { verificacoes++; if (verificacoes === 1) return { ok: false, reason: 'out_of_scope', detail: '1a', filesChanged: [] }; return real.verify(input); } };
+  const runner2 = new TaskRunner({ graph: g, verification: stub, runAgent: async () => { tentativas++; return { status: 'completed', summary: 'ok', claims: [], questions: [] }; } });
+  const sum = await runner2.run();
+  c.ok('retry: falha na verificação → retry → re-despacha → done (sem fantasma)', sum.done.includes('A') && tentativas === 2 && g.get('A').state === 'done', `tentativas=${tentativas} state=${g.get('A').state} sum=${JSON.stringify(sum)}`);
+}
+
 c.end();

@@ -147,9 +147,9 @@ export class TaskGraph {
     return prontas;
   }
 
-  /** Tarefas em `ready` (para o escalonador paralelo despachar até o teto). */
+  /** Tarefas despacháveis: `ready` e `retry` (re-tentativa). */
   readyTasks(): string[] {
-    return this.all().filter((t) => t.state === 'ready').map((t) => t.id);
+    return this.all().filter((t) => t.state === 'ready' || t.state === 'retry').map((t) => t.id);
   }
 
   /** Adiciona um nó (Supervisor: plan.propose) e revalida o acyclic. */
