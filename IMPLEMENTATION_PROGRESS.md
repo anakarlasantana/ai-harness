@@ -13,8 +13,8 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Etapa atual | PHASE-01A..PHASE-04 `PASSED` (H7 em aberto, valores de fixture). PHASE-05-06 (paralelismo e otimização) em IN_PROGRESS. |
-| Próxima etapa candidata | PHASE-05-06 |
+| Etapa atual | PHASE-01A..PHASE-04 `PASSED` (H7 em aberto). PHASE-05-06 em TESTING — Parte 5 e Parte 6 prontas para o gate. |
+| Próxima etapa candidata | PHASE-05-06 (gate Parte 5 → Parte 6) |
 | Commit base do harness | `2906edb` |
 
 ## 2. Estado das etapas
@@ -28,7 +28,7 @@
 | PHASE-02 | `PASSED` | PHASE-01B, PHASE-01C | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-02-TOOL-RUNTIME.md` |
 | PHASE-03 | `PASSED` | PHASE-02 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-03-TASK-RUNTIME.md` |
 | PHASE-04 | `PASSED` | PHASE-03; `CliAgentRuntime` condicional ao T-SBX-03 | H7 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-04-SUPERVISOR.md` |
-| PHASE-05-06 | `IN_PROGRESS` | PHASE-04 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-05-06-PARALLELISM-OPTIMIZATION.md` |
+| PHASE-05-06 | `TESTING` | PHASE-04 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-05-06-PARALLELISM-OPTIMIZATION.md` |
 | FINAL | `NOT_STARTED` | PHASE-05-06 | H9 | `spec/EVOLUCAO-AGENTIC/fases/FINAL-VALIDATION.md` |
 
 **Ordem da 1B e da 1C:** a padrão é 1A → 1B → 1C. Alternativa permitida: 1A → 1C → 1B. Ordem escolhida: _(a registrar pelo responsável)_.
