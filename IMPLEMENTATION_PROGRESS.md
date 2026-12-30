@@ -13,8 +13,8 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Etapa atual | PHASE-01A..PHASE-03 `PASSED`. PHASE-04 (Supervisor) em IN_PROGRESS — **H7 pendente** (bloqueia U2). |
-| Próxima etapa candidata | PHASE-04 |
+| Etapa atual | PHASE-01A..PHASE-03 `PASSED`. PHASE-04 em TESTING (gate pronto) — **H7 NÃO RESPONDIDA** (valores de limite de fixture). |
+| Próxima etapa candidata | PHASE-04 (gate) |
 | Commit base do harness | `2906edb` |
 
 ## 2. Estado das etapas
@@ -27,7 +27,7 @@
 | PHASE-01C | `PASSED` | PHASE-01A (não em paralelo com a 1B) | H5 ✓ (remover) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01C-DEPENDENCIES.md` |
 | PHASE-02 | `PASSED` | PHASE-01B, PHASE-01C | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-02-TOOL-RUNTIME.md` |
 | PHASE-03 | `PASSED` | PHASE-02 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-03-TASK-RUNTIME.md` |
-| PHASE-04 | `IN_PROGRESS` | PHASE-03; `CliAgentRuntime` condicional ao T-SBX-03 | H7 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-04-SUPERVISOR.md` |
+| PHASE-04 | `TESTING` | PHASE-03; `CliAgentRuntime` condicional ao T-SBX-03 | H7 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-04-SUPERVISOR.md` |
 | PHASE-05-06 | `NOT_STARTED` | PHASE-04 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-05-06-PARALLELISM-OPTIMIZATION.md` |
 | FINAL | `NOT_STARTED` | PHASE-05-06 | H9 | `spec/EVOLUCAO-AGENTIC/fases/FINAL-VALIDATION.md` |
 
