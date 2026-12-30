@@ -75,7 +75,7 @@ ausente do CLI).
 | `ai fix --task <id> --feedback` | correção guiada por histórico (ex-`rework`) | código | planejado (fase E) |
 | `ai run start` | cria o grafo do plano aprovado (`tarefas.md`/`tasks.md`), a branch de integração e a triagem (`--supervisor auto|off`, `--parallel <n>`) | `.harness` → `<HARNESS_HOME>/runs/` | implementado |
 | `ai run status` | mostra o estado das tarefas do run | leitura | implementado |
-| `ai run step` | executa as tarefas `ready` via TaskRunner (`maxParallel` do `run.json`) | `<HARNESS_HOME>/runs/` | implementado |
+| `ai run step` | executa as tarefas `ready` via TaskRunner (`maxParallel` do `run.json`); `--runner cline` delega ao Cline CLI no worktree | `<HARNESS_HOME>/runs/` | implementado |
 | `ai run resume` | retoma um run interrompido (done não reexecuta) | `<HARNESS_HOME>/runs/` | implementado |
 | `ai run cancel` | cancela a tarefa (ou todas as running) | `<HARNESS_HOME>/runs/` | implementado |
 | `ai run rollback` | reverte a tarefa (rolled_back) | `<HARNESS_HOME>/runs/` | implementado |

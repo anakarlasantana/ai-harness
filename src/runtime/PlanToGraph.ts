@@ -5,6 +5,7 @@
  * `fronteira`, `cobre`, `wave` e `depende` — inclusive do checklist do Kiro
  * (sem `wave` explícito; vira a ordem do arquivo). Não inventa campo.
  */
+import fs from 'node:fs';
 import type { PlanTask, TaskPlanModel } from '../spec/TaskPlan.js';
 import { TaskGraph, type TaskNode, type VerifierSpec } from './TaskGraph.js';
 
@@ -31,6 +32,17 @@ function reposFromEscopo(escopo: string[], declaredRepos?: string[]): string[] {
   return [...out];
 }
 
+/** Lê o repo declarado no cabeçalho do plano (`Repo: sin.frontend` — formato do IN). */
+function repoFromPlan(plano: TaskPlanModel): string[] {
+  try {
+    const texto = fs.readFileSync(plano.arquivo, 'utf8');
+    const m = /(?:^|[^A-Za-z])Repo:\s*`?([A-Za-z0-9_.-]+)`?/i.exec(texto);
+    return m?.[1] ? [m[1]] : [];
+  } catch {
+    return [];
+  }
+}
+
 export function planToGraph(plano: TaskPlanModel, trace: string, opts: PlanToGraphOptions = {}): TaskGraph {
   const nodes: TaskNode[] = plano.tarefas.map((t) => ({
     id: t.id,
@@ -39,7 +51,7 @@ export function planToGraph(plano: TaskPlanModel, trace: string, opts: PlanToGra
     scope: [...t.escopo],
     boundary: t.fronteira,
     covers: [...t.cobre],
-    repos: opts.repos ?? reposFromEscopo(t.escopo, (opts as { declaredRepos?: string[] }).declaredRepos),
+    repos: opts.repos ?? (repoFromPlan(plano).length > 0 ? repoFromPlan(plano) : reposFromEscopo(t.escopo, (opts as { declaredRepos?: string[] }).declaredRepos)),
     verifier: opts.verifier?.(t) ?? { commands: [], requireDiffInScope: true },
     maxAttempts: opts.maxAttempts ?? 2,
     state: 'pending',

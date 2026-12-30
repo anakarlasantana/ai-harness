@@ -109,8 +109,11 @@ export function registerRunCommands(program: Command): void {
   run
     .command('step')
     .argument('<trace>', 'identificador do run')
+    .option('--runner <nome>', 'agente: stage (plano interno) | cline (Cline CLI no worktree)', 'stage')
+    .option('--model <nome>', 'modelo do Cline (default deepseek-flash)')
+    .option('--provider <nome>', 'provider do Cline (default openai)')
     .option('--json', 'saída em JSON')
-    .action(async (trace: string, opts: { json?: boolean }) => {
+    .action(async (trace: string, opts: { json?: boolean; runner?: string; model?: string; provider?: string }) => {
       const cwd = process.cwd();
       const store = new TaskStore(targetOf(cwd), trace);
       const g = store.load();
@@ -126,11 +129,39 @@ export function registerRunCommands(program: Command): void {
       const { runStageForTest } = await import('./command-registry.js');
       const env = loadEnv(cwd);
       const mem = new ExecutionMemory(cwd);
+      // PHASE-05-06: `--runner cline` delega ao Cline (deepseek) no worktree da tarefa;
+      // `stage` mantém o plano interno (runStageForTest).
+      const runnerName = opts.runner ?? 'stage';
+      const wm = new WorkspaceManager(targetOf(cwd), trace);
+      const repoOf = (task: { repos?: string[] }): string | undefined => {
+        const r = task.repos?.[0];
+        if (!r) return cwd;
+        const sub = path.join(cwd, r);
+        // workspace multi-repo (IN) tem <repo>/.git; clone isolado só tem cwd/.git
+        if (existsSync(path.join(sub, '.git'))) return sub;
+        if (existsSync(path.join(cwd, '.git'))) return cwd;
+        return sub;
+      };
+      let clineRuntime: typeof import('../agents/runtimes/ClineCliRuntime.js') | null = null;
+      if (runnerName === 'cline') clineRuntime = await import('../agents/runtimes/ClineCliRuntime.js');
       const runner = new TaskRunner({
         graph: g,
         store,
         maxParallel,
+        workspace: wm,
+        repoOf,
         runAgent: async (task) => {
+          if (runnerName === 'cline' && clineRuntime) {
+            const repo = repoOf(task) ?? cwd;
+            const wt = wm.prepare(repo, task.id);
+            const prompt = [
+              `Tarefa ${task.id}: ${task.goal}`,
+              `Escopo (so mexa nestes caminhos): ${(task.scope ?? []).join(', ') || '(livre)'}`,
+              'Implemente e deixe o diff dentro do escopo. Resuma o que fez no final.',
+            ].join('\n');
+            const r = await clineRuntime.runClineCli(prompt, { cwd: wt.dir, model: opts.model, provider: opts.provider, trust: true, timeoutMs: 20 * 60_000 });
+            return { status: r.ok ? 'completed' : 'failed', summary: (r.text || `cline exit=${r.exitCode}`).slice(0, 4000), claims: [], questions: [] };
+          }
           await runStageForTest({
             env, flags: {}, stage: 'code', taskId: `${trace}-${task.id}`, userText: task.goal,
             ensureTask: () => mem.update(`${trace}-${task.id}`, () => {}),
