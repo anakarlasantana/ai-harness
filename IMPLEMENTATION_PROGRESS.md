@@ -29,7 +29,7 @@
 | PHASE-03 | `PASSED` | PHASE-02 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-03-TASK-RUNTIME.md` |
 | PHASE-04 | `PASSED` | PHASE-03; `CliAgentRuntime` condicional ao T-SBX-03 | H7 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-04-SUPERVISOR.md` |
 | PHASE-05-06 | `PASSED` | PHASE-04 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-05-06-PARALLELISM-OPTIMIZATION.md` |
-| FINAL | `IN_PROGRESS` | PHASE-05-06 | H9 | `spec/EVOLUCAO-AGENTIC/fases/FINAL-VALIDATION.md` |
+| FINAL | `TESTING` | PHASE-05-06 | H9 | `spec/EVOLUCAO-AGENTIC/fases/FINAL-VALIDATION.md` |
 
 **Ordem da 1B e da 1C:** a padrão é 1A → 1B → 1C. Alternativa permitida: 1A → 1C → 1B. Ordem escolhida: _(a registrar pelo responsável)_.
 
@@ -138,6 +138,8 @@
 | 30/12/2026 | PHASE-06 U7 | descoberta sob demanda (OPT-01; index/expand) | check-tool-discovery-ondemand 6 ok | `docs/implementation-evidence/PHASE-06/U7-discovery-ondemand/` |
 | 30/12/2026 | PHASE-06 U8 | HistoryCompactor (OPT-02/03) | check-history-compactor 7 ok | `docs/implementation-evidence/PHASE-06/U8-history-compactor/` |
 | 30/12/2026 | PHASE-06 U9 | benchmark paralelo sintético (S1–S6) | bench-parallel ok | `docs/implementation-evidence/PHASE-06/U9-benchmark/` |
+| 30/12/2026 | FINAL | check:security-bypass (AUD-020) + SEC-PAR; coverage ratchet ok; mutation 8/8 (pré-condição pendente) | 20 barreiras; 129 `tudo ok` | `docs/implementation-evidence/FINAL/` |
+| 30/12/2026 | FINAL | final-report.md (medido/hipótese/limitação; critério 6.5) | veredito indicado: APROVADA COM RESSALVAS (benchmark real não medido) | `docs/implementation-evidence/FINAL/final-report.md` |
 
 ## 5. Gates aprovados
 
