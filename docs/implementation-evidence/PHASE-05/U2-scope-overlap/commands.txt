@@ -1,0 +1,1 @@
+check-scope-overlap: exit=0 (8 ok)

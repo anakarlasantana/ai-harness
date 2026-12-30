@@ -1,0 +1,1 @@
+check-parallel-rollback: exit=0 (4 ok)

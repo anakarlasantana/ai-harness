@@ -1,12 +1,14 @@
 /**
- * PHASE-03 U7 — `TaskRunner`: execução SEQUENCIAL do grafo (spec 3.5).
+ * PHASE-03 U7 + PHASE-05 U1 — `TaskRunner`: execução do grafo, SEQUENCIAL por
+ * padrão (`maxParallel = 1`) e PARALELA quando o teto é > 1 (PHASE-05 Parte 5).
  *
- * Só uma tarefa que escreve roda por vez. Para cada tarefa pronta:
- *   ready → running → (agent) → verifying → done | retry | blocked
- * O agente é injetado (`runAgent`: Orchestrator.run com ToolExecutor + concessão
- * da tarefa); o verificador é o `VerificationEngine`. O estado é persistido a
- * cada transição pelo `TaskStore` (checkpoint). Cancelar aborta a tarefa
- * corrente (AbortController).
+ * Só uma tarefa que escreve roda por vez quando `maxParallel = 1`.
+ * Com `maxParallel > 1`, as tarefas `ready` são despachadas até o teto; cada uma
+ * na sua worktree; falha isolada não derruba as outras (P-04/P-05).
+ *
+ * Para cada tarefa: ready → running → (agent) → verifying → done | retry | blocked.
+ * O agente é injetado (`runAgent`); o verificador é o `VerificationEngine`; o
+ * checkpoint é o `TaskStore`. Cancelar aborta com `AbortController`.
  */
 import { VerificationEngine, type VerifyResult } from './VerificationEngine.js';
 import { TaskGraph, type TaskNode, type TaskResult } from './TaskGraph.js';
@@ -24,6 +26,8 @@ export interface TaskRunnerDeps {
   runCommand?: (id: string, worktree: string) => Promise<{ ok: boolean; output: string }>;
   /** Base para o worktree da tarefa (caminho de um repositório). */
   repoOf?: (task: TaskNode) => string | undefined;
+  /** PHASE-05 U1: teto de concorrência (default 1 = sequencial). */
+  maxParallel?: number;
   log?: (m: string) => void;
 }
 
@@ -36,6 +40,10 @@ export interface RunSummary {
 
 export class TaskRunner {
   private readonly abort = new AbortController();
+  /** Quantas tarefas-estado estão em `running` neste instante (P-02). */
+  private running = 0;
+  /** Marca a maior concorrência observada (para teste de teto). */
+  private maxConcurrencySeen = 0;
 
   constructor(private readonly deps: TaskRunnerDeps) {}
 
@@ -43,76 +51,41 @@ export class TaskRunner {
     this.abort.abort();
   }
 
-  /** Executa o grafo até não haver mais tarefa pronta (sequencial). */
-  async run(maxSteps = 100): Promise<RunSummary> {
+  /** Maior concorrência observada (para P-02). */
+  get observedMaxParallel(): number {
+    return this.maxConcurrencySeen;
+  }
+
+  /** Executa o grafo até não haver mais tarefa pronta. */
+  async run(maxSteps = 200): Promise<RunSummary> {
     const { graph } = this.deps;
-    const verification = this.deps.verification ?? new VerificationEngine();
+    const maxParallel = Math.max(1, Math.floor(this.deps.maxParallel ?? 1));
+    const emAndamento = new Set<Promise<void>>();
 
     for (let step = 0; step < maxSteps; step++) {
       if (this.abort.signal.aborted) break;
-      const prontas = graph.refreshReady();
-      if (prontas.length === 0) break;
-      const taskId = prontas[0]!;
-      const task = graph.get(taskId)!;
 
-      graph.transition(taskId, 'running');
-      this.deps.store?.save(graph);
-      task.attempts += 1;
-
-      let result: TaskResult;
-      try {
-        result = await this.deps.runAgent(task, this.abort.signal);
-      } catch (err) {
-        // cancelamento
-        if (this.abort.signal.aborted || /abort/i.test((err as Error).name)) {
-          graph.transition(taskId, 'cancelled');
-          this.deps.store?.save(graph);
-          break;
-        }
-        result = { status: 'failed', summary: (err as Error).message.slice(0, 500), claims: [], questions: [] };
-      }
-      task.result = result;
-
-      // needs_input → awaiting_human
-      if (result.status === 'needs_input') {
-        graph.transition(taskId, 'awaiting_human');
-        this.deps.store?.save(graph);
-        continue;
+      // P-02: só despacha enquanto houver vaga abaixo do teto.
+      while (this.running < maxParallel) {
+        graph.refreshReady(); // pending → ready quando a dependência satisfez
+        const prontas = graph.readyTasks();
+        if (prontas.length === 0) break;
+        const taskId = prontas[0]!;
+        this.running++;
+        this.maxConcurrencySeen = Math.max(this.maxConcurrencySeen, this.running);
+        const tarefa = this.executarUma(taskId).finally(() => {
+          this.running--;
+          emAndamento.delete(tarefa);
+        });
+        emAndamento.add(tarefa);
       }
 
-      graph.transition(taskId, 'verifying');
-      this.deps.store?.save(graph);
-
-      // worktree da tarefa (quando há workspace)
-      const repo = this.deps.repoOf?.(task);
-      let worktree = repo ?? '';
-      if (this.deps.workspace && repo) {
-        const prep = this.deps.workspace.prepare(repo, taskId);
-        worktree = prep.dir;
-      }
-
-      const ver: VerifyResult = await verification.verify({
-        task,
-        worktree,
-        attemptStartedAt: new Date(Date.now() - 1000).toISOString(),
-        runCommand: this.deps.runCommand,
-      });
-
-      if (ver.ok && result.status === 'completed') {
-        graph.transition(taskId, 'done');
-        this.deps.store?.save(graph);
-      } else if (task.attempts < task.maxAttempts) {
-        graph.transition(taskId, 'retry');
-        this.deps.store?.save(graph);
-        graph.transition(taskId, 'running');
-        this.deps.store?.save(graph);
-      } else {
-        task.blockedReason = ver.reason ?? result.status;
-        graph.transition(taskId, 'blocked');
-        this.deps.store?.save(graph);
-      }
+      if (emAndamento.size === 0) break;
+      // espera UMA terminar e volta a despachar (o teto nunca é ultrapassado).
+      await Promise.race(emAndamento);
     }
 
+    await Promise.allSettled([...emAndamento]);
     const all = graph.all();
     return {
       done: all.filter((t) => t.state === 'done').map((t) => t.id),
@@ -120,5 +93,65 @@ export class TaskRunner {
       cancelled: all.filter((t) => t.state === 'cancelled').map((t) => t.id),
       pending: all.filter((t) => t.state === 'pending').map((t) => t.id),
     };
+  }
+
+  /** Executa UMA tarefa (ready → running → verifying → done|retry|blocked). */
+  private async executarUma(taskId: string): Promise<void> {
+    const { graph } = this.deps;
+    const verification = this.deps.verification ?? new VerificationEngine();
+    const task = graph.get(taskId)!;
+
+    graph.transition(taskId, 'running');
+    this.deps.store?.save(graph);
+    task.attempts += 1;
+
+    let result: TaskResult;
+    try {
+      result = await this.deps.runAgent(task, this.abort.signal);
+    } catch (err) {
+      if (this.abort.signal.aborted || /abort/i.test((err as Error).name)) {
+        graph.transition(taskId, 'cancelled');
+        this.deps.store?.save(graph);
+        return;
+      }
+      result = { status: 'failed', summary: (err as Error).message.slice(0, 500), claims: [], questions: [] };
+    }
+    task.result = result;
+
+    if (result.status === 'needs_input') {
+      graph.transition(taskId, 'awaiting_human');
+      this.deps.store?.save(graph);
+      return;
+    }
+
+    graph.transition(taskId, 'verifying');
+    this.deps.store?.save(graph);
+
+    const repo = this.deps.repoOf?.(task);
+    let worktree = repo ?? '';
+    if (this.deps.workspace && repo) {
+      worktree = this.deps.workspace.prepare(repo, taskId).dir;
+    }
+
+    const ver: VerifyResult = await verification.verify({
+      task,
+      worktree,
+      attemptStartedAt: new Date(Date.now() - 1000).toISOString(),
+      runCommand: this.deps.runCommand,
+    });
+
+    if (ver.ok && result.status === 'completed') {
+      graph.transition(taskId, 'done');
+      this.deps.store?.save(graph);
+    } else if (task.attempts < task.maxAttempts) {
+      graph.transition(taskId, 'retry');
+      this.deps.store?.save(graph);
+      graph.transition(taskId, 'running');
+      this.deps.store?.save(graph);
+    } else {
+      task.blockedReason = ver.reason ?? result.status;
+      graph.transition(taskId, 'blocked');
+      this.deps.store?.save(graph);
+    }
   }
 }

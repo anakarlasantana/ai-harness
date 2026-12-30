@@ -129,6 +129,10 @@
 | 30/12/2026 | PHASE-04 U7 | Consolidator (relatório estruturado; anexo em DADO; SUP-10/11) | check-consolidator 7 ok | `docs/implementation-evidence/PHASE-04/U7-consolidator/` |
 | 30/12/2026 | PHASE-04 U3 | runtimes InProcess/Isolated/CliAgent (T-SBX-03 não entregue) | check-agent-runtimes 6 ok | `docs/implementation-evidence/PHASE-04/U3-runtimes/` |
 | 30/12/2026 | PHASE-04 U9 | plano do chat: capacidades → tools (KiroAgentSync + AgentRegistry) | check-kiro-agents verde | `docs/implementation-evidence/PHASE-04/U9-chat-capabilities/` |
+| 30/12/2026 | PHASE-05 U1 | escalonador paralelo (maxParallel; P-01/02/04/05) | check-task-runner-parallel 5 ok | `docs/implementation-evidence/PHASE-05/U1-parallel-scheduler/` |
+| 30/12/2026 | PHASE-05 U2 | sobreposição de escopo (PAR-01) | check-scope-overlap 8 ok | `docs/implementation-evidence/PHASE-05/U2-scope-overlap/` |
+| 30/12/2026 | PHASE-05 U3 | IntegrationManager (P-07/P-09/PAR-02/PAR-03) | check-integration-manager 8 ok | `docs/implementation-evidence/PHASE-05/U3-integration-manager/` |
+| 30/12/2026 | PHASE-05 U4 | rollback na integração paralela (P-10 em paralelo) | check-parallel-rollback 4 ok | `docs/implementation-evidence/PHASE-05/U4-parallel-rollback/` |
 
 ## 5. Gates aprovados
 

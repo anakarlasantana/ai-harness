@@ -1,0 +1,2 @@
+check-task-runner-parallel: exit=0 (5 ok)
+check-task-runner (sequencial): exit=0

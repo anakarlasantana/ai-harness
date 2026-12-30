@@ -147,10 +147,38 @@ export class TaskGraph {
     return prontas;
   }
 
+  /** Tarefas em `ready` (para o escalonador paralelo despachar até o teto). */
+  readyTasks(): string[] {
+    return this.all().filter((t) => t.state === 'ready').map((t) => t.id);
+  }
+
   /** Adiciona um nó (Supervisor: plan.propose) e revalida o acyclic. */
   add(node: TaskNode): void {
     if (this.byId.has(node.id)) throw new Error(`tarefa já existe no grafo: "${node.id}"`);
     this.byId.set(node.id, { ...node, dependsOn: [...node.dependsOn], evidence: [...node.evidence] });
+    this.assertAcyclic();
+  }
+
+  /** PHASE-05 U2 (PAR-01): pares de tarefas com escopo sobreposto (sem dep. explícita). */
+  overlapPairs(): Array<[string, string]> {
+    const out: Array<[string, string]> = [];
+    const ts = this.all();
+    for (let i = 0; i < ts.length; i++) {
+      for (let j = i + 1; j < ts.length; j++) {
+        const a = ts[i]!, b = ts[j]!;
+        if (scopeOverlap(a.scope, b.scope) && !a.dependsOn.includes(b.id) && !b.dependsOn.includes(a.id)) {
+          out.push([a.id, b.id]);
+        }
+      }
+    }
+    return out;
+  }
+
+  /** PHASE-05 U2 (PAR-01): cria dependência implícita (b depende de a) e registra. */
+  addImplicitDependency(dependent: string, on: string): void {
+    const t = this.byId.get(dependent);
+    if (!t) throw new Error(`tarefa não existe: "${dependent}"`);
+    if (!t.dependsOn.includes(on)) t.dependsOn.push(on);
     this.assertAcyclic();
   }
 
@@ -186,4 +214,16 @@ export class TaskGraph {
     };
     for (const id of this.byId.keys()) visit(id, []);
   }
+}
+
+
+/**
+ * PHASE-05 U2 (PAR-01) — sobreposição de escopo entre duas tarefas.
+ * Dois globs se sobrepõem quando o mesmo caminho pode casar ambos (prefixo
+ * comum). Devolve o id da outra tarefa (o 1º que sobrepõe), ou null.
+ */
+export function scopeOverlap(scopeA: string[], scopeB: string[]): boolean {
+  const a = scopeA.map((s) => s.replace(/\*\*$/, '').replace(/\*$/, ''));
+  const b = scopeB.map((s) => s.replace(/\*\*$/, '').replace(/\*$/, ''));
+  return a.some((x) => b.some((y) => x === y || x.startsWith(y) || y.startsWith(x)));
 }
