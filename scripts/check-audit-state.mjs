@@ -185,7 +185,10 @@ ok(
 );
 
 // O estado real da 61321 é o caso de regressão: nunca mais `pendente`.
-const estadoReal = readFileSync(path.join(RAIZ, '..', 'IN', '.harness', 'state', '61321.md'), 'utf8');
+// O alvo IN é a pasta irmã do repo em ~/Documents/ai-harness; em worktree
+// (ex.: /tmp/...-wt) a irmã não existe — o check roda no repo canônico.
+const estadoRealCaminho = path.resolve(RAIZ, '..', 'IN', '.harness', 'state', '61321.md');
+const estadoReal = existsSync(estadoRealCaminho) ? readFileSync(estadoRealCaminho, 'utf8') : '';
 if (estadoReal) {
   ok('estado da 61321 não volta a `pendente`', !/auditoria `pendente`/.test(estadoReal), 'linha falsa reintroduzida');
   ok('estado da 61321 não volta a 0/0 capturas', !/0\/0 captura/.test(estadoReal), 'contagem falsa reintroduzida');

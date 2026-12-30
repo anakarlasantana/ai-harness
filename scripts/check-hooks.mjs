@@ -30,6 +30,10 @@ process.env.HARNESS_HOME = mkdtempSync(path.join(tmpdir(), 'harness-home-'));
 // inexistente → a ponte sai em silêncio; cobre o check rodado sozinho).
 process.env.AGENT_OFFICE_HOME = path.join(process.env.HARNESS_HOME, 'office-inexistente');
 process.env.HARNESS_OFFICE_DISABLED = '1';
+// O caso CA-1 (source=real) testa a CLASSIFICAÇÃO, não o rótulo forçado pelo
+// runner do check (`HARNESS_EVENT_SOURCE=test`). Mesma prática do
+// check-monitor-fidelity: solta a variável antes dos casos "real".
+delete process.env.HARNESS_EVENT_SOURCE;
 
 const falhas = [];
 const ok = (nome, condicao, detalhe = '') => {
