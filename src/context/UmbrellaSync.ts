@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { HookSync, type HookFile, type HookSyncConfig } from './HookSync.js';
+import { LocalContextLoader } from './LocalContextLoader.js';
 
 /**
  * UmbrellaSync — o guarda-chuva cross-tool do harness.
@@ -264,6 +265,18 @@ export class UmbrellaSync {
       problems.push(...hc.problems);
       avisos = hc.avisos;
       files.push(...hc.files);
+    }
+
+    // PHASE-01B U8: avisa quando o contrato exige o lançador do chat
+    // (`security.sandbox.chat: required`) e esta sessão não veio dele
+    // (`HARNESS_SANDBOX=1` ausente).
+    try {
+      const cfg = (LocalContextLoader.load(this.cwd).config as { security?: { sandbox?: { chat?: string } } }).security;
+      if (cfg?.sandbox?.chat === 'required' && process.env.HARNESS_SANDBOX !== '1') {
+        avisos.push('sandbox.chat=required: a sessão do chat não veio do lançador (HARNESS_SANDBOX!=1) — prefira `ai ops chat-sandbox`.');
+      }
+    } catch {
+      // aviso é melhor-esforço
     }
 
     return { ok: problems.length === 0, problems, files, avisos };

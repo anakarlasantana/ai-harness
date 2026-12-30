@@ -1,0 +1,14 @@
+# U8 (PHASE-01B) — umbrella avisa quando chat exige o lançador
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm run build
+node scripts/check-umbrella.mjs   # + U8 aviso
+```
+
+Mudança:
+- `LocalContextLoader`: `security.sandbox.chat` (required|recommended, opcional).
+- `UmbrellaSync.check`: quando `security.sandbox.chat === 'required'` e
+  `HARNESS_SANDBOX !== '1'` (sessão fora do lançador), emite aviso.
+- `check-umbrella`: U8 (required sem lançador → aviso).

@@ -74,6 +74,30 @@ try {
 }
 ok('sem .harness/ o check passa (não exige)', saida === 0, String(saida));
 
+// 6. PHASE-01B U8: avisa quando security.sandbox.chat=required e não veio do lançador
+{
+  const ws3 = mkdtempSync(path.join(tmpdir(), 'harness-umbrella-u8-'));
+  mkdirSync(path.join(ws3, '.harness'), { recursive: true });
+  writeFileSync(
+    path.join(ws3, '.harness', 'context.json'),
+    JSON.stringify({ workspaceRoot: ws3, umbrella: { enabled: true, providers: ['cline'] }, security: { sandbox: { chat: 'required' } } }),
+    'utf8',
+  );
+  let out = '';
+  try {
+    out = execFileSync(process.execPath, [CLI, 'ops', 'umbrella', 'check'], {
+      cwd: ws3,
+      encoding: 'utf8',
+      env: { ...process.env, HARNESS_SANDBOX: '' },
+      stdio: 'pipe',
+    });
+  } catch (err) {
+    out = `${err.stdout ?? ''}${err.stderr ?? ''}`;
+  }
+  ok('U8: sandbox.chat=required sem lançador gera aviso', /sandbox\.chat=required|chat-sandbox/.test(out), out.slice(-200));
+  rmSync(ws3, { recursive: true, force: true });
+}
+
 rmSync(ws, { recursive: true, force: true });
 rmSync(ws2, { recursive: true, force: true });
 

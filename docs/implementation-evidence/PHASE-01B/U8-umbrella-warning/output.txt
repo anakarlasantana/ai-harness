@@ -1,0 +1,15 @@
+  ok   check reprova antes do sync
+  ok   sync --emit roda
+  ok   gerou .clinerules
+  ok   gerou .cursor/rules
+  ok   gerou CLAUDE.md
+  ok   não gerou provedor não declarado (kiro)
+  ok   check passa depois do sync
+  ok   bloco tem marcador
+  ok   re-sync não duplica o bloco
+  ok   provedor sem arquivo reprova
+  ok   sem .harness/ o check passa (não exige)
+  ok   U8: sandbox.chat=required sem lançador gera aviso
+
+check-umbrella: tudo ok
+final exit=0
