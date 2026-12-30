@@ -1,0 +1,17 @@
+# PHASE-01C passo 3c — comparacao zod 3 x zod 4 (LocalContextLoader.load)
+
+# zod 3 fora do repo (nao entra no package-lock)
+mkdir -p /tmp/zod3 && cd /tmp/zod3 && npm install zod@3.25.76 --no-save
+# arvore isolada: dist/ + node_modules/zod (3) em /tmp/zod3-run
+
+# mesmo script nas duas arvores, fixtures reais (.example + IN):
+node /tmp/cmp-zod-context.mjs /home/sn-387116/Documents/ai-harness .harness/context.json.example /home/sn-387116/Documents/IN/.harness/context.json > snapshot-zod4.json
+diff snapshot-zod3.json snapshot-zod4.json   # vazio = identicos (55156 bytes)
+
+# fixture sintetica com TODOS os .default aninhados:
+node /tmp/cmp-defaults.mjs ... > defaults-zod4.json   # e defaults-zod3.json
+diff defaults-zod3.json defaults-zod4.json   # vazio = identicos
+
+# check permanente + mutacao negativa:
+node scripts/check-context-schema.mjs          # exit 0 (9 ok)
+# mutante: maxSeconds .default(120) -> .default(60) => FALHOU (exit 1)

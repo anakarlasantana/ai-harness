@@ -1,0 +1,40 @@
+{
+  "verification": {
+    "fastCheck": {
+      "enabled": false,
+      "repos": {},
+      "maxSeconds": 120,
+      "gates": []
+    },
+    "docLinks": {
+      "enabled": false,
+      "scan": [
+        "AGENTS.md"
+      ],
+      "ignore": [],
+      "ignorePrefixes": [
+        "~/",
+        "/tmp/",
+        "http://",
+        "https://"
+      ],
+      "alsoResolveIn": [],
+      "ignoreRefs": []
+    }
+  },
+  "audit": {},
+  "flow": {
+    "mode": "off",
+    "productPaths": [
+      "**/*",
+      "!**/*.spec.*",
+      "!**/*.test.*",
+      "!**/*.md"
+    ],
+    "testPaths": [
+      "**/*.spec.*",
+      "**/*.test.*",
+      "**/__tests__/**"
+    ]
+  }
+}

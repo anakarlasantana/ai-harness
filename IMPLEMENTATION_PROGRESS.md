@@ -100,6 +100,7 @@
 | 29/12/2026 | PHASE-01C 4 + 3c | `templates.lock` (AUD-018) + contrato real IN/.example zod4 | check-templates-lock verde + mutante; npm run check 95 | `docs/implementation-evidence/PHASE-01C/U4-templates-lock/output.txt` |
 | 29/12/2026 | PHASE-01C (gate) | `npm run check` no HEAD `a5ff0d6` | 95 `tudo ok`, 0 `FALHOU`, exit 0 | `docs/implementation-evidence/PHASE-01C/final-check-output.txt` |
 | 29/12/2026 | PHASE-01C (gate) | evidências do gate (critérios 3.7 + pendências) | gate pronto para decisão do responsável | `docs/implementation-evidence/PHASE-01C/gate.md` |
+| 29/12/2026 | PHASE-01C (gate, fechamento) | critério 2: zod 3 × zod 4 idênticos; critério 3: DeepSeek role:tool; lock em templates/**; passo 1 | 96 `tudo ok`; 3 mutantes reprovam | `docs/implementation-evidence/PHASE-01C/U3c-context-schema/`, `.../U1-recheck-deps/` |
 
 ## 5. Gates aprovados
 

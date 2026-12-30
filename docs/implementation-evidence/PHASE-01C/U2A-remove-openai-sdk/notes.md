@@ -6,8 +6,8 @@
   (OpenAI/Groq/DeepSeek/codex-compatíveis via baseURL do alvo).
 - Nenhum `import 'openai'` resta em `src/` (busca estática).
 - `openai` fora do `package.json`; `npm audit --omit=dev`: high 2→1 (resta `zod`<4.6.6).
+- FECHADO depois: cenário DeepSeek `role:tool` com âncora (assistant.tool_calls) adicionado
+  ao `check-openai-provider` (3 `ok` novos + mutante que reprova).
 
 ## NÃO VERIFICADO
-- Step 3 (zod 4) e step 4 (templates.lock) da 1C ainda pendentes (o high restante é o zod).
-- O cenário "DeepSeek role:tool órfão" no check-openai-provider (spec 3.7.3) não foi
-  adicionado; o check atual cobre texto/tool_calls/400.
+- (nada pendente deste passo)

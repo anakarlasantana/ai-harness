@@ -1,0 +1,17 @@
+# mutacao negativa — check-context-schema
+
+mutante: src/context/LocalContextLoader.ts maxSeconds .default(120) -> .default(60)
+  npm run build && node scripts/check-context-schema.mjs
+  => FALHOU (exit 1): default fastCheck: enabled=false, repos={}, maxSeconds=120, gates=[] — {"enabled":false,"repos":{},"maxSeconds":60,"gates":[]}
+
+restaurado: node scripts/check-context-schema.mjs => tudo ok (exit 0)
+
+# mutacao negativa — check-templates-lock (AUD-018) estendido a templates/**
+mutante: alterar templates/spec/plano-de-teste.md (pasta antes fora do lock)
+  => FALHOU (exit 1): nenhum prompt/template alterado sem atualizar o lock — templates/spec/plano-de-teste.md
+restaurado: tudo ok (exit 0)
+
+# mutacao negativa — check-openai-provider (criterio 3, cenario DeepSeek role:tool)
+mutante: OpenAIProvider.toOpenAIMessages deixa de emitir assistant.tool_calls (&& false)
+  => FALHOU (exit 1): deepseek: assistant.tool_calls preservado com id/name/arguments
+restaurado: tudo ok (exit 0)

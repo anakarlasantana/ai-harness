@@ -2351,10 +2351,10 @@ check-execution-memory: tudo ok
 › QALoop: tentativa 1/3 — rodando node -e "process.exit(0)"
 ✓ QALoop: "node -e "process.exit(0)"" passou.
   ok   QALoop: passa na 1ª
-› QALoop: tentativa 1/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-9U9lOK/corrigido.flag') ? process.exit(0) : process.exit(1)"
-⚠ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-9U9lOK/corrigido.flag') ? process.exit(0) : process.exit(1)"" falhou (code=1, timedOut=false).
-› QALoop: tentativa 2/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-9U9lOK/corrigido.flag') ? process.exit(0) : process.exit(1)"
-✓ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-9U9lOK/corrigido.flag') ? process.exit(0) : process.exit(1)"" passou.
+› QALoop: tentativa 1/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-TELqyv/corrigido.flag') ? process.exit(0) : process.exit(1)"
+⚠ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-TELqyv/corrigido.flag') ? process.exit(0) : process.exit(1)"" falhou (code=1, timedOut=false).
+› QALoop: tentativa 2/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-TELqyv/corrigido.flag') ? process.exit(0) : process.exit(1)"
+✓ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-TELqyv/corrigido.flag') ? process.exit(0) : process.exit(1)"" passou.
   ok   QALoop: falha → runFix chamado → passa
 › QALoop: tentativa 1/3 — rodando node -e "process.exit(1)"
 ⚠ QALoop: "node -e "process.exit(1)"" falhou (code=1, timedOut=false).
@@ -2368,6 +2368,9 @@ check-qa-loop: tudo ok
   ok   openai: texto via FakeHttpLlm
   ok   openai: endpoint /chat/completions usado
   ok   openai: tool_calls normalizado (server.tool)
+  ok   deepseek: assistant.tool_calls preservado com id/name/arguments
+  ok   deepseek: role:tool leva tool_call_id da âncora
+  ok   deepseek: role:tool com âncora volta texto (200)
   ok   openai: 400 não repete (barra na 1ª, sem retry)
 check-openai-provider: tudo ok
   ok   claude: texto via FakeHttpLlm
@@ -2461,6 +2464,16 @@ check-sandbox: tudo ok
   ok   nenhum prompt/template alterado sem atualizar o lock
   ok   nenhum arquivo do lock que sumiu
 check-templates-lock: tudo ok
+  ok   .harness/context.json.example existe
+  ok   example: contrato carrega (provider/stages/verification/e2e/audit/flow)
+  ok   example: verification.readiness resolve
+  ok   IN: contrato real carrega no schema atual
+  ok   IN: verification.readiness resolvida
+  ok   default fastCheck: enabled=false, repos={}, maxSeconds=120, gates=[]
+  ok   default docLinks: scan=[AGENTS.md], ignore=[], ignorePrefixes padrão, alsoResolveIn=[], ignoreRefs=[]
+  ok   default flow: mode=off + productPaths/testPaths preenchidos
+  ok   campo desconhecido não passa pelo schema (não aparece resolvido)
+check-context-schema: tudo ok
   ok   initKeys gera chave + allowed_signers
   ok   APV-01: assinatura gravada
   ok   APV-01: verify valido libera
