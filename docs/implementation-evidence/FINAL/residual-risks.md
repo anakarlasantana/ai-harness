@@ -22,8 +22,8 @@ pode seguir em ordem com a indicacao", 30/12/2026).
 | 2 | Loopback do host nos perfis com rede, até o proxy | H2 | aceito com risco registrado |
 | 3 | Usuário abrindo o provedor fora do lançador | H6 | aceito (lançador é recomendado) |
 | 4 | `mcp.json` global do Kiro fora do contrato | H13 | versão fixada (`@playwright/mcp@0.0.88`) |
-| 5 | `CliAgentRuntime` não entregue (T-SBX-03: SSO real do Kiro no bwrap é HIPÓTESE) | PHASE-01B U4 | registrado como não entregue (critério 8) |
-| 6 | AUD-002 (TTY via `script(1)`) permanece `@legacy` fora do sandbox | AUD-002 | parcial (dentro do sandbox a assinatura é recusada) |
+| 5 | `CliAgentRuntime` não entregue — **T-SBX-03 MEDIDO BLOCKED** (30/12: SSO do Kiro no bwrap → browser auth; read-only → EROFS) | PHASE-01B U4 | registrado como não entregue (critério 8), agora medido (`PHASE-01B/U4-cli-agent-runtime/notes.md`) |
+| 6 | ~~AUD-002~~ — **fechado** (30/12): `ancestralScript()` recusa TTY fabricado (`script(1)`); T-GAP-16 invertido | AUD-002 | resolvido (`FINAL/aud002/notes.md`) |
 | 7 | AUD-022 (autorização do chat do IN) | AUD-022 | decisão do responsável |
 | 8 | **Benchmark real (D11/H9)** — não medido: exige seleção das demandas reais (2/classe) e execução real (créditos Kiro, worktrees sobre os repos do IN que estão em branches de trabalho) | FINAL 6.4 | `não medido` — veredito `APROVADA COM RESSALVAS` |
 | 9 | Execução com **modelo real** (custo do Supervisor) e provedores reais | FINAL 6.3 | `não medido` (fakes determinísticos) |

@@ -2392,10 +2392,10 @@ check-execution-memory: tudo ok
 › QALoop: tentativa 1/3 — rodando node -e "process.exit(0)"
 ✓ QALoop: "node -e "process.exit(0)"" passou.
   ok   QALoop: passa na 1ª
-› QALoop: tentativa 1/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-bOlSFZ/corrigido.flag') ? process.exit(0) : process.exit(1)"
-⚠ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-bOlSFZ/corrigido.flag') ? process.exit(0) : process.exit(1)"" falhou (code=1, timedOut=false).
-› QALoop: tentativa 2/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-bOlSFZ/corrigido.flag') ? process.exit(0) : process.exit(1)"
-✓ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-bOlSFZ/corrigido.flag') ? process.exit(0) : process.exit(1)"" passou.
+› QALoop: tentativa 1/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-akPCxa/corrigido.flag') ? process.exit(0) : process.exit(1)"
+⚠ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-akPCxa/corrigido.flag') ? process.exit(0) : process.exit(1)"" falhou (code=1, timedOut=false).
+› QALoop: tentativa 2/3 — rodando node -e "require('fs').existsSync('/tmp/harness-qa-akPCxa/corrigido.flag') ? process.exit(0) : process.exit(1)"
+✓ QALoop: "node -e "require('fs').existsSync('/tmp/harness-qa-akPCxa/corrigido.flag') ? process.exit(0) : process.exit(1)"" passou.
   ok   QALoop: falha → runFix chamado → passa
 › QALoop: tentativa 1/3 — rodando node -e "process.exit(1)"
 ⚠ QALoop: "node -e "process.exit(1)"" falhou (code=1, timedOut=false).
@@ -2449,8 +2449,9 @@ check-endpoint-resolver: tudo ok
 check-hook-adapter-timeout: tudo ok
   ok   approval: frontmatter forjado (estado+sha) NÃO libera G1 (invertido)
   ok   approval: spec aprovada NÃO concede remote-write (invertido) 
-  legacy AUD-001: approval: TTY + sem marca de agente libera a guarda (forjável via script(1))
-check-approval-legacy: tudo ok (1 @legacy)
+  ok   AUD-002 invertido: TTY fabricado (script(1)) NÃO passa na guarda
+  ok   guarda: TTY real (sem script na cadeia) libera
+check-approval-legacy: tudo ok
   ok   ausência: política vazia, 0 problema
   ok   contrato válido passa
   ok   campo desconhecido reprova (strict)

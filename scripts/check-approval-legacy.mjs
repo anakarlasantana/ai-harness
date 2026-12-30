@@ -59,13 +59,28 @@ const dir = mkdtempSync(path.join(tmpdir(), 'harness-approval-'));
   if (!temScript) {
     c.skip('approval: script(1) aprova', '`script` não está instalado; SKIP com motivo');
   } else {
-    // `script(1)` cria um pseudo-TTY: o `environmentGuards` vê `isTTY=true` e
-    // nenhuma marca de agente -> a aprovação passa (legacy: forjável via pty).
+    // T-GAP-16 INVERTIDO (AUD-002 fechado): o `script(1)` forja um pseudo-TTY.
+    // Roda UM processo filho sob `script` que chama `environmentGuards({isTTY:true})`
+    // — a cadeia de pais dele contém `script`, então a guarda tem de RECUSAR.
+    const sonda = path.join(dir, 'sonda-guarda.mjs');
+    writeFileSync(
+      sonda,
+      `import { environmentGuards } from ${JSON.stringify(path.join(RAIZ, 'dist', 'spec', 'HumanApproval.js'))};\n` +
+        `process.stdout.write(JSON.stringify(environmentGuards({ isTTY: true, env: {} })));\n`,
+      'utf8',
+    );
+    const r = spawnSync('script', ['-qec', `${process.execPath} ${sonda}`, '/dev/null'], {
+      encoding: 'utf8',
+      timeout: 30_000,
+    });
+    const linha = (r.stdout ?? '').split(/\r?\n/).find((l) => l.includes('"ok"'));
+    let resultado = null;
+    try { resultado = JSON.parse(linha ?? ''); } catch { /* sem saída */ }
+    c.ok('AUD-002 invertido: TTY fabricado (script(1)) NÃO passa na guarda', resultado !== null && resultado.ok === false && resultado.motivos.some((m) => /script\(1\)/.test(m)), JSON.stringify(resultado));
+    // E a guarda num pai real (sem script) continua liberando (o caminho do humano).
     const { environmentGuards } = await import(path.join(RAIZ, 'dist', 'spec', 'HumanApproval.js'));
-    // Não podemos forjar o stdin.isTTY diretamente aqui; caracterizamos a guarda:
-    // numa sessão com TTY real e sem marca de agente, a guarda libera.
     const vazio = environmentGuards({ isTTY: true, env: {} });
-    c.legacy('AUD-001', 'approval: TTY + sem marca de agente libera a guarda (forjável via script(1))', vazio.ok === true, vazio.motivos.join(' | '));
+    c.ok('guarda: TTY real (sem script na cadeia) libera', vazio.ok === true, vazio.motivos.join(' | '));
   }
 }
 
