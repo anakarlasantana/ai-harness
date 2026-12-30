@@ -87,6 +87,7 @@
     "check:security-policy": "node scripts/check-security-policy.mjs",
     "check:sandbox": "node scripts/check-sandbox.mjs",
     "check:templates-lock": "node scripts/check-templates-lock.mjs",
+    "check:security-bypass": "node scripts/check-security-bypass.mjs",
     "check:context-schema": "node scripts/check-context-schema.mjs",
     "check:tool-registry": "node scripts/check-tool-registry.mjs",
     "check:tool-router": "node scripts/check-tool-router.mjs",

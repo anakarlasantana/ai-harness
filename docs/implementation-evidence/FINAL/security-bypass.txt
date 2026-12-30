@@ -1,0 +1,2 @@
+check-security-bypass: tudo ok (20 barreiras)
+EXIT=0
