@@ -14,6 +14,7 @@ import type {
 import type { StageName } from '../context/stages.js';
 import type { ToolExecutor } from '../tools/ToolExecutor.js';
 import { buildCompatExecutor } from '../tools/ToolRuntimeCompat.js';
+import { compactHistory } from '../agents/HistoryCompactor.js';
 import { invokeMcp } from '../tools/adapters/CallMcp.js';
 import { emptyGrant } from '../tools/types.js';
 
@@ -77,6 +78,14 @@ export interface RunOptions {
    *  foi injetado — o executor é construído do McpManager/registry/mcpTools.
    *  Sem a flag (default), mantém o caminho compatível. */
   toolRuntime?: boolean;
+  /** PHASE-06 U8: teto de chars do histórico (compaction antes de cada chamada).
+   *  Sem o campo, não comprime (compatível). */
+  historyMaxChars?: number;
+  /** PHASE-06 U7: array mutável do catálogo (para expandir a ferramenta chamada). */
+  toolsRef?: ToolDefinition[];
+  /** PHASE-06 U7: descoberta sob demanda — o modelo recebe o ÍNDICE (+ tools.search)
+   *  em vez do catálogo completo; o esquema expande quando a ferramenta é chamada. */
+  toolSearch?: boolean;
 }
 
 export interface RunResult {
@@ -110,6 +119,7 @@ export class Orchestrator {
     this.emitAgent(opts, { phase: 'thinking' });
 
     let tools: ToolDefinition[] = [];
+    let messagesIndice: string | null = null;
     if (enableTools) {
       tools = await opts.mcp.start();
       // Apply the stage's MCP tool whitelist (if provided).
@@ -129,9 +139,26 @@ export class Orchestrator {
       }
       // PHASE-02 U7 (critério 6): com o ToolExecutor, o catálogo é o MESMO
       // filtrado pela concessão (`catalogFor`) para qualquer provedor.
-      if (opts.toolExecutor) {
+      const execTool = opts.toolExecutor;
+      if (execTool) {
         const grant = opts.grant ?? { allow: opts.mcpTools && opts.mcpTools.length > 0 ? opts.mcpTools : ['*'], effects: ['read', 'interact', 'write-local', 'write-remote', 'exec'], scopesRequired: {} };
-        tools = opts.toolExecutor.catalogFor(grant);
+        if (opts.toolSearch) {
+          opts = { ...opts, toolsRef: tools };
+          // PHASE-06 U7 (OPT-01): o modelo recebe só o ÍNDICE (nome + descrição
+          // curta) e a ferramenta `tools_search`; o esquema completo entra quando
+          // ele chama a ferramenta (expand). Catálogo completo fica de fora.
+          const idx = execTool.indexFor(grant);
+          const searchTool: ToolDefinition = {
+            name: 'tools_search', server: 'harness',
+            description: 'Busca ferramentas por descrição (índice). Devolve nome/descrição; use a ferramenta para obter o esquema.',
+            inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+          };
+          tools = [searchTool];
+          const indiceTexto = idx.map((e) => `${e.server}.${e.name} — ${e.description}`).join('\n');
+          messagesIndice = `Ferramentas disponíveis (índice; use tools_search antes de chamar):\n${indiceTexto}`;
+        } else {
+          tools = execTool.catalogFor(grant);
+        }
       }
       log.debug(
         `Orchestrator: ${tools.length} ferramenta(s) MCP disponível(is)` +
@@ -142,6 +169,7 @@ export class Orchestrator {
 
     const messages: ChatMessage[] = [
       { role: 'system', content: opts.systemPrompt },
+      ...(messagesIndice ? [{ role: 'system' as const, content: messagesIndice }] : []),
       { role: 'user', content: opts.userTask },
     ];
 
@@ -165,9 +193,15 @@ export class Orchestrator {
           model: modelChain[chainIndex] ?? opts.model,
         });
 
+        // PHASE-06 U8: compacta o histórico antes da chamada (se o teto foi dado).
+        let mensagensParaProvedor = messages;
+        if (opts.historyMaxChars && opts.historyMaxChars > 0) {
+          mensagensParaProvedor = compactHistory(messages, { maxChars: opts.historyMaxChars, keepRecent: 2 }).messages;
+        }
+
         let resp: ProviderResponse;
         try {
-          resp = await opts.provider.completion(messages, {
+          resp = await opts.provider.completion(mensagensParaProvedor, {
             tools,
             model: modelChain[chainIndex] ?? opts.model,
             ...opts.tuning,
@@ -300,6 +334,19 @@ export class Orchestrator {
     // Sem ele, mantém o caminho compatível (McpManager + isToolApproved).
     if (opts.toolExecutor) {
       const grant = opts.grant ?? { allow: opts.mcpTools && opts.mcpTools.length > 0 ? opts.mcpTools : ['*'], effects: ['read', 'interact', 'write-local', 'write-remote', 'exec'], scopesRequired: {} };
+      // PHASE-06 U7 (OPT-01): com `toolSearch`, `tools_search` devolve só o
+      // índice; a chamada a uma ferramenta real a EXPANDE no catálogo.
+      if (opts.toolSearch) {
+        if (bareName === 'tools_search') {
+          const q = String((call.arguments as { query?: string }).query ?? '').toLowerCase();
+          const hits = opts.toolExecutor.indexFor(grant).filter((e) => `${e.name} ${e.description}`.toLowerCase().includes(q));
+          const content = JSON.stringify(hits.map((e) => `${e.server}.${e.name} — ${e.description}`));
+          messages.push({ role: 'tool', toolCallId: call.id, name: call.name, content });
+          return;
+        }
+        const ideal = opts.toolExecutor.catalogFor(grant).find((t) => `${t.server}.${t.name}` === call.name || t.name === bareName);
+        if (ideal && opts.toolsRef && !opts.toolsRef.some((t) => t.name === ideal.name)) opts.toolsRef.push(ideal);
+      }
       const ctx = {
         traceId: opts.traceId ?? opts.task.id,
         taskId: opts.task.id,

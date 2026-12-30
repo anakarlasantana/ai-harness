@@ -16,7 +16,7 @@ import { WorkspaceManager } from '../runtime/WorkspaceManager.js';
 import { CheckpointManager } from '../runtime/CheckpointManager.js';
 import { triage } from '../agents/Triage.js';
 import { evaluatePlanRisk } from '../spec/TaskPlan.js';
-import { readdirSync, existsSync } from 'node:fs';
+import { readdirSync, existsSync, writeFileSync } from 'node:fs';
 
 function targetOf(cwd: string): string {
   return path.basename(cwd);
@@ -58,8 +58,9 @@ export function registerRunCommands(program: Command): void {
     .argument('<trace>', 'identificador do run')
     .argument('[spec]', 'id da spec com tarefas.md/tasks.md')
     .option('--supervisor <modo>', 'auto|off (decide pela Triagem determinística)', 'off')
+    .option('--parallel <n>', 'teto de concorrência do TaskRunner (PHASE-05; default 1)')
     .option('--json', 'saída em JSON')
-    .action((trace: string, spec: string | undefined, opts: { json?: boolean; supervisor?: string }) => {
+    .action((trace: string, spec: string | undefined, opts: { json?: boolean; supervisor?: string; parallel?: string }) => {
       const cwd = process.cwd();
       const specId = spec ?? trace;
       const specDir = findSpecDir(cwd, specId);
@@ -96,8 +97,49 @@ export function registerRunCommands(program: Command): void {
         const repoDir = path.join(cwd, r);
         if (existsSync(path.join(repoDir, '.git'))) wm.createIntegrationBranch(repoDir);
       }
-      if (opts.json) process.stdout.write(JSON.stringify({ trace, tasks: graph.all().length, graph: fp, triage: cls, supervisor }) + '\n');
-      else log.ok(`run ${trace}: ${graph.all().length} tarefa(s); grafo em ${fp} (triagem=${cls}, supervisor=${supervisor ? 'on' : 'off'})`);
+      // PHASE-05 (Parte 5): `--parallel <n>` grava o teto de concorrência do
+      // TaskRunner no run (`run.json`), sem mudar o grafo. Default 1 (sequencial).
+      const parallel = Math.max(1, Math.floor(Number(opts.parallel ?? 1)) || 1);
+      writeFileSync(path.join(path.dirname(fp), 'run.json'), JSON.stringify({ trace, maxParallel: parallel, supervisor, triage: cls }, null, 2));
+      if (opts.json) process.stdout.write(JSON.stringify({ trace, tasks: graph.all().length, graph: fp, triage: cls, supervisor, maxParallel: parallel }) + '\n');
+      else log.ok(`run ${trace}: ${graph.all().length} tarefa(s); grafo em ${fp} (triagem=${cls}, supervisor=${supervisor ? 'on' : 'off'}, parallel=${parallel})`);
+    });
+
+  run
+    .command('step')
+    .argument('<trace>', 'identificador do run')
+    .option('--json', 'saída em JSON')
+    .action(async (trace: string, opts: { json?: boolean }) => {
+      const cwd = process.cwd();
+      const store = new TaskStore(targetOf(cwd), trace);
+      const g = store.load();
+      if (!g) { log.warn(`run "${trace}" não encontrado`); process.exitCode = 1; return; }
+      // PHASE-05 U1: executa as tarefas `ready` via TaskRunner (maxParallel do run.json).
+      const { TaskRunner } = await import('../runtime/TaskRunner.js');
+      const { readFileSync } = await import('node:fs');
+      const runJsonPath = path.join(runDir(targetOf(cwd), trace), 'run.json');
+      let maxParallel = 1;
+      try { maxParallel = Math.max(1, Number(JSON.parse(readFileSync(runJsonPath, 'utf8')).maxParallel) || 1); } catch { /* default 1 */ }
+      const { loadEnv } = await import('../config/env.js');
+      const { ExecutionMemory } = await import('../memory/ExecutionMemory.js');
+      const { runStageForTest } = await import('./command-registry.js');
+      const env = loadEnv(cwd);
+      const mem = new ExecutionMemory(cwd);
+      const runner = new TaskRunner({
+        graph: g,
+        store,
+        maxParallel,
+        runAgent: async (task) => {
+          await runStageForTest({
+            env, flags: {}, stage: 'code', taskId: `${trace}-${task.id}`, userText: task.goal,
+            ensureTask: () => mem.update(`${trace}-${task.id}`, () => {}),
+          });
+          return { status: 'completed', summary: 'executado via ai run step', claims: [], questions: [] };
+        },
+      });
+      const sum = await runner.run();
+      if (opts.json) process.stdout.write(JSON.stringify({ trace, maxParallel, ...sum }) + '\n');
+      else log.ok(`run ${trace}: step ok (done=${sum.done.length} blocked=${sum.blocked.length} pending=${sum.pending.length})`);
     });
 
   run

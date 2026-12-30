@@ -15,6 +15,8 @@ export interface RouteRequest {
   taskId: string;
   /** etapa do agente (code/review/plan...). */
   stage: StageNameType;
+  /** tipo de demanda (KiroDemandType) — porDemand do alvo. */
+  demand?: string;
   /** provedor declarado pelo alvo para a tarefa (ex.: openai|claude|kiro). */
   provider?: string;
   /** modelo declarado para a tarefa (sobrepõe a etapa). */
@@ -28,6 +30,8 @@ export interface RouteRequest {
 export interface RouteResult {
   provider?: string;
   model?: string;
+  /** tier (strong|balanced|fast) — a trava de julgamento/lição atua aqui. */
+  tier?: string;
   effort?: string;
   fallbacks: string[];
   /** como foi decidido (para o relatório). */
@@ -48,13 +52,14 @@ export class ModelRouter {
 
   /** Roteia `task` para modelo/provedor respeitando as travas. */
   route(req: RouteRequest): RouteResult {
-    const allocation: Allocation = this.allocator.allocate(req.stage as StageName, undefined, {
+    const allocation: Allocation = this.allocator.allocate(req.stage as StageName, req.demand as never, {
       override: req.model ? { model: req.model } : undefined,
       incompleteLessons: req.incompleteLessons,
     });
     return {
       ...(req.provider ? { provider: req.provider } : {}),
       model: allocation.model,
+      tier: allocation.tier,
       effort: allocation.effort,
       fallbacks: [],
       source: allocation.source,

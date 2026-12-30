@@ -3,6 +3,7 @@ import { resolveEndpoint, resolveModelFallbacks, resolveProviderKind } from '../
 import { qualifyModel } from '../providers/model-slug.js';
 import type { LocalContextConfig } from './LocalContextLoader.js';
 import { AgentAllocator, type AgentsConfig, type Allocation } from './AgentAllocator.js';
+import { ModelRouter } from '../agents/ModelRouter.js';
 
 /**
  * Resolution of per-stage configuration (model + provider + sampling).
@@ -76,9 +77,22 @@ export function allocatedForStage(
     (local.models ?? {}) as Record<string, string>,
     local.defaultModel,
   );
-  return allocator.allocate(stage as Parameters<AgentAllocator['allocate']>[0], opts.demand, {
-    incompleteLessons: opts.incompleteLessons,
+  // PHASE-06 U5: o ModelRouter é a fonte única da rota (mesma decisão do antigo
+  // `allocator.allocate`); a alocação volta de `route(...)` para o mesmo tipo.
+  const rota = new ModelRouter(allocator).route({
+    taskId: stage,
+    stage: stage as Parameters<AgentAllocator['allocate']>[0],
+    ...(opts.demand !== undefined ? { demand: String(opts.demand) } : {}),
+    ...(opts.incompleteLessons !== undefined ? { incompleteLessons: opts.incompleteLessons } : {}),
   });
+  return {
+    stage: stage as Parameters<AgentAllocator['allocate']>[0],
+    model: rota.model,
+    tier: (rota.tier ?? 'balanced') as unknown as Allocation['tier'],
+    effort: (rota.effort ?? 'medium') as unknown as Allocation['effort'],
+    source: rota.source,
+    ...(rota.adjusted ? { adjusted: rota.adjusted } : {}),
+  } as unknown as Allocation;
 }
 
 /**

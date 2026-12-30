@@ -5,7 +5,7 @@
  * `ai run start` cria o grafo; `ai run status --json` lista; `rollback`.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,11 +33,13 @@ function run(args) {
   }
 }
 
-const start = run(['run', 'start', 'trace-x', 'RUN-1', '--supervisor', 'auto', '--json']);
+const start = run(['run', 'start', 'trace-x', 'RUN-1', '--supervisor', 'auto', '--parallel', '3', '--json']);
 c.ok('ai run start: exit 0 e JSON com tasks + triagem', start.ok && /"tasks":\s*2/.test(start.stdout) && /"triage"/.test(start.stdout), `${start.stdout.slice(0, 120)} ${start.stderr.slice(0, 80)}`);
 
 const graphFp = path.join(home, 'runs', path.basename(ws), 'trace-x', 'graph.json');
 c.ok('ai run start: graph.json criado', existsSync(graphFp), graphFp);
+const runJson = path.join(home, 'runs', path.basename(ws), 'trace-x', 'run.json');
+c.ok('ai run start --parallel 3: run.json com maxParallel=3', existsSync(runJson) && JSON.parse(readFileSync(runJson, 'utf8')).maxParallel === 3, existsSync(runJson) ? readFileSync(runJson, 'utf8') : 'ausente');
 
 const status = run(['run', 'status', 'trace-x', '--json']);
 c.ok('ai run status --json: lista as tarefas', status.ok && /"id":\s*"T-1"/.test(status.stdout) && /"id":\s*"T-2"/.test(status.stdout), status.stdout.slice(0, 160));
