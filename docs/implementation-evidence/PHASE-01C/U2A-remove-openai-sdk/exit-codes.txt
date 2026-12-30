@@ -1,0 +1,2 @@
+check-openai-provider: exit=0 (fetch-only)
+npm audit --omit=dev: critical=0 high=1 (zod<4.6.6, passo 3b)

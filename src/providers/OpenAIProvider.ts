@@ -1,4 +1,3 @@
-import OpenAI from 'openai';
 import type { AppEnv } from '../config/env.js';
 import { log } from '../core/logger.js';
 import type { EndpointProfile } from './EndpointProfile.js';
@@ -28,7 +27,6 @@ import type {
  */
 export class OpenAIProvider implements LLMProvider {
   readonly name = 'openai';
-  private readonly client: OpenAI;
   private readonly model: string;
   private readonly label: string;
   private readonly slug: ProviderSlug;
@@ -54,12 +52,6 @@ export class OpenAIProvider implements LLMProvider {
       );
     }
 
-    this.client = new OpenAI({
-      // Local daemons (Ollama) accept any placeholder; the SDK rejects empty.
-      apiKey: resolved.apiKey ?? 'not-required',
-      baseURL: resolved.baseUrl,
-      ...(resolved.extraHeaders ? { defaultHeaders: resolved.extraHeaders } : {}),
-    });
     this.baseUrl = resolved.baseUrl.replace(/\/+$/, '');
     this.apiKey = resolved.apiKey;
     this.extraHeaders = resolved.extraHeaders;
@@ -108,29 +100,11 @@ export class OpenAIProvider implements LLMProvider {
       ...(options?.maxTokens !== undefined ? { max_tokens: options.maxTokens } : {}),
     };
 
-    // Types are intentionally loose here to avoid coupling to SDK unions.
-    // The thunk resolves to a ProviderResponse directly so the native-fetch
-    // fallback path never has to impersonate an SDK response object.
+    // PHASE-01C (H5=A): o SDK `openai` foi removido; o caminho `fetch` nativo é o
+    // único transporte (mesma URL `chat/completions`, mesmos headers e `parseChatCompletion`).
     const result = await withRetry<ProviderResponse>(
       this.label,
-      async () => {
-        try {
-          const sdkResp = await this.client.chat.completions.create(payload as never);
-          return this.parseChatCompletion(sdkResp as unknown as ChatCompletionPayload);
-        } catch (err) {
-          // The SDK's bundled HTTP agent can fail with `Premature close` in
-          // environments that inject a custom CA / corporate proxy
-          // (NODE_EXTRA_CA_CERTS), while plain `fetch` to the SAME URL works.
-          // Fall back to native fetch before spending a retry on it.
-          if (isAgentLevelFailure(err)) {
-            log.debug(
-              `OpenAIProvider: SDK falhou (${(err as Error).message.slice(0, 120)}); usando fetch nativo.`,
-            );
-            return await this.completionViaFetch(model, payload);
-          }
-          throw err;
-        }
-      },
+      async () => this.completionViaFetch(model, payload),
       this.maxTries,
     );
 
@@ -242,20 +216,3 @@ interface ChatCompletionPayload {
   }>;
 }
 
-/**
- * True when the failure comes from the SDK's HTTP agent rather than the
- * provider: typically a TLS/proxy mismatch caused by an injected CA bundle.
- * A native `fetch` to the same URL usually succeeds in these setups.
- */
-function isAgentLevelFailure(err: unknown): boolean {
-  const e = err as { message?: string; status?: number; cause?: { code?: string } };
-  if (e?.status !== undefined) return false; // HTTP-level error: not agent-level.
-  const text = `${e?.message ?? ''} ${e?.cause?.code ?? ''}`.toLowerCase();
-  return (
-    text.includes('premature close') ||
-    text.includes('socket hang up') ||
-    text.includes('econnreset') ||
-    text.includes('und_err_socket') ||
-    text.includes('fetch failed')
-  );
-}

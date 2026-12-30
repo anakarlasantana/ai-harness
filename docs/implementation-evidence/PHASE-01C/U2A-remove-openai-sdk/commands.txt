@@ -1,0 +1,18 @@
+# PHASE-01C passo 2A (H5=A) — remover o SDK `openai` (só `fetch`)
+
+Diretório: `/home/sn-387116/Documents/ai-harness`
+
+```
+npm uninstall openai
+npm run build
+node scripts/check-openai-provider.mjs
+npm audit --omit=dev --json
+```
+
+Mudanças:
+- `src/providers/OpenAIProvider.ts`: removido `import OpenAI`, `this.client`, e o
+  ramo SDK do `completion` (agora só `completionViaFetch` dentro do `withRetry`);
+  removido `isAgentLevelFailure` (morto).
+- `package.json`/lock: `openai` removido das dependências.
+- Busca estática: nenhum `import 'openai'` resta; `npm audit --omit=dev` high 2→1
+  (o high restante é o `zod`<4.6.6, passo 3b).

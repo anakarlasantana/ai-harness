@@ -1,0 +1,13 @@
+=== check-openai-provider ===
+  ok   openai: texto via FakeHttpLlm
+  ok   openai: endpoint /chat/completions usado
+  ok   openai: tool_calls normalizado (server.tool)
+  ok   openai: 400 não repete (barra na 1ª, sem retry)
+check-openai-provider: tudo ok
+
+=== grep import openai ===
+(nenhum)
+
+=== npm audit --omit=dev ===
+{"info":0,"low":0,"moderate":0,"high":1,"critical":0,"total":1}
+final exit=0

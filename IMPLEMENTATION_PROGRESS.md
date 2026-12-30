@@ -24,7 +24,7 @@
 | PHASE-00 | `PASSED` | — | H8 ✓ (c8), H9 (adiada p/ FINAL) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-00-BASELINE.md` |
 | PHASE-01A | `PASSED` | PHASE-00 (`PASSED`) | H3 ✓, H4 ✓, H10 ✓, H11 ✓, H12 ✓, H13 ✓ | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01A-SECURITY-CORE.md` |
 | PHASE-01B | `PASSED` | PHASE-01A | H1 ✓, H2 ✓, H6 ✓, H14 ✓ | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01B-SANDBOX-APPROVAL.md` |
-| PHASE-01C | `NOT_STARTED` | PHASE-01A (não em paralelo com a 1B) | H5 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01C-DEPENDENCIES.md` |
+| PHASE-01C | `IN_PROGRESS` | PHASE-01A (não em paralelo com a 1B) | H5 ✓ (remover) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01C-DEPENDENCIES.md` |
 | PHASE-02 | `NOT_STARTED` | PHASE-01B, PHASE-01C | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-02-TOOL-RUNTIME.md` |
 | PHASE-03 | `NOT_STARTED` | PHASE-02 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-03-TASK-RUNTIME.md` |
 | PHASE-04 | `NOT_STARTED` | PHASE-03; `CliAgentRuntime` condicional ao T-SBX-03 | H7 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-04-SUPERVISOR.md` |
@@ -41,7 +41,7 @@
 | H2 | Rede do host para MCP e Kiro até o proxy | 1B U2 | aceitar com risco registrado · exigir o proxy antes | **aceitar com risco registrado** (opção a) | 29/12/2026 |
 | H3 | `approval.grantsScopes` junto da spec | 1A U1 | sim (explícito e assinado) · não (só frase e registro) | **não (só frase + registro assinado)** — D3 recomenda remover a concessão; escopo operacional só por frase/registro | 29/12/2026 |
 | H4 | Lista do Playwright e hosts do `browser_navigate` | 1A U3 | lista da validação D5 · ajustada | **lista da validação D5** — `read`+`interact` propostas; negar `run_code_unsafe`/`evaluate`/`file_upload`; `browser_navigate` restrito a `localhost`/homologação | 29/12/2026 |
-| H5 | SDK `openai` | 1C passo 2 | remover (só `fetch`) · atualizar a versão maior | | |
+| H5 | SDK `openai` | 1C passo 2 | remover (só `fetch`) · atualizar a versão maior | **remover (só `fetch`)** — decisão do responsável 29/12/2026 | 29/12/2026 |
 | H6 | Lançador do chat no IN | 1B U7 | recomendado · obrigatório para escrita (a partir de quando) | **recomendado** (não obrigatório) | 29/12/2026 |
 | H7 | Padrões de `agents.limits` | 4 U2 | valores a definir (`maxDepth`, `maxAgents`, `maxParallel`, orçamento) | | |
 | H8 | Relatório de cobertura | 0 U5 | `c8` devDependency · script próprio | **`c8` devDependency** (alternativa A) | 29/12/2026 |
@@ -94,6 +94,7 @@
 | 29/12/2026 | PHASE-01B U6 | reaprovação em lote `ai spec reapprove --all` (H14) | APV-11 verde; check-cli 72 | `docs/implementation-evidence/PHASE-01B/U6-reapprove/output.txt` |
 | 29/12/2026 | PHASE-01B U8 | umbrella avisa sandbox.chat=required sem lançador | check-umbrella U8 verde | `docs/implementation-evidence/PHASE-01B/U8-umbrella-warning/output.txt` |
 | 29/12/2026 | PHASE-01B U7 | lançador `ai ops chat-sandbox` + `/api/pending` (somente leitura) | DSH-01/02 verdes; check-cli 73 | `docs/implementation-evidence/PHASE-01B/U7-launcher-pending/output.txt` |
+| 29/12/2026 | PHASE-01C 2A (H5=remover) | removido o SDK `openai` (só `fetch`) | audit high 2→1; check-openai-provider verde; npm run check 94 | `docs/implementation-evidence/PHASE-01C/U2A-remove-openai-sdk/output.txt` |
 
 ## 5. Gates aprovados
 
