@@ -23,8 +23,7 @@ Suíte: **134 `tudo ok`**, 0 falha (`npm run check`); `check:mutation` 8/8;
 
 | # | Ressalva | Diagnóstico | Como fechar |
 | :--- | :--- | :--- | :--- |
-| R2 | **6.4 parcial** — simples 2× medido; **média/complexa: overhead medido (fake-cline, 0 token)**, real (tokens) não | simples: equivalência de diff; novo ~3,5× latência e ~5× tokens in. Multi-repo **implementado** (repo por tarefa no plano + driver `--repos/--bases`); overhead 0 token: **média 70154** novo 19,9 s / 10 arq / 10 chamadas (antigo 0,7 s / 1 chamada), **complexa 71356** novo 42,8 s / 13 arq / 13 chamadas (antigo 1,5 s / 1). Real (deepseek) da média/complexa em andamento (`benchmark/multi-repo-e-overhead.md`) | rodar o real 2×/fluxo (média em andamento), depois complexa |
-| R6 | Amostra do 6.4 = 1 demanda × 1 classe; tokens reais só na simples | `usage` do Cline lido no `run_result` (não estimado) | rodar média/complexa (R2) |
+| R2 | **6.4 parcial** — simples 2× medido; **média/complexa** só overhead (`--fake-cline`, 0 token), real (tokens) não; e a **amostra é 1 demanda/classe** (D11 pede 2 por classe × 2 fluxos × 2 execuções) | simples: equivalência de diff; novo ~3,5× latência e ~5× tokens in; multi-repo implementado (repo por tarefa no plano + driver `--repos/--bases`); overhead 0 token: **média 70154** novo 19,9 s / 10 arq / 10 chamadas (antigo 0,7 s / 1), **complexa 71356** novo 42,8 s / 13 arq / 13 chamadas (antigo 1,5 s / 1); tokens reais (`usage` do Cline) só na simples; real da média em andamento (`benchmark/multi-repo-e-overhead.md`) | rodar o **protocolo D11 completo**: 2 demandas/classe × 2 fluxos × 2 execuções, com tokens reais |
 
 ### Fechada depois do encerramento (31/12/2026)
 
