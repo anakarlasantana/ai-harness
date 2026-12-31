@@ -33,7 +33,12 @@ export class McpManager {
     const servers = this.registry.list();
     if (servers.length === 0) {
       log.debug('McpManager: nenhum servidor MCP configurado.');
-      return [];
+      // Sem servidor MCP, as tools NATIVAS do harness (`repo_map`,
+      // `tools_search`) continuam no catálogo. Antes o early-return as
+      // descartava: o request saía com `tools: 0` e o modelo "inventava" a
+      // chamada em texto (DSML do deepseek) — `toolCalls: 0`.
+      this.tools = [...this.nativeTools];
+      return this.tools;
     }
 
     const tools: ToolDefinition[] = [];

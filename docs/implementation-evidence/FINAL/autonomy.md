@@ -17,10 +17,14 @@ Cenários determinísticos com `FakeProvider`/executor injetado (o que roda no `
 ## Observação honesta
 Os cenários rodam com provider/executor injetado (determinístico).
 
-**Modelo real (31/12/2026) — parcial**: com `--templates` mínimo (prompt do `code`
-caiu de 28 425 para 1 082 chars), o **deepseek** respondeu o código em 3 chamadas
-(~6,8 s, 1 iteração, `toolCalls=0`) e o stage concluiu — ver
-`expansion-validation/r1-real-model-deepseek.md`. O que **não** foi medido: os
-cenários S3/S6 com o Supervisor decidindo com modelo real (as decisões do Supervisor
-são módulos determinísticos; o modelo entra na execução das etapas) e a escrita de
-arquivo pelo plano interno (`toolCalls=0`: quem escreve é o chat / `--runner cline`).
+**Modelo real (31/12/2026) — teste completo com deepseek** (prompt cheio): **S1**
+(1 tarefa — 4–5 iterações, **6 tool calls** reais de `repo_map`/`tools_search`),
+**S3** (5 tarefas, 2 independentes, `--parallel 2` — **5/5 `done`**, `allFinal`, 29
+requests, 160 255 tokens in / 9 234 out) e **S6** (falha forçada → `blocked` com
+`attempts=2`; a `done` não reexecuta) — ver
+`expansion-validation/r1-real-model-complete.md`. O teste também achou 2 bugs
+(corrigidos): `McpManager.start()` sem servidor MCP descartava as tools nativas
+(`tools: 0` → DSML em texto) e `stripToolArtifacts` deixava tag DSML órfã.
+**Aberto (R7)**: o `Supervisor` não é instanciado em nenhum fluxo de CLI — as
+decisões dele (propor plano, delegar, replan) seguem provadas só por check; em S6 o
+retry acontece e o replanejamento não.

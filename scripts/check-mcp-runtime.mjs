@@ -74,6 +74,23 @@ process.env.FAKE_SECRET = 'sk-fake-nao-real';
   await mcp.killAll();
 }
 
+// ── sem servidores, MAS com tool NATIVA: o catálogo não pode sumir ───────────
+// Regressão real (31/12): sem MCP configurado, o early-return do `start()`
+// descartava `repo_map`/`tools_search` → request com `tools: 0` → o modelo
+// deepseek "inventava" a chamada em texto (DSML) e `toolCalls: 0`.
+{
+  const registry = McpRegistry.load({ cwd: dir, localServers: {} });
+  const mcp = new McpManager(registry);
+  mcp.registerNativeTool(
+    { server: 'harness', name: 'repo_map', description: 'mapa', inputSchema: { type: 'object', properties: {} } },
+    async () => 'mapa',
+  );
+  const tools = await mcp.start();
+  c.ok('McpManager: sem servidores, tool NATIVA continua no catálogo', tools.length === 1 && tools[0].name === 'repo_map', `${tools.length} tools`);
+  c.ok('McpManager: getTools() reflete a tool nativa', mcp.getTools().some((t) => t.name === 'repo_map'));
+  await mcp.killAll();
+}
+
 // ── @legacy: sem autoApprove, update_x é aprovado (política permissiva) ──────
 {
   const registry = McpRegistry.load({

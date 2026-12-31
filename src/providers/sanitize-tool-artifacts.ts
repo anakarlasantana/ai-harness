@@ -15,7 +15,7 @@
  */
 
 /** Marcador do DeepSeek (pode vir com pipe unicode ou ASCII). */
-const DSML_OPEN = /<\s*[|｜]{1,2}\s*DSML\s*[|｜]{1,2}/;
+const DSML_OPEN = /<\s*\/?\s*[|｜]{1,2}\s*DSML\s*[|｜]{1,2}/;
 
 /** Padroes de bloco completo, removidos por inteiro. */
 const BLOCK_PATTERNS: RegExp[] = [
@@ -29,6 +29,12 @@ const BLOCK_PATTERNS: RegExp[] = [
   /<function_call\b[^>]*>[\s\S]*?<\/function_call>/gi,
   // <tool_call> ... </tool_call>
   /<tool_call\b[^>]*>[\s\S]*?<\/tool_call>/gi,
+  // Tag DSML de FECHAMENTO orfa (o modelo devolve so o final do bloco):
+  // `</|DSML| invoke>` / `</|DSML| calls>` — sem a abertura o regex de bloco
+  // acima nao casa e o texto ficava contaminado.
+  /<\s*\/\s*[|｜]{1,2}\s*DSML\s*[|｜]{1,2}[^>]*>/g,
+  // Tag DSML de ABERTURA orfa (bloco truncado no inicio).
+  /<\s*[|｜]{1,2}\s*DSML\s*[|｜]{1,2}[^>]*>/g,
 ];
 
 /** Cercas de codigo que contem apenas uma chamada de funcao serializada. */

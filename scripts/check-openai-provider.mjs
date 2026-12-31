@@ -86,4 +86,15 @@ function env() {
   await srv.close();
 }
 
+// ── DSML orfao (tag de fechamento sem abertura) nao contamina o texto ──────
+{
+  const { stripToolArtifacts } = await import(path.join(RAIZ, 'dist', 'providers', 'sanitize-tool-artifacts.js'));
+  const sobra = stripToolArtifacts('</｜｜DSML｜｜ invoke>\n</｜｜DSML｜｜ calls>');
+  c.ok('sanitize: tag DSML de fechamento orfa e removida', sobra === '', JSON.stringify(sobra));
+  const normal = 'Resposta normal com codigo.';
+  c.ok('sanitize: texto normal passa intacto', stripToolArtifacts(normal) === normal);
+  const bloco = stripToolArtifacts('<｜｜DSML｜｜ tool_calls>\n<｜｜DSML｜｜ invoke name="x">\n</｜｜DSML｜｜ invoke>\n</｜｜DSML｜｜ tool_calls>');
+  c.ok('sanitize: bloco DSML completo e removido', bloco === '', JSON.stringify(bloco));
+}
+
 c.end();

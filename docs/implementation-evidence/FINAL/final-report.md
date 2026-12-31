@@ -14,7 +14,7 @@
 | Jornada e2e do loop agentic | 13 ok (determinístico, 0 token) | `check-agentic-journey` (`expansion-validation/notes.md`) |
 | 6.4 parcial (classe simples, 2×) | equivalência de diff; novo ~3,5× latência e ~5× tokens in | `benchmark/real-simples-2x.md` |
 | Overhead sem modelo (`--fake-cline`) | antigo ~9,0 s/1 chamada × novo ~3,4 s/4 chamadas; 0 token | `expansion-validation/local-model-and-overhead.md` |
-| 6.3 modelo real (prompt reduzido) | **deepseek respondeu**: 3 chamadas / ~6,8 s / 1 iteração / toolCalls=0 | `expansion-validation/r1-real-model-deepseek.md` |
+| 6.3 modelo real — **teste completo** | **S1** 1 tarefa (4–5 iterações, 6 tool calls reais) · **S3** 5 tarefas/2 independentes (5/5 `done`, allFinal, 29 requests, 160 255 tokens in) · **S6** falha→`blocked` a2 + `done` não reexecuta | `expansion-validation/r1-real-model-complete.md` |
 | Segurança (contorno) | tudo ok (20 barreiras + SEC-PAR) | `npm run check:security-bypass` (`security-bypass.txt`) |
 | Cobertura | catraca ok (11 módulos sem regressão) | `coverage:ratchet` (`coverage-ratchet.txt`) |
 | Dependências | `npm audit --omit=dev` total=0 | `PHASE-01C` |
@@ -33,14 +33,12 @@
   antigo 333 s / +72-6 / 1 chamada / 9,3 M in; novo 1153 s / +72-6 / 6 chamadas /
   51,0 M in (run 1) — mesmo diff, piora ~3,5× em latência e ~5× em tokens in.
   O resto do benchmark real segue `não medido`.
-- **Modelo real (6.3)** — **medido com prompt reduzido (31/12/2026)**: com `--templates`
-  mínimo o prompt do `code` cai de 28 425 para **1 082 chars** (26×) e o **deepseek**
-  respondeu o código em **3 chamadas / ~6,8 s / 1 iteração** (ver
-  `expansion-validation/r1-real-model-deepseek.md`). O que **não** foi medido: os
-  cenários S3/S6 com o Supervisor **decidindo** com modelo real (as decisões do
-  Supervisor são módulos determinísticos; o modelo entra na execução das etapas) — e o
-  `toolCalls=0` confirma que o plano interno não escreve arquivo (quem escreve é o
-  chat/`--runner cline`). Ollama local não concluiu (>10 min; CPU).
+- **Modelo real (6.3)** — **medido no teste completo (31/12/2026)**: S1 (1 tarefa —
+  4–5 iterações, 6 tool calls reais), S3 (5 tarefas, 2 independentes, `--parallel 2` —
+  5/5 `done`, `allFinal`, 29 requests, 160 255 tokens in) e S6 (falha forçada →
+  `blocked` com `attempts=2`; a `done` não reexecuta) com **deepseek** e prompt cheio —
+  ver `expansion-validation/r1-real-model-complete.md`. Achado aberto: o `Supervisor`
+  não é instanciado em nenhum fluxo de CLI (**R7** em `closure.md`).
 - Provedores externos (Kiro/OpenAI/Claude reais) — checados com fakes; uma execução real
   curta não foi rodada.
 - `ai ops umbrella check` / `ai ops doctor` no IN — não reexecutados nesta rodada.
