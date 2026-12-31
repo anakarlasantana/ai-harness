@@ -579,10 +579,13 @@ async function runStage(args: RunStageArgs): Promise<void> {
   // medido no 6.4). `review`/`ship` são julgamento: ficam no provider do harness.
   const clineStage = stage === 'code' || stage === 'simplify';
   const runnerCline = (flags.runner ?? 'stage') === 'cline' && clineStage;
+  // `--runner cli`: o CLI que o ALVO declara em `agents.cli` (genérico — cline,
+  // kiro-cli, claude, codex…). Mesmo lugar do cline: só escreve em code/simplify.
+  const runnerCli = (flags.runner ?? 'stage') === 'cli' && clineStage;
 
   let result: Awaited<ReturnType<Orchestrator['run']>>;
   try {
-    if (runnerCline) {
+    if (runnerCline || runnerCli) {
       const { runClineCli } = await import('../agents/runtimes/ClineCliRuntime.js');
       const escopo = (task.filesChanged ?? []).filter(Boolean).join(', ');
       const promptCline = [
@@ -597,6 +600,14 @@ async function runStage(args: RunStageArgs): Promise<void> {
         'Leia e escreva SÓ dentro do diretório de trabalho acima. Não abra arquivos ' +
           'de outros repositórios nem caminhos absolutos fora dele. Deixe o diff dentro do escopo e resuma o que fez.',
       ].join('\n');
+      if (runnerCli) {
+        const { CliAgentRuntime } = await import('../agents/runtimes/CliAgentRuntime.js');
+        const rt = new CliAgentRuntime(env.cwd);
+        if (!rt.config) throw new Error(`--runner cli: ${rt.unavailableReason}`);
+        const rr = await rt.run({ agentId: `cli:${taskId}`, role: 'developer', taskId, goal: userText, systemPrompt: '', userTask: promptCline, model: flags.model ?? model, cwd: env.cwd });
+        log.info(`[runner cli] stage=${stage} status=${rr.status}`);
+        result = { finalText: rr.summary, iterations: 1, toolCallsExecuted: 0, hitIterationCap: rr.status === 'failed' } as Awaited<ReturnType<Orchestrator['run']>>;
+      } else {
       const clineRes = await runClineCli(promptCline, {
         cwd: env.cwd,
         provider: flags.provider ?? 'openai',
@@ -624,6 +635,7 @@ async function runStage(args: RunStageArgs): Promise<void> {
           at: now().toISOString(),
         });
       }
+      } // fim do `else` do --runner cline
     } else if (specialistDefs.length > 0) {
       result = await orchestrator.runFanOut(runOpts, specialistDefs, flags.sequential === true);
     } else {
@@ -709,7 +721,7 @@ export function registerCommands(program: Command, env: AppEnv): void {
       .option('--model <name>', 'override do modelo para esta execução')
       .option('--sequential', 'especialistas em sequência (modo econômico)')
       .option('--demand <tipo>', 'tipo de demanda (Ticket, Incident, User Story, Improvement) — usa agents.byDemand')
-      .option('--runner <nome>', 'quem executa a etapa que escreve: stage (plano interno) | cline (Cline CLI)', 'stage');
+      .option('--runner <nome>', 'quem executa a etapa que escreve: stage (plano interno) | cline (Cline CLI) | cli (CLI declarado em agents.cli do alvo)', 'stage');
 
   /**
    * Nome antigo: continua funcionando, avisa no stderr e não aparece no `--help`.

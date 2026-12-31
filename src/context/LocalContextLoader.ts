@@ -130,6 +130,22 @@ const LocalConfigSchema = z.object({
       orchestrator: z
         .object({ model: z.string().optional(), agent: z.string().optional() })
         .optional(),
+      /**
+       * CLI de agentes do alvo (runtime `cli-agent`): o `--runner cli` executa
+       * ESTE comando. Genérico — `cline`, `kiro-cli`, `claude`, `codex`…: nenhum
+       * nome de binário vive no código (arquitetura §8, genericidade).
+       */
+      cli: z
+        .object({
+          command: z.string().min(1),
+          /** template do argv com `{prompt}`, `{cwd}`, `{model}`, `{provider}`. */
+          args: z.array(z.string()).optional(),
+          timeoutMs: z.number().int().positive().optional(),
+          /** como ler a saída: `text` (default) ou `cline-json` (run_result/usage). */
+          parser: z.enum(['text', 'cline-json']).optional(),
+          env: z.record(z.string(), z.string()).optional(),
+        })
+        .optional(),
     })
     .optional(),
 

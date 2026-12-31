@@ -110,7 +110,7 @@ export function registerRunCommands(program: Command): void {
   run
     .command('step')
     .argument('<trace>', 'identificador do run')
-    .option('--runner <nome>', 'agente: stage (plano interno) | cline (Cline CLI no worktree)', 'stage')
+    .option('--runner <nome>', 'agente: stage (plano interno) | cline (Cline CLI) | cli (CLI declarado em agents.cli do alvo)', 'stage')
     .option('--model <nome>', 'modelo do Cline (default deepseek-flash)')
     .option('--provider <nome>', 'provider do Cline (default openai)')
     .option('--json', 'saída em JSON')
@@ -145,6 +145,18 @@ export function registerRunCommands(program: Command): void {
       };
       let clineRuntime: typeof import('../agents/runtimes/ClineCliRuntime.js') | null = null;
       if (runnerName === 'cline') clineRuntime = await import('../agents/runtimes/ClineCliRuntime.js');
+      // PHASE-04 U3 — `--runner cli`: o CLI que o ALVO declara (`agents.cli`) —
+      // genérico (cline, kiro-cli, claude, codex…). Sem declaração → erro claro.
+      let cliRuntime: import('../agents/runtimes/CliAgentRuntime.js').CliAgentRuntime | null = null;
+      if (runnerName === 'cli') {
+        const { CliAgentRuntime } = await import('../agents/runtimes/CliAgentRuntime.js');
+        cliRuntime = new CliAgentRuntime(cwd);
+        if (!cliRuntime.config) {
+          log.err(`--runner cli: ${cliRuntime.unavailableReason}`);
+          process.exitCode = 1;
+          return;
+        }
+      }
       const runner = new TaskRunner({
         graph: g,
         store,
@@ -152,7 +164,7 @@ export function registerRunCommands(program: Command): void {
         workspace: wm,
         repoOf,
         runAgent: async (task) => {
-          if (runnerName === 'cline' && clineRuntime) {
+          if ((runnerName === 'cline' && clineRuntime) || (runnerName === 'cli' && cliRuntime)) {
             const repo = repoOf(task) ?? cwd;
             const wt = wm.prepare(repo, task.id);
             // node_modules do clone (quando houver) vira symlink na worktree — o
@@ -170,6 +182,21 @@ export function registerRunCommands(program: Command): void {
               `Escopo (so mexa nestes caminhos, relativos à worktree): ${(task.scope ?? []).join(', ') || '(livre)'}`,
               'Implemente e deixe o diff dentro do escopo. Resuma o que fez no final.',
             ].join('\n');
+            if (runnerName === 'cli' && cliRuntime) {
+              const r = await cliRuntime.run({
+                agentId: `cli:${task.id}`,
+                role: 'developer',
+                taskId: task.id,
+                goal: task.goal,
+                systemPrompt: '',
+                userTask: prompt,
+                model: opts.model,
+                cwd: wt.dir,
+              });
+              log.info(`[runner cli] task=${task.id} status=${r.status}`);
+              return r;
+            }
+            if (!clineRuntime) throw new Error('runner cline sem runtime');
             const r = await clineRuntime.runClineCli(prompt, { cwd: wt.dir, model: opts.model, provider: opts.provider, trust: true, timeoutMs: 20 * 60_000 });
             // Tokens reais do provedor (o Cline informa `usage` no run_result):
             // impresso no MESMO formato do `ai build code --runner cline` para o

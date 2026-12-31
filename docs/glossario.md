@@ -42,7 +42,7 @@ ausente do CLI).
 | `ai plan list` | lista tarefas e waves | leitura | implementado |
 | `ai build code` | implementa (developer + TDD); `--demand <tipo>` usa `agents.byDemand` | código | implementado |
 | `ai build code --auto` | com `--spec`: aprova a spec pelo gate de máquina se `autonomy.enabled` (sem pausa humana) | frontmatter + código | implementado |
-| `ai build code` (flag `--runner cline`) | delega a etapa que escreve (`code`/`simplify`) ao Cline CLI (deepseek etc.); `review`/`ship` ficam no provider do harness | código (worktree/Cline) | implementado |
+| `ai build code` (flag `--runner cline`) | delega a etapa que escreve (`code`/`simplify`) ao CLI do alvo: `--runner cline` = Cline CLI; `--runner cli` = o CLI declarado em `agents.cli` do contrato (genérico); `review`/`ship` ficam no provider do harness | código (worktree/Cli) | implementado |
 | `ai build review` | revisão em 5 eixos | relatório | implementado |
 | `ai build simplify` | simplifica sem mudar comportamento | código | implementado |
 | `ai build ship` | checklist de pré-lançamento | relatório | implementado |
@@ -76,7 +76,7 @@ ausente do CLI).
 | `ai fix --task <id> --feedback` | correção guiada por histórico (ex-`rework`) | código | planejado (fase E) |
 | `ai run start` | cria o grafo do plano aprovado (`tarefas.md`/`tasks.md`), a branch de integração e a triagem (`--supervisor auto|off`, `--parallel <n>`) | `.harness` → `<HARNESS_HOME>/runs/` | implementado |
 | `ai run status` | mostra o estado das tarefas do run | leitura | implementado |
-| `ai run step` | executa as tarefas `ready` via TaskRunner (`maxParallel` do `run.json`); `--runner cline` delega ao Cline CLI no worktree | `<HARNESS_HOME>/runs/` | implementado |
+| `ai run step` | executa as tarefas `ready` via TaskRunner (`maxParallel` do `run.json`); `--runner cline` delega ao Cline CLI no worktree; `--runner cli` executa o CLI declarado em `agents.cli` | `<HARNESS_HOME>/runs/` | implementado |
 | `ai run resume` | retoma um run interrompido (done não reexecuta) | `<HARNESS_HOME>/runs/` | implementado |
 | `ai run cancel` | cancela a tarefa (ou todas as running) | `<HARNESS_HOME>/runs/` | implementado |
 | `ai run rollback` | reverte a tarefa (rolled_back) | `<HARNESS_HOME>/runs/` | implementado |

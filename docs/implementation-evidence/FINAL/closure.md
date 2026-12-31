@@ -24,13 +24,19 @@ Suíte: **134 `tudo ok`**, 0 falha (`npm run check`); `check:mutation` 8/8;
 | # | Ressalva | Diagnóstico | Como fechar |
 | :--- | :--- | :--- | :--- |
 | R2 | **6.4 parcial** — simples 2× medido; **média/complexa: overhead medido (fake-cline, 0 token)**, real (tokens) não | simples: equivalência de diff; novo ~3,5× latência e ~5× tokens in. Multi-repo **implementado** (repo por tarefa no plano + driver `--repos/--bases`); overhead 0 token: **média 70154** novo 19,9 s / 10 arq / 10 chamadas (antigo 0,7 s / 1 chamada), **complexa 71356** novo 42,8 s / 13 arq / 13 chamadas (antigo 1,5 s / 1). Real (deepseek) da média/complexa em andamento (`benchmark/multi-repo-e-overhead.md`) | rodar o real 2×/fluxo (média em andamento), depois complexa |
-| R3 | **`CliAgentRuntime`** não entregue | T-SBX-03 **BLOCKED**: SSO do Kiro no bwrap → browser auth; read-only → EROFS | runtime `cli-agent` fica para quando o SSO no sandbox for viável |
 | R4 | **H7** (limites de `agents.limits`) sem resposta formal | defaults D8 adotados: `maxDepth 2`, `maxParallel 3`, `maxAgentsPerTrace 24`, `maxAttemptsPerTask 2` (`src/agents/Limits.ts`) | formalizar a resposta em H7 |
 | R5 | **`ai run` × `tasks.md` do IN** (residual #10) | com `Repo:` no plano funciona (`6743534`); plano sem `Repo:` ainda depende de `repos` declarado | declarar `repos` por tarefa no plano |
 | R6 | Amostra do 6.4 = 1 demanda × 1 classe; tokens reais só na simples | `usage` do Cline lido no `run_result` (não estimado) | rodar média/complexa (R2) |
 
 ### Fechada depois do encerramento (31/12/2026)
 
+- **R3 — `CliAgentRuntime`**: ✅ **fechada** — o T-SBX-03 (SSO do `kiro-cli` no bwrap)
+  foi **descartado** (teste de um provedor específico; o harness é genérico —
+  `docs/arquitetura.md` §8). O runtime virou **`CliAgentRuntime` genérico**: executa o
+  CLI que o alvo declara em `agents.cli` (`cline`, `kiro-cli`, `claude`, `codex`…),
+  com `--runner cli` em `ai run step`/`ai build code` (`--runner cline` segue alias).
+  `check-agent-runtimes` 12 ok (argv/placeholders, `cline-json`, timeout, sem
+  `agents.cli` → indisponível) + mutação. Ver `expansion-validation/r3-cli-agent-runtime.md`.
 - **R1 — 6.3 com modelo real**: ✅ **fechada** pelo teste **completo** com deepseek
   (prompt cheio, templates padrão): **S1** (1 tarefa — 4–5 iterações, **6 tool calls
   reais** com `repo_map`/`tools_search`), **S3** (5 tarefas, 2 independentes,

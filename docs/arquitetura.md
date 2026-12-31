@@ -140,6 +140,8 @@ revisão deste código) mostrou o risco de presumir:
 | `engine/QALoop` + `E2ERunner` | verificação executada, não opinada | 2 |
 | `spec/HumanApproval` | gate humano (TTY); agente e CI recusados | guardrail |
 
+| `agents/runtimes` (`InProcessRuntime`, `IsolatedRuntime`, `CliAgentRuntime`) | runtimes de agente; o `cli-agent` executa o **CLI que o alvo declara** em `agents.cli` (genérico — `--runner cli`) | 2 |
+
 ## 5. Monitoramento (o escritório 3D e a API/SSE)
 
 O monitoramento tem **duas saídas** sobre o mesmo `AgentEvent` (v1, em `~/.harness/logs/events.jsonl`):

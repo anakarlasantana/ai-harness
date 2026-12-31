@@ -210,6 +210,18 @@
     "design": ["figma.get_design_context", "figma.get_metadata", "figma.get_variable_defs", "figma.get_screenshot"],
     "design-review": ["figma.get_screenshot"],
     "code": ["postgres_sin.query"]
+  },
+
+  // CLI de agentes do alvo (runtime `cli-agent`; `ai run step|build code --runner cli`).
+  // O harness executa ESTE comando — genérico: cline, kiro-cli, claude, codex…
+  // Placeholders: {prompt}, {cwd}, {model}, {provider}.
+  "agents": {
+    "cli": {
+      "command": "cline",
+      "args": ["--yolo", "--json", "-c", "{cwd}", "{prompt}"],
+      "parser": "text",
+      "timeoutMs": 1200000
+    }
   }
 }
 

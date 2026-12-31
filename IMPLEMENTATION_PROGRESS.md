@@ -13,7 +13,7 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Etapa atual | **ENCERRADA em 31/12/2026 — veredito APROVADA COM RESSALVAS** (`docs/implementation-evidence/FINAL/closure.md`). PHASE-00..06 e FINAL `PASSED`; 134 `tudo ok`; carga da expansão 43/43; jornada e2e ok; **R1 fechada** (6.3 modelo real: S1/S3/S6 com deepseek); 6.4 parcial (simples 2×); **R7 aberta** (Supervisor não instanciado no fluxo de CLI). |
+| Etapa atual | **ENCERRADA em 31/12/2026 — veredito APROVADA COM RESSALVAS** (`docs/implementation-evidence/FINAL/closure.md`). PHASE-00..06 e FINAL `PASSED`; 134 `tudo ok`; carga da expansão 43/43; jornada e2e ok; **R1 fechada** (6.3 modelo real: S1/S3/S6 com deepseek); 6.4 parcial (simples 2×); **R7 aberta** (Supervisor não instanciado no fluxo de CLI); **R3 fechada** (`CliAgentRuntime` genérico, `agents.cli`, `--runner cli`). |
 | Próxima etapa candidata | — (evolução concluída) |
 | Commit base do harness | `2906edb` |
 
@@ -27,7 +27,7 @@
 | PHASE-01C | `PASSED` | PHASE-01A (não em paralelo com a 1B) | H5 ✓ (remover) | `spec/EVOLUCAO-AGENTIC/fases/PHASE-01C-DEPENDENCIES.md` |
 | PHASE-02 | `PASSED` | PHASE-01B, PHASE-01C | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-02-TOOL-RUNTIME.md` |
 | PHASE-03 | `PASSED` | PHASE-02 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-03-TASK-RUNTIME.md` |
-| PHASE-04 | `PASSED` | PHASE-03; `CliAgentRuntime` condicional ao T-SBX-03 | H7 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-04-SUPERVISOR.md` |
+| PHASE-04 | `PASSED` | PHASE-03; `CliAgentRuntime` **genérico** (`agents.cli`) — T-SBX-03 descartado em 31/12 | H7 | `spec/EVOLUCAO-AGENTIC/fases/PHASE-04-SUPERVISOR.md` |
 | PHASE-05-06 | `PASSED` | PHASE-04 | — | `spec/EVOLUCAO-AGENTIC/fases/PHASE-05-06-PARALLELISM-OPTIMIZATION.md` |
 | FINAL | `PASSED` | PHASE-05-06 | H9 | `spec/EVOLUCAO-AGENTIC/fases/FINAL-VALIDATION.md` |
 
@@ -156,6 +156,7 @@
 | 31/12/2026 | FINAL (R1 — 6.3 modelo real) | disparo com **prompt reduzido** (`--templates` mínimo: 28 425 → 1 082 chars) e **deepseek**: 3 chamadas / ~6,8 s / 1 iteração / `toolCalls=0`; veredito e ajustes registrados | deepseek respondeu e o stage concluiu; S3/S6 com Supervisor decidindo seguem não medidos | `docs/implementation-evidence/FINAL/expansion-validation/r1-real-model-deepseek.md` |
 | 31/12/2026 | FINAL (R1 — teste completo + 2 fixes) | deepseek com prompt cheio: **S1** (6 tool calls), **S3** (5/5 done, `--parallel 2`, allFinal, 29 req, 160 255 in), **S6** (blocked a2; done não reexecuta); **fix** `McpManager.start()` (tools nativas sem MCP) e `stripToolArtifacts` (DSML órfão) + checks | **R1 fechada**; R7 aberta (Supervisor não instanciado no CLI) | `docs/implementation-evidence/FINAL/expansion-validation/r1-real-model-complete.md` |
 | 31/12/2026 | FINAL (R2 — multi-repo) | repo por tarefa no plano (cabeçalho de seção) + driver `--repos/--bases`; overhead 0 token: média 19,9 s/10 arq/10 cham, complexa 42,8 s/13 arq/13 cham; real da média em andamento | 134 `tudo ok` (check ok); 71356/70154 parseiam repo por tarefa | `docs/implementation-evidence/FINAL/benchmark/multi-repo-e-overhead.md` |
+| 31/12/2026 | FINAL (R3 — CliAgentRuntime genérico) | T-SBX-03 **descartado** (teste do SSO do kiro-cli no bwrap — provedor específico, contraria a genericidade §8 da arquitetura); `CliAgentRuntime` lê `agents.cli` do contrato + `--runner cli` (`--runner cline` segue alias); `parseClineJsonl`; schema `agents.cli`; docs | `check-agent-runtimes` 12 ok + mutação; smoke `run step --runner cli` e `build code --runner cli` ok | `docs/implementation-evidence/FINAL/expansion-validation/r3-cli-agent-runtime.md` |
 
 ## 5. Gates aprovados
 
@@ -207,3 +208,4 @@
 | 29/12/2026 | PHASE-01A U9 | Gap de paridade de provedor: a U9 (H10, revisor sem shell) foi aplicada só no Kiro; o Cline ficou com `bash` nas etapas de revisão (o escopo da spec citava "ClineAgentSync (equivalente)") | Paridade Kiro↔Cline exigida (PHASE-02 crit. 6; PHASE-01A U9) | **corrigido** (commit `9134239`): ClineAgentSync sem `bash` em qa/review/debug/webperf/audit + check; Claude não gera agentes com shell (não se aplica) |
 | 29/12/2026 | (documentação de adoção) | PENDENTE até o fim da implementação: atualizar `docs/como-configurar-um-repositorio.md` com o checklist de "ligar o novo harness nos repositórios" (security.sandbox/commands/credentials/trustedBinaries/failMode; negação por padrão do MCP; `ai ops cline sync-agents --emit` além do Kiro; gate de onboarding) | Responsável pediu (29/12/2026): documentar o que é preciso para ligar o harness nos repositórios após finalizar a implementação | **decisão do responsável: opção A** (aplicar a doc ao final da implementação). **✅ aplicada em 31/12/2026**: `docs/como-configurar-um-repositorio.md` §3.1 (`security.*`: sandbox/failMode/commands/credentials/trustedBinaries), MCP deny-by-default e gate |
 | 29/12/2026 | (validação pós-implementação) | Carga de testes em toda a implementação (1A+1B) para validar o objetivo, depois dos gates | Pedido do responsável ao aprovar a 1B (29/12/2026) | **✅ feita em 31/12/2026**: `npm run validate:expansion` (fases 2–6 + transversais) + `check-agentic-journey` (loop e2e, 13 ok) + `npm run check` 134 `tudo ok` → `docs/implementation-evidence/FINAL/expansion-validation/` |
+| 31/12/2026 | PHASE-04 U3 (R3) | **T-SBX-03 descartado** e `CliAgentRuntime` generalizado: executa o CLI que o alvo declara em `agents.cli` (cline, kiro-cli, claude, codex…) com `--runner cli`; `--runner cline` fica como alias | Princípio de genericidade (`docs/arquitetura.md` §8): nenhum nome de produto/binário vive no `src/`; o harness precisa funcionar com **qualquer CLI de qualquer provedor** | **aprovado pelo responsável** ("o harness é para funcionar em qualquer cli de qualquer provedor"); evidência em `FINAL/expansion-validation/r3-cli-agent-runtime.md` |

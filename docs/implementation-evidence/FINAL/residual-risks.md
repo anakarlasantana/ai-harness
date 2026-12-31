@@ -22,7 +22,7 @@ pode seguir em ordem com a indicacao", 30/12/2026).
 | 2 | Loopback do host nos perfis com rede, até o proxy | H2 | aceito com risco registrado |
 | 3 | Usuário abrindo o provedor fora do lançador | H6 | aceito (lançador é recomendado) |
 | 4 | `mcp.json` global do Kiro fora do contrato | H13 | versão fixada (`@playwright/mcp@0.0.88`) |
-| 5 | `CliAgentRuntime` não entregue — **T-SBX-03 MEDIDO BLOCKED** (30/12: SSO do Kiro no bwrap → browser auth; read-only → EROFS) | PHASE-01B U4 | registrado como não entregue (critério 8), agora medido (`PHASE-01B/U4-cli-agent-runtime/notes.md`) |
+| 5 | ~~`CliAgentRuntime` não entregue~~ — **resolvido (31/12)**: T-SBX-03 (SSO do `kiro-cli` no bwrap) **descartado** (teste de provedor específico); o runtime virou **genérico** (`agents.cli` do contrato, `--runner cli`) | PHASE-04 U3 | entregue (`expansion-validation/r3-cli-agent-runtime.md`; `check-agent-runtimes` 12 ok) |
 | 6 | ~~AUD-002~~ — **fechado** (30/12): `ancestralScript()` recusa TTY fabricado (`script(1)`); T-GAP-16 invertido | AUD-002 | resolvido (`FINAL/aud002/notes.md`) |
 | 7 | ~~AUD-022~~ — **corrigido** (30/12): `autorizacao.sh` descarta texto colado; prazo por escopo (`ate_<escopo>=`); `guard.sh` lê por escopo | AUD-022 | resolvido no alvo (`FINAL/aud022/notes.md`) |
 | 8 | **Benchmark real (D11/H9)** — **parcial** (31/12): classe **simples** medida com 2 execuções por fluxo (71354, base `a99163d70`, Cline+deepseek; `benchmark/real-simples-2x.md`). Faltam **média** e **complexa** (2 demandas/classe) e o driver não cobre multi-repo | FINAL 6.4 | `parcial` — piora ~3,5× latência / ~5× tokens in; veredito `APROVADA COM RESSALVAS` |

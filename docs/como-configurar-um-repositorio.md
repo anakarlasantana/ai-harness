@@ -107,6 +107,31 @@ MCP é **deny-by-default**: só existe o servidor declarado em `mcpServers` e a 
 listada em `mcpTools` da etapa (whitelist por etapa; etapa sem lista = nenhuma).
 Aprovar spec/plano é **TTY** — agente não aprova (`HARNESS_AGENT`, `CI` são recusados).
 
+## 3.2 CLI de agentes (`agents.cli`) — o runtime `cli-agent`
+
+O harness **não conhece** `cline`, `kiro-cli`, `claude` nem `codex`: o alvo declara o
+CLI que quiser, e `ai run step --runner cli` / `ai build code --runner cli` executam
+esse comando (um agente por tarefa).
+
+```jsonc
+"agents": {
+  "cli": {
+    "command": "cline",                                       // binário no PATH
+    "args": ["--yolo", "--json", "-c", "{cwd}", "{prompt}"], // template
+    "parser": "text",                                         // text | cline-json
+    "timeoutMs": 1200000
+  }
+}
+```
+
+- Placeholders do `args`: `{prompt}` (systemPrompt + userTask), `{cwd}` (worktree da
+  tarefa), `{model}` e `{provider}` (do contrato). Sem `{prompt}` no template, o prompt
+  entra no fim.
+- `parser: cline-json` lê o `run_result` (JSONL: texto/`usage`/duração); `text` usa o
+  stdout.
+- Sem `agents.cli` → `--runner cli` falha com o motivo (`agents.cli não declarado`).
+- `--runner cline` continua como atalho do Cline (compatibilidade).
+
 ## 4. A regra do guarda-chuva + o hook de sessão (gerados)
 
 ```bash

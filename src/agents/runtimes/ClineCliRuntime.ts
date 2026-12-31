@@ -44,6 +44,37 @@ export interface ClineCliResult {
   durationMs?: number;
 }
 
+/** Lê o JSONL do Cline (`run_result`): texto, iterações, `usage` e duração. */
+export function parseClineJsonl(out: string): { text: string; iterations?: number; usage?: ClineCliUsage; durationMs?: number } {
+  let text = '';
+  let iterations: number | undefined;
+  let usage: ClineCliUsage | undefined;
+  let durationMs: number | undefined;
+  for (const line of out.split('\n')) {
+    const t = line.trim();
+    if (!t.startsWith('{')) continue;
+    try {
+      const j = JSON.parse(t) as {
+        type?: string;
+        text?: string;
+        iterations?: number;
+        durationMs?: number;
+        usage?: ClineCliUsage;
+        aggregateUsage?: ClineCliUsage;
+      };
+      if (j.type === 'run_result') {
+        text = j.text ?? '';
+        iterations = j.iterations;
+        durationMs = typeof j.durationMs === 'number' ? j.durationMs : undefined;
+        // O provedor informa usage → tokens reais (não estimar).
+        const u = j.usage ?? j.aggregateUsage;
+        if (u && typeof u === 'object') usage = u;
+      }
+    } catch { /* linha não-JSON */ }
+  }
+  return { text, iterations, usage, durationMs };
+}
+
 /** Executa `cline` com um prompt no diretório dado. Não lança: devolve o resultado. */
 export function runClineCli(prompt: string, opts: ClineCliOptions): Promise<ClineCliResult> {
   const args = [
@@ -83,35 +114,11 @@ export function runClineCli(prompt: string, opts: ClineCliOptions): Promise<Clin
       if (finished) return;
       finished = true;
       clearTimeout(timer);
-      // o Cline emite JSONL; procura o run_result para o texto/iters/uso.
-      let text = '';
-      let iterations: number | undefined;
-      let usage: ClineCliUsage | undefined;
-      let durationMs: number | undefined;
-      for (const line of out.split('\n')) {
-        const t = line.trim();
-        if (!t.startsWith('{')) continue;
-        try {
-          const j = JSON.parse(t) as {
-            type?: string;
-            text?: string;
-            iterations?: number;
-            durationMs?: number;
-            usage?: ClineCliUsage;
-            aggregateUsage?: ClineCliUsage;
-          };
-          if (j.type === 'run_result') {
-            text = j.text ?? '';
-            iterations = j.iterations;
-            durationMs = typeof j.durationMs === 'number' ? j.durationMs : undefined;
-            // O provedor informa usage → tokens reais (não estimar).
-            const u = j.usage ?? j.aggregateUsage;
-            if (u && typeof u === 'object') usage = u;
-          }
-        } catch { /* linha não-JSON */ }
-      }
+      // o Cline emite JSONL; o `run_result` traz texto/iters/uso.
+      const parsed = parseClineJsonl(out);
+      let text = parsed.text;
       if (!text) text = (out || err).slice(0, 2000);
-      resolve({ ok: code === 0, exitCode: code, text: text.slice(0, 4000), iterations, usage, durationMs });
+      resolve({ ok: code === 0, exitCode: code, text: text.slice(0, 4000), iterations: parsed.iterations, usage: parsed.usage, durationMs: parsed.durationMs });
     });
     child.on('error', (e) => {
       if (finished) return;
