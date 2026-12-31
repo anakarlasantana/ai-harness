@@ -20,7 +20,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync, cpSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync, cpSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +38,9 @@ const REPO = arg('--repo');
 const SPEC_DIR = arg('--spec-dir'); // pasta da spec aprovada (copiada para o clone)
 const CONTRACT = arg('--contract'); // caminho do `.harness/context.json` do alvo (copiado para o clone)
 const BASE = arg('--base'); // commit base (antes da implementação da demanda; D11 "mesmo commit base")
+// Overhead do harness SEM modelo: um `cline` falso (CLINE_BIN) escreve no escopo e
+// devolve run_result com usage 0 — 0 token, rápido. Mede só a orquestração.
+const FAKE_CLINE = process.argv.includes('--fake-cline');
 const RUNS = Number(arg('--runs', '2')) || 2;
 const OUT = arg('--out', path.join(RAIZ, 'docs', 'implementation-evidence', 'FINAL', 'benchmark', `real-${CLASSE}.md`));
 
@@ -64,6 +67,30 @@ const anon = createHash('sha256').update(`harness-64:${DEMANDA}`).digest('hex').
 
 const work = mkdtempSync(path.join(tmpdir(), 'bench64-'));
 
+// `cline` falso do modo --fake-cline: escolhe o 1º caminho do escopo do prompt,
+// escreve um arquivo ali (dentro do escopo → verificador aceita) e devolve
+// run_result com usage 0. Sem modelo, sem token.
+const fakeCline = path.join(work, 'cline-fake.mjs');
+writeFileSync(
+  fakeCline,
+  String.raw`#!/usr/bin/env node
+import fs from 'node:fs';
+import path from 'node:path';
+const prompt = process.argv[process.argv.length - 1] || "";
+const m = /Escopo[^:]*:\s*(.*)/.exec(prompt);
+let alvo = (m ? m[1] : '').split(',')[0].replaceAll(String.fromCharCode(96), '').trim();
+if (!alvo || alvo === '(livre)') alvo = 'src/fake-overhead.js';
+if (alvo.includes('*')) alvo = alvo.slice(0, alvo.indexOf('*')).replace(/\/+$/, '') + '/fake-overhead.js';
+const abs = path.join(process.cwd(), alvo);
+fs.mkdirSync(path.dirname(abs), { recursive: true });
+fs.writeFileSync(abs, '// overhead bench\n');
+process.stdout.write(JSON.stringify({ type: 'run_result', text: 'fake overhead', iterations: 1, durationMs: 1, usage: { inputTokens: 0, outputTokens: 0 } }) + '\n');
+process.exit(0);
+`,
+  'utf8',
+);
+chmodSync(fakeCline, 0o755);
+
 function git(dir, args) {
   return execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 }
@@ -81,7 +108,10 @@ function clonar(src, destino) {
 function diffStats(repoDir) {
   const numstat = git(repoDir, ['diff', '--numstat']);
   const linhas = numstat.split('\n').filter(Boolean);
-  const arquivos = linhas.length;
+  // Arquivos NOVOS (untracked) também sao mudanca do agente — o `git diff` nao os ve.
+  let untracked = 0;
+  try { untracked = git(repoDir, ['status', '--porcelain', '-uall']).split('\n').filter((l) => l.startsWith('??') && !/\s\.harness\/|\sspec\//.test(l)).length; } catch { /* sem repo */ }
+  const arquivos = linhas.length + untracked;
   const adicionadas = linhas.reduce((a, l) => a + (Number(l.split('\t')[0]) || 0), 0);
   const removidas = linhas.reduce((a, l) => a + (Number(l.split('\t')[1]) || 0), 0);
   return { arquivos, adicionadas, removidas };
@@ -122,6 +152,7 @@ function rodarFluxo(fluxo, repoDir, trace, homeDir) {
     HARNESS_BASE_URL: 'https://api.deepseek.com/v1',
     ...(CHAVE ? { HARNESS_API_KEY: CHAVE } : {}),
     CLINE_TRUST_WORKSPACE: '1',
+    ...(FAKE_CLINE ? { CLINE_BIN: fakeCline } : {}),
   };
   const t0 = Date.now();
   let rc = 0;

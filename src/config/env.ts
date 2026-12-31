@@ -38,6 +38,8 @@ const EnvSchema = z.object({
   HARNESS_MODEL_FALLBACKS: z.string().optional(),
   /** Total attempts per model call before giving up (1 disables retries). */
   HARNESS_PROVIDER_RETRIES: z.coerce.number().int().min(1).max(6).default(3),
+  /** Timeout (ms) por chamada ao provedor HTTP (default 120 s; modelos locais pedem mais). */
+  HARNESS_PROVIDER_TIMEOUT_MS: z.coerce.number().int().min(1000).max(3_600_000).default(120_000),
 
   // Kiro (SSO via local CLI first; HTTP fallback only)
   KIRO_CLI_BIN: z.string().optional(),

@@ -34,7 +34,7 @@ export class OpenAIProvider implements LLMProvider {
   private readonly baseUrl: string;
   private readonly apiKey?: string;
   private readonly extraHeaders?: Record<string, string>;
-  private readonly timeoutMs = 120_000;
+  private readonly timeoutMs: number;
 
   constructor(env: AppEnv, profile?: EndpointProfile) {
     const resolved = profile ?? resolveEndpoint(env).profile;
@@ -57,6 +57,7 @@ export class OpenAIProvider implements LLMProvider {
     this.extraHeaders = resolved.extraHeaders;
     this.model = resolved.defaultModel ?? 'gpt-4o-mini';
     this.maxTries = env.HARNESS_PROVIDER_RETRIES;
+    this.timeoutMs = Number(env.HARNESS_PROVIDER_TIMEOUT_MS) > 0 ? Number(env.HARNESS_PROVIDER_TIMEOUT_MS) : 120_000;
     log.debug(
       `OpenAIProvider: ${resolved.label} · modelo "${this.model}" @ ${resolved.baseUrl}` +
         (resolved.slug ? ` (slug=${resolved.slug})` : ''),

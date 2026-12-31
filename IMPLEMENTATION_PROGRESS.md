@@ -151,6 +151,7 @@
 | 30/12/2026 | FINAL (6.4 — medição com base) | driver `--base a99163d70` (pai do merge 71354); antigo × novo, IN intacto | antigo 353 s / 3 arq / +92-15; novo 2149 s / 3 arq / +133-7 | `docs/implementation-evidence/FINAL/benchmark/real-simples-base.md` |
 | 31/12/2026 | FINAL (6.4 — parcial: simples 2×) | 2 execuções por fluxo (71354, base `a99163d70`, Cline+deepseek); tokens reais do `usage` | equivalência de diff (2 arq nos dois); novo ~3,5× latência e ~5× tokens in (antigo 333 s/9,3 M·in; novo 1153 s/51,0 M·in) | `docs/implementation-evidence/FINAL/benchmark/real-simples-2x.md` |
 | 31/12/2026 | FINAL (carga da expansão P1+P2) | `validate:expansion` (checks de propósito fases 2–6 + transversais); `check-agentic-journey` (loop e2e via CLI, cline falso); TaskRunner grava `evidence`; `ai run step` grava `consolidated.json` | check-agentic-journey 13 ok; mutante reprova; 134 `tudo ok` | `docs/implementation-evidence/FINAL/expansion-validation/` |
+| 31/12/2026 | FINAL (P3-A/P4-A) | `--fake-cline` no driver do 6.4 (overhead sem modelo: antigo ~9 s/1 chamada; novo ~3,4 s/4 chamadas; 0 token); `HARNESS_PROVIDER_TIMEOUT_MS` (env do timeout do provedor) | 6.3 com modelo real local (Ollama) **não concluiu** (>10 min, prompt 28k chars, CPU); média/complexa exigem driver multi-repo | `docs/implementation-evidence/FINAL/expansion-validation/local-model-and-overhead.md` |
 
 ## 5. Gates aprovados
 
