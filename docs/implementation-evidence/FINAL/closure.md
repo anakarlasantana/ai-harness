@@ -23,7 +23,7 @@ Suíte: **134 `tudo ok`**, 0 falha (`npm run check`); `check:mutation` 8/8;
 
 | # | Ressalva | Diagnóstico | Como fechar |
 | :--- | :--- | :--- | :--- |
-| R2 | **6.4 parcial** — só a classe **simples** (2 execuções por fluxo) | equivalência de diff (2 arquivos nos dois); fluxo novo ~3,5× latência e ~5× tokens in (antigo 333 s / 9,3 M·in; novo 1153 s / 51,0 M·in). **Média** (70154) e **complexa** (71356) são multi-repo e o driver tem `--repo` único | driver multi-repo; com `--fake-cline` (overhead) seriam segundos e 0 token |
+| R2 | **6.4 parcial** — simples 2× medido; **média/complexa: overhead medido (fake-cline, 0 token)**, real (tokens) não | simples: equivalência de diff; novo ~3,5× latência e ~5× tokens in. Multi-repo **implementado** (repo por tarefa no plano + driver `--repos/--bases`); overhead 0 token: **média 70154** novo 19,9 s / 10 arq / 10 chamadas (antigo 0,7 s / 1 chamada), **complexa 71356** novo 42,8 s / 13 arq / 13 chamadas (antigo 1,5 s / 1). Real (deepseek) da média/complexa em andamento (`benchmark/multi-repo-e-overhead.md`) | rodar o real 2×/fluxo (média em andamento), depois complexa |
 | R3 | **`CliAgentRuntime`** não entregue | T-SBX-03 **BLOCKED**: SSO do Kiro no bwrap → browser auth; read-only → EROFS | runtime `cli-agent` fica para quando o SSO no sandbox for viável |
 | R4 | **H7** (limites de `agents.limits`) sem resposta formal | defaults D8 adotados: `maxDepth 2`, `maxParallel 3`, `maxAgentsPerTrace 24`, `maxAttemptsPerTask 2` (`src/agents/Limits.ts`) | formalizar a resposta em H7 |
 | R5 | **`ai run` × `tasks.md` do IN** (residual #10) | com `Repo:` no plano funciona (`6743534`); plano sem `Repo:` ainda depende de `repos` declarado | declarar `repos` por tarefa no plano |

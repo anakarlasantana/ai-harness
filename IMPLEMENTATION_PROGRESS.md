@@ -155,6 +155,7 @@
 | 31/12/2026 | FINAL (encerramento) | `closure.md`; doc de onboarding §3.1 (`security.*`); final-report e progress atualizados | ressalvas R1–R6 explícitas; 134 `tudo ok` | `docs/implementation-evidence/FINAL/closure.md` |
 | 31/12/2026 | FINAL (R1 — 6.3 modelo real) | disparo com **prompt reduzido** (`--templates` mínimo: 28 425 → 1 082 chars) e **deepseek**: 3 chamadas / ~6,8 s / 1 iteração / `toolCalls=0`; veredito e ajustes registrados | deepseek respondeu e o stage concluiu; S3/S6 com Supervisor decidindo seguem não medidos | `docs/implementation-evidence/FINAL/expansion-validation/r1-real-model-deepseek.md` |
 | 31/12/2026 | FINAL (R1 — teste completo + 2 fixes) | deepseek com prompt cheio: **S1** (6 tool calls), **S3** (5/5 done, `--parallel 2`, allFinal, 29 req, 160 255 in), **S6** (blocked a2; done não reexecuta); **fix** `McpManager.start()` (tools nativas sem MCP) e `stripToolArtifacts` (DSML órfão) + checks | **R1 fechada**; R7 aberta (Supervisor não instanciado no CLI) | `docs/implementation-evidence/FINAL/expansion-validation/r1-real-model-complete.md` |
+| 31/12/2026 | FINAL (R2 — multi-repo) | repo por tarefa no plano (cabeçalho de seção) + driver `--repos/--bases`; overhead 0 token: média 19,9 s/10 arq/10 cham, complexa 42,8 s/13 arq/13 cham; real da média em andamento | 134 `tudo ok` (check ok); 71356/70154 parseiam repo por tarefa | `docs/implementation-evidence/FINAL/benchmark/multi-repo-e-overhead.md` |
 
 ## 5. Gates aprovados
 
