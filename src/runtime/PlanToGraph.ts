@@ -51,7 +51,9 @@ export function planToGraph(plano: TaskPlanModel, trace: string, opts: PlanToGra
     scope: [...t.escopo],
     boundary: t.fronteira,
     covers: [...t.cobre],
-    repos: opts.repos ?? (repoFromPlan(plano).length > 0 ? repoFromPlan(plano) : reposFromEscopo(t.escopo, (opts as { declaredRepos?: string[] }).declaredRepos)),
+    // `t.repo` (cabeçalho de seção do tasks.md) vence: é o repo da TAREFA.
+    // Sem ele, `Repo:` do plano (global) e, por fim, o escopo/declarados.
+    repos: opts.repos ?? (t.repo ? [t.repo] : repoFromPlan(plano).length > 0 ? repoFromPlan(plano) : reposFromEscopo(t.escopo, (opts as { declaredRepos?: string[] }).declaredRepos)),
     verifier: opts.verifier?.(t) ?? { commands: [], requireDiffInScope: true },
     maxAttempts: opts.maxAttempts ?? 2,
     state: 'pending',

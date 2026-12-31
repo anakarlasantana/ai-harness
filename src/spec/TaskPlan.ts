@@ -19,6 +19,12 @@ export interface PlanTask {
   cobre: string[];
   wave: number;
   depende: string[];
+  /**
+   * Repo da tarefa quando o `tasks.md` separa por seção com repo no cabeçalho
+   * (`## Backend — task 72182 · repo \`sin.backend\`` — formato do IN).
+   * Sem isso, tarefa de multi-repo perdia o repo e caía em "todos os declarados".
+   */
+  repo?: string;
 }
 
 export interface TaskPlanModel {
@@ -57,12 +63,41 @@ export function parseTaskPlan(pasta: string): TaskPlanModel {
   }
   if (tarefas.length === 0) tarefas.push(...lerChecklist(texto));
 
+  // Repo por tarefa (cabeçalho `## … repo `X`` — formato do tasks.md do IN).
+  const porTarefa = reposPorTarefa(texto);
+  for (const t of tarefas) {
+    const repo = porTarefa.get(t.id);
+    if (repo) t.repo = repo;
+  }
+
   return {
     arquivo,
     tarefas,
     sha: createHash('sha256').update(texto).digest('hex'),
     existe: true,
   };
+}
+
+/**
+ * `repo` por tarefa quando o `tasks.md` separa por seção e o repo está no
+ * cabeçalho (`## Backend — task 72182 · repo `sin.backend`` — formato do IN).
+ * Vale para as tarefas seguintes até o próximo cabeçalho com repo.
+ */
+function reposPorTarefa(texto: string): Map<string, string> {
+  const mapa = new Map<string, string>();
+  let atual: string | undefined;
+  for (const linha of texto.split('\n')) {
+    const cab = /^#{1,6}[^\n]*?repo\s+`([A-Za-z0-9_.-]+)`/i.exec(linha);
+    if (cab?.[1]) {
+      atual = cab[1];
+      continue;
+    }
+    const id =
+      /^\s*- \[[ xX]\]\s+\*\*(T-\d+)/.exec(linha)?.[1] ??
+      /^\s*- \*\*(T-\d+)\*\*\s*·/.exec(linha)?.[1];
+    if (id && atual) mapa.set(id, atual);
+  }
+  return mapa;
 }
 
 /**

@@ -38,6 +38,9 @@ const REPO = arg('--repo');
 const SPEC_DIR = arg('--spec-dir'); // pasta da spec aprovada (copiada para o clone)
 const CONTRACT = arg('--contract'); // caminho do `.harness/context.json` do alvo (copiado para o clone)
 const BASE = arg('--base'); // commit base (antes da implementação da demanda; D11 "mesmo commit base")
+// Multi-repo (alvo tipo IN): `--repos a,b` + `--bases shaA,shaB` (base por repo).
+const REPOS = (arg('--repos') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+const BASES = (arg('--bases') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 // Overhead do harness SEM modelo: um `cline` falso (CLINE_BIN) escreve no escopo e
 // devolve run_result com usage 0 — 0 token, rápido. Mede só a orquestração.
 const FAKE_CLINE = process.argv.includes('--fake-cline');
@@ -57,8 +60,8 @@ function apiKey() {
 }
 const CHAVE = apiKey();
 
-if (!DEMANDA || !REPO) {
-  console.error('uso: node scripts/bench-real-64.mjs --demanda <ID> --classe <classe> --repo <caminho> [--runs 2] [--out arquivo.md]');
+if (!DEMANDA || (!REPO && REPOS.length === 0)) {
+  console.error('uso: node scripts/bench-real-64.mjs --demanda <ID> --classe <classe> (--repo <caminho> | --repos a,b --bases shaA,shaB) [--runs 2] [--out arquivo.md]');
   process.exit(2);
 }
 
@@ -97,11 +100,38 @@ function git(dir, args) {
 
 /** Clona o repo em base limpa e devolve o diretório. */
 function clonar(src, destino) {
+  // Multi-repo (`--repos a,b`): o destino é um WORKSPACE com um clone por repo
+  // (o `ai run start/step` usa `cwd` = raiz do workspace, como no IN).
+  if (REPOS.length > 0) {
+    mkdirSync(destino, { recursive: true });
+    REPOS.forEach((r, i) => {
+      const d = path.join(destino, path.basename(r));
+      execFileSync('git', ['clone', '--no-hardlinks', '--quiet', r, d], { encoding: 'utf8' });
+      const b = BASES[i] ?? BASE;
+      if (b) execFileSync('git', ['checkout', '--quiet', b], { cwd: d, encoding: 'utf8' });
+    });
+    return destino;
+  }
   execFileSync('git', ['clone', '--no-hardlinks', '--quiet', src, destino], { encoding: 'utf8' });
   // D11: "mesmo commit base" — o base é o pai do merge da feature (antes da
   // implementação da demanda). O clone é temporário; o IN não é tocado.
   if (BASE) execFileSync('git', ['checkout', '--quiet', BASE], { cwd: destino, encoding: 'utf8' });
   return destino;
+}
+
+/** Diff somado do alvo: repo unico na raiz, ou workspace multi-repo. */
+function diffAlvo(dir) {
+  if (existsSync(path.join(dir, '.git'))) return diffStats(dir);
+  let arquivos = 0, adicionadas = 0, removidas = 0;
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (!e.isDirectory()) continue;
+    const p = path.join(dir, e.name);
+    if (existsSync(path.join(p, '.git'))) {
+      const st = diffStats(p);
+      arquivos += st.arquivos; adicionadas += st.adicionadas; removidas += st.removidas;
+    }
+  }
+  return { arquivos, adicionadas, removidas };
 }
 
 /** Conta arquivos no diff e linhas alteradas de um repositório (working tree). */
@@ -194,7 +224,7 @@ function rodarFluxo(fluxo, repoDir, trace, homeDir) {
     }
   }
   // No fluxo antigo o diff fica no próprio clone; no novo, nas worktrees do run.
-  const d = fluxo === 'antigo' ? diffStats(repoDir) : diffWorktrees(trace, homeDir);
+  const d = fluxo === 'antigo' ? diffAlvo(repoDir) : diffWorktrees(trace, homeDir);
   return { fluxo, rc, ms, erro, tokensIn, tokensOut, chamadas, ...d };
 }
 
@@ -210,9 +240,14 @@ for (let r = 1; r <= RUNS; r++) {
     // `workspaceRoot` e o `provider` mudam para o clone/deepseek).
     if (CONTRACT && existsSync(CONTRACT)) {
       mkdirSync(path.join(base, '.harness'), { recursive: true });
+      // Caminhos absolutos do alvo (`repos.*.path`) apontam para o IN; no clone
+      // viram os do workspace temporário (mesmo basename do repo).
+      const alvoRoot = path.resolve(path.dirname(CONTRACT), '..');
       const contrato = readFileSync(CONTRACT, 'utf8')
         .replace(/"workspaceRoot"\s*:\s*"[^"]*"/, `"workspaceRoot": ${JSON.stringify(base)}`)
-        .replace(/"provider"\s*:\s*"kiro"/, '"provider": "openai"');
+        .replace(/"provider"\s*:\s*"kiro"/, '"provider": "openai"')
+        .split(alvoRoot)
+        .join(base);
       writeFileSync(path.join(base, '.harness', 'context.json'), contrato);
     }
     // O `ai build code` exige a execução T-1 na memória (criada no fluxo normal
