@@ -13,7 +13,7 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Etapa atual | **ENCERRADA em 31/12/2026 — veredito APROVADA COM RESSALVAS** (`docs/implementation-evidence/FINAL/closure.md`). PHASE-00..06 e FINAL `PASSED`; 134 `tudo ok`; carga da expansão 43/43; jornada e2e ok; **R1 fechada** (6.3 modelo real: S1/S3/S6 com deepseek); 6.4 parcial (simples 2×); **R7 aberta** (Supervisor não instanciado no fluxo de CLI); **R3 fechada** (`CliAgentRuntime` genérico, `agents.cli`, `--runner cli`). |
+| Etapa atual | **ENCERRADA em 31/12/2026 — veredito APROVADA COM RESSALVAS** (`docs/implementation-evidence/FINAL/closure.md`). PHASE-00..06 e FINAL `PASSED`; 134 `tudo ok`; carga da expansão 43/43; jornada e2e ok; **R1 fechada** (6.3 modelo real: S1/S3/S6 com deepseek); 6.4 parcial (simples 2×); **R7 aberta** (Supervisor não instanciado no fluxo de CLI); **R3 fechada** (`CliAgentRuntime` genérico, `agents.cli`, `--runner cli`); **R4/R5 fechadas** (H7 aplicada; repo por tarefa no `run start`). |
 | Próxima etapa candidata | — (evolução concluída) |
 | Commit base do harness | `2906edb` |
 
@@ -43,7 +43,7 @@
 | H4 | Lista do Playwright e hosts do `browser_navigate` | 1A U3 | lista da validação D5 · ajustada | **lista da validação D5** — `read`+`interact` propostas; negar `run_code_unsafe`/`evaluate`/`file_upload`; `browser_navigate` restrito a `localhost`/homologação | 29/12/2026 |
 | H5 | SDK `openai` | 1C passo 2 | remover (só `fetch`) · atualizar a versão maior | **remover (só `fetch`)** — decisão do responsável 29/12/2026 | 29/12/2026 |
 | H6 | Lançador do chat no IN | 1B U7 | recomendado · obrigatório para escrita (a partir de quando) | **recomendado** (não obrigatório) | 29/12/2026 |
-| H7 | Padrões de `agents.limits` | 4 U2 | valores a definir (`maxDepth`, `maxAgents`, `maxParallel`, orçamento) | **`agents.limits` no contrato + defaults D8** (maxDepth 2, maxParallel 3, maxAgentsPerTrace 24, maxAttemptsPerTask 2, budget opcional) — `src/agents/Limits.ts` | 30/12/2026 |
+| H7 | Padrões de `agents.limits` | 4 U2 | valores a definir (`maxDepth`, `maxAgents`, `maxParallel`, orçamento) | **`agents.limits` no contrato + defaults D8** (maxDepth 2, maxParallel 3, maxAgentsPerTrace 24, maxAttemptsPerTask 2, budget opcional) — `src/agents/Limits.ts`; **aplicado no `ai run start` em 31/12** (R4) | 30/12/2026 |
 | H8 | Relatório de cobertura | 0 U5 | `c8` devDependency · script próprio | **`c8` devDependency** (alternativa A) | 29/12/2026 |
 | H9 | Demandas reais e anonimização | 0 U7, FINAL | lista de 6 demandas · adiar para a FINAL | **benchmark real autorizado** ("eu autoriso, pode seguir em ordem com a indicacao") — 30/12/2026 | 30/12/2026 |
 | H10 | Agentes do chat sem `shell` já | 1A U9 | lista sugerida na validação D12 · ajustada | **lista da validação D12** — só-leitura sem teste: `adr-reviewer`, `architecture-reviewer`, `estimation-analyst`, `risk-analyst`, `context-gatherer` | 29/12/2026 |
@@ -157,6 +157,7 @@
 | 31/12/2026 | FINAL (R1 — teste completo + 2 fixes) | deepseek com prompt cheio: **S1** (6 tool calls), **S3** (5/5 done, `--parallel 2`, allFinal, 29 req, 160 255 in), **S6** (blocked a2; done não reexecuta); **fix** `McpManager.start()` (tools nativas sem MCP) e `stripToolArtifacts` (DSML órfão) + checks | **R1 fechada**; R7 aberta (Supervisor não instanciado no CLI) | `docs/implementation-evidence/FINAL/expansion-validation/r1-real-model-complete.md` |
 | 31/12/2026 | FINAL (R2 — multi-repo) | repo por tarefa no plano (cabeçalho de seção) + driver `--repos/--bases`; overhead 0 token: média 19,9 s/10 arq/10 cham, complexa 42,8 s/13 arq/13 cham; real da média em andamento | 134 `tudo ok` (check ok); 71356/70154 parseiam repo por tarefa | `docs/implementation-evidence/FINAL/benchmark/multi-repo-e-overhead.md` |
 | 31/12/2026 | FINAL (R3 — CliAgentRuntime genérico) | T-SBX-03 **descartado** (teste do SSO do kiro-cli no bwrap — provedor específico, contraria a genericidade §8 da arquitetura); `CliAgentRuntime` lê `agents.cli` do contrato + `--runner cli` (`--runner cline` segue alias); `parseClineJsonl`; schema `agents.cli`; docs | `check-agent-runtimes` 12 ok + mutação; smoke `run step --runner cli` e `build code --runner cli` ok | `docs/implementation-evidence/FINAL/expansion-validation/r3-cli-agent-runtime.md` |
+| 31/12/2026 | FINAL (R4/R5) | **H7 aplicada**: `ai run start` lê `agents.limits` (maxAttempts no grafo; maxParallel = teto padrão sem `--parallel`; limites no `run.json`); **repo por tarefa** no `planToGraphRepos` do `run start` | `check-run-cli` +3 asserts; mutações reprovam; 134+ `tudo ok` | `docs/implementation-evidence/FINAL/expansion-validation/r4-r5-limits-and-repos.md` |
 
 ## 5. Gates aprovados
 

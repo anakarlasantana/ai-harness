@@ -24,12 +24,19 @@ Suíte: **134 `tudo ok`**, 0 falha (`npm run check`); `check:mutation` 8/8;
 | # | Ressalva | Diagnóstico | Como fechar |
 | :--- | :--- | :--- | :--- |
 | R2 | **6.4 parcial** — simples 2× medido; **média/complexa: overhead medido (fake-cline, 0 token)**, real (tokens) não | simples: equivalência de diff; novo ~3,5× latência e ~5× tokens in. Multi-repo **implementado** (repo por tarefa no plano + driver `--repos/--bases`); overhead 0 token: **média 70154** novo 19,9 s / 10 arq / 10 chamadas (antigo 0,7 s / 1 chamada), **complexa 71356** novo 42,8 s / 13 arq / 13 chamadas (antigo 1,5 s / 1). Real (deepseek) da média/complexa em andamento (`benchmark/multi-repo-e-overhead.md`) | rodar o real 2×/fluxo (média em andamento), depois complexa |
-| R4 | **H7** (limites de `agents.limits`) sem resposta formal | defaults D8 adotados: `maxDepth 2`, `maxParallel 3`, `maxAgentsPerTrace 24`, `maxAttemptsPerTask 2` (`src/agents/Limits.ts`) | formalizar a resposta em H7 |
-| R5 | **`ai run` × `tasks.md` do IN** (residual #10) | com `Repo:` no plano funciona (`6743534`); plano sem `Repo:` ainda depende de `repos` declarado | declarar `repos` por tarefa no plano |
 | R6 | Amostra do 6.4 = 1 demanda × 1 classe; tokens reais só na simples | `usage` do Cline lido no `run_result` (não estimado) | rodar média/complexa (R2) |
 
 ### Fechada depois do encerramento (31/12/2026)
 
+- **R4 — H7 (`agents.limits`)**: ✅ **fechada** — H7 respondida (defaults **D8** +
+  override no contrato) e **aplicada no fluxo**: `ai run start` lê `agents.limits`
+  (`limitsOf`) — `maxAttemptsPerTask` vira `maxAttempts` do grafo, `maxParallel` é o
+  teto padrão do TaskRunner quando `--parallel` não é dado, e os limites vão para o
+  `run.json`. (`src/agents/Limits.ts`; `check-run-cli` +2 asserts; mutação.)
+- **R5 — `ai run` × `tasks.md` do IN**: ✅ **fechada** — o repo por tarefa vem do
+  cabeçalho de seção (`PlanTask.repo` → `planToGraph` → `task.repos`) e o
+  `planToGraphRepos` do `run start` passa a usá-lo (antes: escopo/declarados).
+  (`check-run-cli` +1 assert; mutação.)
 - **R3 — `CliAgentRuntime`**: ✅ **fechada** — o T-SBX-03 (SSO do `kiro-cli` no bwrap)
   foi **descartado** (teste de um provedor específico; o harness é genérico —
   `docs/arquitetura.md` §8). O runtime virou **`CliAgentRuntime` genérico**: executa o

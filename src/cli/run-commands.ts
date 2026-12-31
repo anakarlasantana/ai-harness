@@ -15,6 +15,7 @@ import { TaskStore, runDir } from '../runtime/TaskStore.js';
 import { WorkspaceManager } from '../runtime/WorkspaceManager.js';
 import { CheckpointManager } from '../runtime/CheckpointManager.js';
 import { triage } from '../agents/Triage.js';
+import { limitsOf } from '../agents/Limits.js';
 import { orientationFor } from '../context/AgentOrientation.js';
 import { evaluatePlanRisk } from '../spec/TaskPlan.js';
 import fs, { readdirSync, existsSync, writeFileSync } from 'node:fs';
@@ -59,7 +60,7 @@ export function registerRunCommands(program: Command): void {
     .argument('<trace>', 'identificador do run')
     .argument('[spec]', 'id da spec com tarefas.md/tasks.md')
     .option('--supervisor <modo>', 'auto|off (decide pela Triagem determinística)', 'off')
-    .option('--parallel <n>', 'teto de concorrência do TaskRunner (PHASE-05; default 1)')
+    .option('--parallel <n>', 'teto de concorrência do TaskRunner (PHASE-05; default: agents.limits.maxParallel)')
     .option('--json', 'saída em JSON')
     .action((trace: string, spec: string | undefined, opts: { json?: boolean; supervisor?: string; parallel?: string }) => {
       const cwd = process.cwd();
@@ -76,14 +77,18 @@ export function registerRunCommands(program: Command): void {
         process.exitCode = 1;
         return;
       }
-      const declaredReposCfg = Object.keys((LocalContextLoader.load(cwd).config as { repos?: Record<string, unknown> }).repos ?? {});
-      const graph = planToGraph(plano, trace, { declaredRepos: declaredReposCfg } as never);
+      const localCfg = LocalContextLoader.load(cwd).config;
+      const declaredReposCfg = Object.keys((localCfg as { repos?: Record<string, unknown> }).repos ?? {});
+      // H7 (R4): `agents.limits` do contrato (defaults D8) vale para a execução —
+      // `maxAttemptsPerTask` no grafo e `maxParallel` como teto padrão do TaskRunner.
+      const limits = limitsOf(localCfg);
+      const graph = planToGraph(plano, trace, { declaredRepos: declaredReposCfg, maxAttempts: limits.maxAttemptsPerTask } as never);
       const store = new TaskStore(targetOf(cwd), trace);
       const fp = store.save(graph);
       // PHASE-04 U8: `--supervisor auto|off` — a Triagem determinística decide
       // se o Supervisor é usado. O padrão é `off` até o gate (spec 3.9).
       const risco = evaluatePlanRisk(plano);
-      const reposPlano = planToGraphRepos(plano.tarefas.map((t) => t.escopo), declaredReposCfg);
+      const reposPlano = planToGraphRepos(plano.tarefas, declaredReposCfg);
       const cls = triage({
         prompt: specId,
         hasApprovedPlan: true,
@@ -94,15 +99,26 @@ export function registerRunCommands(program: Command): void {
       const supervisor = opts.supervisor === 'auto' ? cls === 'complex' : false;
       // branch de integração em cada repositório (raiz .git ou repos filhos)
       const wm = new WorkspaceManager(targetOf(cwd), trace);
-      const repos = planToGraphRepos(plano.tarefas.map((t) => t.escopo), declaredReposCfg);
+      const repos = planToGraphRepos(plano.tarefas, declaredReposCfg);
       for (const r of repos) {
         const repoDir = path.join(cwd, r);
         if (existsSync(path.join(repoDir, '.git'))) wm.createIntegrationBranch(repoDir);
       }
       // PHASE-05 (Parte 5): `--parallel <n>` grava o teto de concorrência do
-      // TaskRunner no run (`run.json`), sem mudar o grafo. Default 1 (sequencial).
-      const parallel = Math.max(1, Math.floor(Number(opts.parallel ?? 1)) || 1);
-      writeFileSync(path.join(path.dirname(fp), 'run.json'), JSON.stringify({ trace, maxParallel: parallel, supervisor, triage: cls }, null, 2));
+      // TaskRunner no run (`run.json`), sem mudar o grafo. Sem a flag vale
+      // `agents.limits.maxParallel` do contrato (D8: 3; `1` = sequencial).
+      const parallel = opts.parallel !== undefined ? Math.max(1, Math.floor(Number(opts.parallel)) || 1) : limits.maxParallel;
+      writeFileSync(
+        path.join(path.dirname(fp), 'run.json'),
+        JSON.stringify(
+          {
+            trace, maxParallel: parallel, supervisor, triage: cls,
+            limits: { maxDepth: limits.maxDepth, maxAgentsPerTrace: limits.maxAgentsPerTrace, maxAttemptsPerTask: limits.maxAttemptsPerTask },
+          },
+          null,
+          2,
+        ),
+      );
       if (opts.json) process.stdout.write(JSON.stringify({ trace, tasks: graph.all().length, graph: fp, triage: cls, supervisor, maxParallel: parallel }) + '\n');
       else log.ok(`run ${trace}: ${graph.all().length} tarefa(s); grafo em ${fp} (triagem=${cls}, supervisor=${supervisor ? 'on' : 'off'}, parallel=${parallel})`);
     });
@@ -332,19 +348,26 @@ export function registerRunCommands(program: Command): void {
 }
 
 /**
- * Repos do plano. Primeiro segmento dos escopos — MAS só quando ele é um repo
- * declarado no contrato (`repos` do alvo). O tasks.md do IN usa caminho
- * relativo ao repo (`src/views/...`), sem prefixo; nesse caso os repos vêm do
- * contrato (declarados) e não do primeiro segmento (que seria `src`).
+ * Repos do plano. A tarefa que declara repo (cabeçalho de seção do tasks.md —
+ * `## Backend — … repo \`sin.backend\``, formato do IN) manda. Sem repo na
+ * tarefa, vale o primeiro segmento do escopo quando ele é um repo declarado no
+ * contrato; e, se nada casar, os repos declarados (formato IN de caminho
+ * relativo `src/views/...`, sem prefixo).
  */
-function planToGraphRepos(escopos: string[][], declaredRepos?: string[]): string[] {
+function planToGraphRepos(tarefas: Array<{ escopo: string[]; repo?: string }>, declaredRepos?: string[]): string[] {
   const declarados = new Set(declaredRepos ?? []);
   const out = new Set<string>();
-  for (const e of escopos) for (const p of e) {
-    const seg = p.split('/')[0];
-    if (seg && !seg.includes('*') && (declarados.size === 0 || declarados.has(seg))) out.add(seg);
+  for (const t of tarefas) {
+    if (t.repo) {
+      out.add(t.repo);
+      continue;
+    }
+    for (const p of t.escopo) {
+      const seg = p.split('/')[0];
+      if (seg && !seg.includes('*') && (declarados.size === 0 || declarados.has(seg))) out.add(seg);
+    }
   }
-  // nenhum escopo começa por repo declarado → os repos são os declarados (formato IN).
+  // nenhum repo identificado → os repos são os declarados (formato IN).
   if (out.size === 0 && declarados.size > 0) for (const d of declarados) out.add(d);
   return [...out];
 }

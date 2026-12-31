@@ -48,7 +48,7 @@
 - O "antes" da matriz de segurança é o relatório de auditoria (`2906edb`), não uma
   reexecução contra worktree de `2906edb`.
 - Amostra sintética (latência de 5 ms) não representa custo real.
-- H7 (valores padrão de `agents.limits`) não respondida; limites usados são de fixture.
+- H7 respondida (defaults D8 + override no contrato) e **aplicada** em `ai run start` (`maxParallel` padrão do TaskRunner, `maxAttemptsPerTask` no grafo, limites no `run.json`).
 
 ## Critério 6.5 (para o veredito)
 
