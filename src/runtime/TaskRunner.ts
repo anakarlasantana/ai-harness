@@ -141,6 +141,16 @@ export class TaskRunner {
     });
 
     if (ver.ok && result.status === 'completed') {
+      // "comprovar a conclusão" (SUP-10/11): o critério só é comprovado com
+      // registro — o Consolidator lê `task.evidence`. Sem isso o relatório
+      // consolidado saía sem evidência por tarefa.
+      const evidence = (task.evidence ??= []);
+      evidence.push({
+        kind: 'diff',
+        ref: (ver.filesChanged ?? []).join(', ') || 'verificador ok (sem diff)',
+        ok: true,
+        at: new Date().toISOString(),
+      });
       graph.transition(taskId, 'done');
       this.deps.store?.save(graph);
     } else if (task.attempts < task.maxAttempts) {

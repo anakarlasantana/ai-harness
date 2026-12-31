@@ -188,6 +188,21 @@ export function registerRunCommands(program: Command): void {
         },
       });
       const sum = await runner.run();
+      // PHASE-04 U7 (SUP-10/11) — "comprovar a conclusão": relatório consolidado
+      // por tarefa (critério → evidência → arquivos → agente), gravado no run.
+      // O `allFinal` só é true quando TODAS as tarefas terminaram `done`/`integrated`.
+      try {
+        const { consolidate } = await import('../agents/Consolidator.js');
+        const relatorio = consolidate(trace, g.all());
+        writeFileSync(path.join(path.dirname(runJsonPath), 'consolidated.json'), JSON.stringify(relatorio, null, 2));
+        log.info(
+          `consolidado: ${relatorio.tasks.length} tarefa(s) · allFinal=${relatorio.allFinal} → ` +
+            path.join(path.dirname(runJsonPath), 'consolidated.json'),
+        );
+      } catch (err) {
+        // relatório é observabilidade; nunca derruba o step
+        log.warn(`consolidado não foi gerado: ${err instanceof Error ? err.message : String(err)}`);
+      }
       if (opts.json) process.stdout.write(JSON.stringify({ trace, maxParallel, ...sum }) + '\n');
       else log.ok(`run ${trace}: step ok (done=${sum.done.length} blocked=${sum.blocked.length} pending=${sum.pending.length})`);
     });

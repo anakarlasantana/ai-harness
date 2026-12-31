@@ -150,6 +150,7 @@
 | 30/12/2026 | FINAL (6.4 — Opção A) | `--runner cline` no `ai build code/simplify` (`runStage`); ClineCliRuntime lê `usage`/`durationMs`; `check:runner-cline`; driver `bench-real-64.mjs` | check-runner-cline 8 ok; mutante reprova; 1ª medição em `real-simples.md` | `docs/implementation-evidence/FINAL/runner-cline/` |
 | 30/12/2026 | FINAL (6.4 — medição com base) | driver `--base a99163d70` (pai do merge 71354); antigo × novo, IN intacto | antigo 353 s / 3 arq / +92-15; novo 2149 s / 3 arq / +133-7 | `docs/implementation-evidence/FINAL/benchmark/real-simples-base.md` |
 | 31/12/2026 | FINAL (6.4 — parcial: simples 2×) | 2 execuções por fluxo (71354, base `a99163d70`, Cline+deepseek); tokens reais do `usage` | equivalência de diff (2 arq nos dois); novo ~3,5× latência e ~5× tokens in (antigo 333 s/9,3 M·in; novo 1153 s/51,0 M·in) | `docs/implementation-evidence/FINAL/benchmark/real-simples-2x.md` |
+| 31/12/2026 | FINAL (carga da expansão P1+P2) | `validate:expansion` (checks de propósito fases 2–6 + transversais); `check-agentic-journey` (loop e2e via CLI, cline falso); TaskRunner grava `evidence`; `ai run step` grava `consolidated.json` | check-agentic-journey 13 ok; mutante reprova; 134 `tudo ok` | `docs/implementation-evidence/FINAL/expansion-validation/` |
 
 ## 5. Gates aprovados
 
