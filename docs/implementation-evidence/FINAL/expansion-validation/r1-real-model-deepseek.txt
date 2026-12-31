@@ -1,0 +1,88 @@
+⚠ --sem-spec: gate G1 não verificado (manutenção declarada).
+› Stage "code" · task "T-1" · provider "openai" · model "deepseek-flash"
+⚠ ContextAssembler: falha ao ler agente agents/developer/test-engineer.json: ENOENT: no such file or directory, open '/tmp/min-tpl/agents/developer/test-engineer.json'
+⚠ ContextAssembler: falha ao ler agente agents/developer/code-reviewer.json: ENOENT: no such file or directory, open '/tmp/min-tpl/agents/developer/code-reviewer.json'
+
+```js
+// src/soma.js
+export function soma(a, b) {
+  return a + b;
+}
+
+export default soma;
+```
+
+Para validar (sem varredura total):
+
+```bash
+cd /tmp/r1/ws && node --input-type=module -e "import('./src/soma.js').then(m => console.log(m.soma(2, 3)))"
+# 5
+```
+
+--- Relatórios dos especialistas ---
+### test-engineer
+Não tenho ferramentas de escrita de arquivo disponíveis nesta sessão, então segue o conteúdo para criar `src/soma.js` em `/tmp/r1/ws`:
+
+```js
+// src/soma.js
+export function soma(a, b) {
+  if (typeof a !== 'number' || typeof b !== 'number') {
+    throw new TypeError('soma(a, b): ambos os argumentos devem ser números');
+  }
+  return a + b;
+}
+
+export default soma;
+```
+
+Se o projeto for CommonJS em vez de ESM, use:
+
+```js
+// src/soma.js
+function soma(a, b) {
+  if (typeof a !== 'number' || typeof b !== 'number') {
+    throw new TypeError('soma(a, b): ambos os argumentos devem ser números');
+  }
+  return a + b;
+}
+
+module.exports = { soma };
+module.exports.default = soma;
+```
+
+Observações:
+- Stack não identificada (sem `package.json`), então não deu para decidir automaticamente entre ESM e CJS — escolha conforme o restante do projeto.
+- A validação de tipos é opcional; se quiser o comportamento puro, reduza a `return a + b;`.
+
+### code-reviewer
+**`src/soma.js`**
+
+```js
+function soma(a, b) {
+  if (typeof a !== 'number' || typeof b !== 'number' || Number.isNaN(a) || Number.isNaN(b)) {
+    throw new TypeError('soma(a, b) espera dois números');
+  }
+  return a + b;
+}
+
+module.exports = soma;
+module.exports.soma = soma;
+module.exports.default = soma;
+```
+
+Uso:
+```js
+const soma = require('./src/soma');        // soma(2, 3) === 5
+const { soma: s } = require('./src/soma'); // s(2, 3) === 5
+```
+
+Se o projeto for ESM (`"type": "module"` ou `import`), troque as três últimas linhas por:
+
+```js
+export { soma };
+export default soma;
+```
+
+Me diga a stack (Node/ESM, TS, Jest/Vitest) que eu ajusto exports e adiciono `src/soma.test.js`.
+
+✓ Concluído: stage=code iterações=1 toolCalls=0

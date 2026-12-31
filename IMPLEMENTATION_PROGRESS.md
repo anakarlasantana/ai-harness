@@ -13,7 +13,7 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Etapa atual | **ENCERRADA em 31/12/2026 — veredito APROVADA COM RESSALVAS** (ressalvas explícitas e diagnosticadas em `docs/implementation-evidence/FINAL/closure.md`). PHASE-00..06 e FINAL `PASSED`; 134 `tudo ok`; carga da expansão (`validate:expansion`) e jornada e2e (`check-agentic-journey`) ok; 6.4 parcial (classe simples 2×), 6.3 com modelo real não medido. |
+| Etapa atual | **ENCERRADA em 31/12/2026 — veredito APROVADA COM RESSALVAS** (ressalvas explícitas e diagnosticadas em `docs/implementation-evidence/FINAL/closure.md`). PHASE-00..06 e FINAL `PASSED`; 134 `tudo ok`; carga da expansão (`validate:expansion`) e jornada e2e (`check-agentic-journey`) ok; 6.4 parcial (classe simples 2×), 6.3 com modelo real **medido com prompt reduzido** (deepseek: 3 chamadas / ~6,8 s; S3/S6 com o Supervisor decidindo não medidos). |
 | Próxima etapa candidata | — (evolução concluída) |
 | Commit base do harness | `2906edb` |
 
@@ -153,6 +153,7 @@
 | 31/12/2026 | FINAL (carga da expansão P1+P2) | `validate:expansion` (checks de propósito fases 2–6 + transversais); `check-agentic-journey` (loop e2e via CLI, cline falso); TaskRunner grava `evidence`; `ai run step` grava `consolidated.json` | check-agentic-journey 13 ok; mutante reprova; 134 `tudo ok` | `docs/implementation-evidence/FINAL/expansion-validation/` |
 | 31/12/2026 | FINAL (P3-A/P4-A) | `--fake-cline` no driver do 6.4 (overhead sem modelo: antigo ~9 s/1 chamada; novo ~3,4 s/4 chamadas; 0 token); `HARNESS_PROVIDER_TIMEOUT_MS` (env do timeout do provedor) | 6.3 com modelo real local (Ollama) **não concluiu** (>10 min, prompt 28k chars, CPU); média/complexa exigem driver multi-repo | `docs/implementation-evidence/FINAL/expansion-validation/local-model-and-overhead.md` |
 | 31/12/2026 | FINAL (encerramento) | `closure.md`; doc de onboarding §3.1 (`security.*`); final-report e progress atualizados | ressalvas R1–R6 explícitas; 134 `tudo ok` | `docs/implementation-evidence/FINAL/closure.md` |
+| 31/12/2026 | FINAL (R1 — 6.3 modelo real) | disparo com **prompt reduzido** (`--templates` mínimo: 28 425 → 1 082 chars) e **deepseek**: 3 chamadas / ~6,8 s / 1 iteração / `toolCalls=0`; veredito e ajustes registrados | deepseek respondeu e o stage concluiu; S3/S6 com Supervisor decidindo seguem não medidos | `docs/implementation-evidence/FINAL/expansion-validation/r1-real-model-deepseek.md` |
 
 ## 5. Gates aprovados
 

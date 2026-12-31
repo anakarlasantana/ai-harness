@@ -15,5 +15,12 @@ Cenários determinísticos com `FakeProvider`/executor injetado (o que roda no `
 | Comprovar a conclusão | Todos | `check-consolidator` (SUP-10/11; relatório por tarefa) | ✅ |
 
 ## Observação honesta
-Os cenários rodam com provider/executor injetado (determinístico). A execução com
-modelo real (custo) não foi rodada nesta validação — ver `final-report.md` (Hipótese).
+Os cenários rodam com provider/executor injetado (determinístico).
+
+**Modelo real (31/12/2026) — parcial**: com `--templates` mínimo (prompt do `code`
+caiu de 28 425 para 1 082 chars), o **deepseek** respondeu o código em 3 chamadas
+(~6,8 s, 1 iteração, `toolCalls=0`) e o stage concluiu — ver
+`expansion-validation/r1-real-model-deepseek.md`. O que **não** foi medido: os
+cenários S3/S6 com o Supervisor decidindo com modelo real (as decisões do Supervisor
+são módulos determinísticos; o modelo entra na execução das etapas) e a escrita de
+arquivo pelo plano interno (`toolCalls=0`: quem escreve é o chat / `--runner cline`).
