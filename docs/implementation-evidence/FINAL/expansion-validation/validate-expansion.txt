@@ -1,0 +1,51 @@
+
+> ai-harness@0.1.0 validate:expansion
+> node scripts/validate-expansion.mjs
+
+
+=== Carga de testes — propósito da EXPANSÃO (PHASE-02 .. PHASE-06) ===
+  ok   build
+  ok   typecheck
+  ok   check-tool-registry
+  ok   check-tool-router
+  ok   check-tool-permission
+  ok   check-arg-validator
+  ok   check-tool-executor
+  ok   check-content-trust
+  ok   check-tool-runtime
+  ok   check-tool-discovery
+  ok   check-legacy-flags
+  ok   check-task-graph
+  ok   check-task-store
+  ok   check-plan-to-graph
+  ok   check-workspace-manager
+  ok   check-provider-signal-usage
+  ok   check-verification-engine
+  ok   check-task-runner
+  ok   check-run-cli
+  ok   check-checkpoint-manager
+  ok   check-agent-orientation
+  ok   check-agent-registry
+  ok   check-agent-manager
+  ok   check-agents-limits
+  ok   check-triage
+  ok   check-grant-descriptor
+  ok   check-supervisor
+  ok   check-consolidator
+  ok   check-agent-runtimes
+  ok   check-task-runner-parallel
+  ok   check-scope-overlap
+  ok   check-integration-manager
+  ok   check-parallel-rollback
+  ok   check-model-router
+  ok   check-budget-pool
+  ok   check-history-compactor
+  ok   check-tool-discovery-ondemand
+  ok   check-orchestrator-wiring
+  ok   check-runner-cline
+  ok   check-security-bypass
+  ok   check-coverage-ratchet
+  ok   check-mutation
+  ok   npm run check (completo)
+
+43/43 ok · 0 falha(s)

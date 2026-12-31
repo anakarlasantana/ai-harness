@@ -1,6 +1,7 @@
 # Relatório final — FINAL-VALIDATION
 
-> Veredito: **APROVADA COM RESSALVAS** — critério 6.5 (o benchmark real 6.4 não foi medido).
+> Veredito: **APROVADA COM RESSALVAS** — encerrada em 31/12/2026 com ressalvas explícitas e
+> diagnosticadas (ver `closure.md`). Critério 6.5: 6.4 parcial + 6.3 com modelo real não medido.
 
 ## Medido
 
@@ -8,7 +9,11 @@
 | :--- | :--- | :--- |
 | Typecheck | EXIT 0 | `npm run typecheck` (30/12/2026) |
 | Build | EXIT 0 | `npm run build` |
-| Suíte | **129 `tudo ok`, 0 FALHOU** | `npm run check` (`PHASE-06/final-check-output.txt`) |
+| Suíte | **134 `tudo ok`, 0 FALHOU** | `npm run check` (31/12/2026) |
+| Carga da expansão (fases 2–6) | veredito consolidado | `npm run validate:expansion` (`expansion-validation/validate-expansion.txt`) |
+| Jornada e2e do loop agentic | 13 ok (determinístico, 0 token) | `check-agentic-journey` (`expansion-validation/notes.md`) |
+| 6.4 parcial (classe simples, 2×) | equivalência de diff; novo ~3,5× latência e ~5× tokens in | `benchmark/real-simples-2x.md` |
+| Overhead sem modelo (`--fake-cline`) | antigo ~9,0 s/1 chamada × novo ~3,4 s/4 chamadas; 0 token | `expansion-validation/local-model-and-overhead.md` |
 | Segurança (contorno) | tudo ok (20 barreiras + SEC-PAR) | `npm run check:security-bypass` (`security-bypass.txt`) |
 | Cobertura | catraca ok (11 módulos sem regressão) | `coverage:ratchet` (`coverage-ratchet.txt`) |
 | Dependências | `npm audit --omit=dev` total=0 | `PHASE-01C` |
@@ -27,7 +32,9 @@
   antigo 333 s / +72-6 / 1 chamada / 9,3 M in; novo 1153 s / +72-6 / 6 chamadas /
   51,0 M in (run 1) — mesmo diff, piora ~3,5× em latência e ~5× em tokens in.
   O resto do benchmark real segue `não medido`.
-- Execução com **modelo real** no Supervisor (custo) — não rodada.
+- Execução com **modelo real** no Supervisor (custo) — não rodada. Tentativa sem custo com
+  **Ollama local** (`qwen3:1.7b`) não concluiu a 1ª chamada (>10 min; prompt de 28 425
+  chars + fan-out; CPU/GPU compartilhada) — ver `expansion-validation/local-model-and-overhead.md`.
 - Provedores externos (Kiro/OpenAI/Claude reais) — checados com fakes; uma execução real
   curta não foi rodada.
 - `ai ops umbrella check` / `ai ops doctor` no IN — não reexecutados nesta rodada.
@@ -64,5 +71,5 @@ com evidência.
 | :--- | :--- |
 | Veredito | **APROVADA COM RESSALVAS** |
 | Responsável | Ana Karla Santana |
-| Data | 30/12/2026 |
-| Comentário | Autorizado no chat ("eu autoriso, pode seguir em ordem com a indicacao"; "resolva as pendencias e finalize por completo"). 6.1/6.2 completos (131 `tudo ok`, mutation ok, security-bypass ok, coverage ok), 6.3 determinístico, 6.4 benchmark real não medido (H9 autorizada, sem seleção de demandas); veredito APROVADA COM RESSALVAS pela spec 6.5. |
+| Data | 31/12/2026 |
+| Comentário | **Encerrada com ressalvas explícitas e diagnosticadas** (31/12/2026): 6.1/6.2 ok (134 `tudo ok`, mutation 8/8, security-bypass, coverage), 6.3 determinístico; 6.4 **parcial** (classe simples 2×: equivalência de diff, piora ~3,5× latência e ~5× tokens no novo; média/complexa exigem driver multi-repo); 6.3 com modelo real não medido (Ollama local não concluiu; deepseek tem custo). Ressalvas detalhadas em `closure.md`. |

@@ -87,6 +87,26 @@ O `ai` CLI lê o `.env` da **raiz do repo** (`ai-harness/dist/config/env.js: loa
 O `.env` do app e o do harness podem ser o mesmo arquivo — as chaves são distintas.
 Nunca commite o `.env` (o `.gitignore` do projeto já o ignora).
 
+## 3.1 Segurança do alvo (`security.*`) — expansão agentic
+
+O harness **nega por padrão** (deny-by-default): sem estes campos, comando fora da
+whitelist é recusado, servidor MCP não declarado não é chamado e o subprocesso não
+herda o ambiente inteiro. Todos são opcionais; o bloco `security` é validado com
+`.strict()` (campo desconhecido é erro).
+
+| Campo | O que declara |
+| :--- | :--- |
+| `security.commands` | comandos que o `execSafe` pode rodar, por id — `{ "test": { "argv": ["npx","vitest","run"] } }` (`{files}` é expandido) |
+| `security.credentials` | credencial por consumidor — `{ "mcp:azure-devops": ["AZURE_DEVOPS_PAT"] }`; só isso chega ao filho |
+| `security.baseEnv` | ambiente mínimo herdado (nomes de variáveis; sufixo `?` = opcional); default `BASE_ENV_DEFAULT` |
+| `security.trustedBinaries` | binários confiáveis por perfil — `{ "kiro": ["~/.local/bin/kiro-cli"] }` |
+| `security.failMode` | por classe crítica (`remote-write`, `destructive`, `exec`, `read`): `closed` (bloqueia) ou `open` |
+| `security.sandbox` | `{ "mode": "enforce" \| "warn" \| "none", "chat": "required" \| "recommended" }` — o `bwrap` nos `spawn` e o lançador `ai ops chat-sandbox` |
+
+MCP é **deny-by-default**: só existe o servidor declarado em `mcpServers` e a ferramenta
+listada em `mcpTools` da etapa (whitelist por etapa; etapa sem lista = nenhuma).
+Aprovar spec/plano é **TTY** — agente não aprova (`HARNESS_AGENT`, `CI` são recusados).
+
 ## 4. A regra do guarda-chuva + o hook de sessão (gerados)
 
 ```bash

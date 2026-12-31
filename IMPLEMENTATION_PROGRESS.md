@@ -13,7 +13,7 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Etapa atual | PHASE-01A..PHASE-05-06 `PASSED`. FINAL-VALIDATION `PASSED` — veredito **APROVADA COM RESSALVAS** (6.4 benchmark real **parcial**: classe simples 2× medido; média/complexa não medidos). Evolução agentic concluída. |
+| Etapa atual | **ENCERRADA em 31/12/2026 — veredito APROVADA COM RESSALVAS** (ressalvas explícitas e diagnosticadas em `docs/implementation-evidence/FINAL/closure.md`). PHASE-00..06 e FINAL `PASSED`; 134 `tudo ok`; carga da expansão (`validate:expansion`) e jornada e2e (`check-agentic-journey`) ok; 6.4 parcial (classe simples 2×), 6.3 com modelo real não medido. |
 | Próxima etapa candidata | — (evolução concluída) |
 | Commit base do harness | `2906edb` |
 
@@ -152,6 +152,7 @@
 | 31/12/2026 | FINAL (6.4 — parcial: simples 2×) | 2 execuções por fluxo (71354, base `a99163d70`, Cline+deepseek); tokens reais do `usage` | equivalência de diff (2 arq nos dois); novo ~3,5× latência e ~5× tokens in (antigo 333 s/9,3 M·in; novo 1153 s/51,0 M·in) | `docs/implementation-evidence/FINAL/benchmark/real-simples-2x.md` |
 | 31/12/2026 | FINAL (carga da expansão P1+P2) | `validate:expansion` (checks de propósito fases 2–6 + transversais); `check-agentic-journey` (loop e2e via CLI, cline falso); TaskRunner grava `evidence`; `ai run step` grava `consolidated.json` | check-agentic-journey 13 ok; mutante reprova; 134 `tudo ok` | `docs/implementation-evidence/FINAL/expansion-validation/` |
 | 31/12/2026 | FINAL (P3-A/P4-A) | `--fake-cline` no driver do 6.4 (overhead sem modelo: antigo ~9 s/1 chamada; novo ~3,4 s/4 chamadas; 0 token); `HARNESS_PROVIDER_TIMEOUT_MS` (env do timeout do provedor) | 6.3 com modelo real local (Ollama) **não concluiu** (>10 min, prompt 28k chars, CPU); média/complexa exigem driver multi-repo | `docs/implementation-evidence/FINAL/expansion-validation/local-model-and-overhead.md` |
+| 31/12/2026 | FINAL (encerramento) | `closure.md`; doc de onboarding §3.1 (`security.*`); final-report e progress atualizados | ressalvas R1–R6 explícitas; 134 `tudo ok` | `docs/implementation-evidence/FINAL/closure.md` |
 
 ## 5. Gates aprovados
 
@@ -166,7 +167,7 @@
 | PHASE-04 | **PASSED** | Ana Karla Santana | 30/12/2026 | aprovada no chat; U1–U9; 8 critérios; 121 `tudo ok`; H7 NÃO RESPONDIDA (limites de fixture); CliAgentRuntime não entregue (T-SBX-03) | `docs/implementation-evidence/PHASE-04/gate.md` |
 | PHASE-05 (Parte 5) | **PASSED** | Ana Karla Santana | 30/12/2026 | aprovada no chat; U1–U4; PAR-01..03; pendência SEC-PAR | `docs/implementation-evidence/PHASE-05/gate-part5.md` |
 | PHASE-06 (Parte 6) | **PASSED** | Ana Karla Santana | 30/12/2026 | aprovada no chat; U5–U9; MR/BUD/OPT; pendências registradas | `docs/implementation-evidence/PHASE-06/gate-part6.md` |
-| FINAL | **PASSED** | Ana Karla Santana | 30/12/2026 | veredito **APROVADA COM RESSALVAS**: 6.1/6.2/6.3 ok; 6.4 benchmark real não medido | `docs/implementation-evidence/FINAL/final-report.md` |
+| FINAL | **PASSED** | Ana Karla Santana | 31/12/2026 | veredito **APROVADA COM RESSALVAS — encerrada com ressalvas explícitas e diagnosticadas**: 6.1/6.2/6.3 ok (134 `tudo ok`); 6.4 parcial (classe simples 2×); 6.3 com modelo real não medido — ver `closure.md` R1–R6 | `docs/implementation-evidence/FINAL/final-report.md` |
 
 ## 6. Testes por etapa
 
@@ -201,5 +202,5 @@
 | :--- | :--- | :--- | :--- | :--- |
 | 29/12/2026 | PHASE-01A / 01C | O passo 1 de dependências (`cross-spawn`, `hono`, SDK MCP) foi colocado na 1A, conforme a validação D6, em vez de na 1C, como sugeriu o pedido | Corrige a vulnerabilidade crítica mais cedo, sem troca de versão maior | **confirmado pelo responsável em 29/12/2026**: fica na 1A; proibido antecipar na Fase 0 |
 | 29/12/2026 | PHASE-01A U9 | Gap de paridade de provedor: a U9 (H10, revisor sem shell) foi aplicada só no Kiro; o Cline ficou com `bash` nas etapas de revisão (o escopo da spec citava "ClineAgentSync (equivalente)") | Paridade Kiro↔Cline exigida (PHASE-02 crit. 6; PHASE-01A U9) | **corrigido** (commit `9134239`): ClineAgentSync sem `bash` em qa/review/debug/webperf/audit + check; Claude não gera agentes com shell (não se aplica) |
-| 29/12/2026 | (documentação de adoção) | PENDENTE até o fim da implementação: atualizar `docs/como-configurar-um-repositorio.md` com o checklist de "ligar o novo harness nos repositórios" (security.sandbox/commands/credentials/trustedBinaries/failMode; negação por padrão do MCP; `ai ops cline sync-agents --emit` além do Kiro; gate de onboarding) | Responsável pediu (29/12/2026): documentar o que é preciso para ligar o harness nos repositórios após finalizar a implementação | **decisão do responsável: opção A** (aplicar a doc ao final da implementação). Registrado aqui para não se perder |
-| 29/12/2026 | (validação pós-implementação) | Carga de testes em toda a implementação (1A+1B) para validar o objetivo, depois dos gates | Pedido do responsável ao aprovar a 1B (29/12/2026) | **pendente** — executar quando o responsável definir o momento (após 1C ou já) |
+| 29/12/2026 | (documentação de adoção) | PENDENTE até o fim da implementação: atualizar `docs/como-configurar-um-repositorio.md` com o checklist de "ligar o novo harness nos repositórios" (security.sandbox/commands/credentials/trustedBinaries/failMode; negação por padrão do MCP; `ai ops cline sync-agents --emit` além do Kiro; gate de onboarding) | Responsável pediu (29/12/2026): documentar o que é preciso para ligar o harness nos repositórios após finalizar a implementação | **decisão do responsável: opção A** (aplicar a doc ao final da implementação). **✅ aplicada em 31/12/2026**: `docs/como-configurar-um-repositorio.md` §3.1 (`security.*`: sandbox/failMode/commands/credentials/trustedBinaries), MCP deny-by-default e gate |
+| 29/12/2026 | (validação pós-implementação) | Carga de testes em toda a implementação (1A+1B) para validar o objetivo, depois dos gates | Pedido do responsável ao aprovar a 1B (29/12/2026) | **✅ feita em 31/12/2026**: `npm run validate:expansion` (fases 2–6 + transversais) + `check-agentic-journey` (loop e2e, 13 ok) + `npm run check` 134 `tudo ok` → `docs/implementation-evidence/FINAL/expansion-validation/` |
