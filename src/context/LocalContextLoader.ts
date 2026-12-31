@@ -71,6 +71,13 @@ const LocalConfigSchema = z.object({
    * provedor do chat (modo 1-provedor preservado).
    */
   clineProviderByStage: z.record(z.string(), z.string()).optional(),
+  /**
+   * CLN-001: modelo do agente do Cline por etapa (`clineModelByStage`). Vence o
+   * `agents.byStage[etapa].model` no `modelId` do YAML — permite Claude nas
+   * etapas de julgamento NO CLINE enquanto o harness interno (mesmo `byStage`)
+   * segue no provedor do `.env` (deepseek). Sem ele, vale o `byStage`.
+   */
+  clineModelByStage: z.record(z.string(), z.string()).optional(),
   /** Per-stage sampling overrides. */
   stages: z
     .record(

@@ -591,6 +591,7 @@ export function registerLessonsCommands(ops: Command): void {
         agents?: AgentsConfig;
         workspaceRoot?: string;
         clineProviderByStage?: Record<string, string>;
+        clineModelByStage?: Record<string, string>;
       };
       if (!cfg.agents?.byStage) {
         log.err('Nenhum bloco `agents.byStage` declarado em .harness/context.json.');
@@ -600,7 +601,7 @@ export function registerLessonsCommands(ops: Command): void {
       const raiz = cfg.workspaceRoot ?? process.cwd();
       const destinoBase = opts.dir ?? path.join(raiz, '.cline', 'agents');
       const providers = cfg.clineProviderByStage ?? {};
-      const sync = new ClineAgentSync(cfg.agents, providers, { workspaceRoot: raiz });
+      const sync = new ClineAgentSync(cfg.agents, providers, { workspaceRoot: raiz, ...(cfg.clineModelByStage ? { models: cfg.clineModelByStage } : {}) });
       const arquivos = sync.plan();
 
       for (const p of validateClineAgents(arquivos, providers)) log.warn(p);
@@ -647,6 +648,7 @@ export function registerLessonsCommands(ops: Command): void {
         agents?: AgentsConfig;
         workspaceRoot?: string;
         clineProviderByStage?: Record<string, string>;
+        clineModelByStage?: Record<string, string>;
       };
       const raiz = cfg.workspaceRoot ?? process.cwd();
       const dir = opts.dir ?? path.join(raiz, '.cline', 'agents');
@@ -665,6 +667,12 @@ export function registerLessonsCommands(ops: Command): void {
         const texto = fs.readFileSync(arquivo, 'utf8');
         const modelId = /\nmodelId: (\S+)/.exec(texto)?.[1];
         if (!modelId) problemas.push(`harness-${etapa}.yaml sem modelId (ou vazio)`);
+        const byStageModel = (cfg.agents?.byStage as Record<string, { model?: string } | undefined> | undefined)?.[etapa]?.model;
+        const esperadoModelo = (cfg.clineModelByStage?.[etapa] ?? byStageModel) as string | undefined;
+        if (modelId && esperadoModelo && modelId !== esperadoModelo) {
+          const origemModelo = cfg.clineModelByStage?.[etapa] ? 'clineModelByStage' : 'agents.byStage';
+          problemas.push(`harness-${etapa}.yaml: modelId "${modelId}" ≠ ${origemModelo}.${etapa}="${esperadoModelo}"`);
+        }
         const providerId = /\nproviderId: (\S+)/.exec(texto)?.[1];
         const esperado = providers[etapa];
         if (esperado && providerId !== esperado) {
@@ -708,6 +716,7 @@ export function registerLessonsCommands(ops: Command): void {
         agents?: AgentsConfig;
         workspaceRoot?: string;
         clineProviderByStage?: Record<string, string>;
+        clineModelByStage?: Record<string, string>;
       };
       if (!cfg.agents?.byStage) {
         log.err('Nenhum bloco `agents.byStage` declarado em .harness/context.json.');

@@ -54,6 +54,12 @@ export interface ClineSyncOptions {
   workspaceRoot: string;
   /** Prefixo dos nomes (default `harness-`). */
   prefix?: string;
+  /**
+   * Modelo por etapa específico do CLINE (`clineModelByStage` do contrato).
+   * Vence o `agents.byStage[etapa].model` no `modelId` do YAML — permite Claude
+   * nas etapas de julgamento no Cline com o harness interno ainda em deepseek.
+   */
+  models?: Record<string, string>;
 }
 
 const TOOLS_BY_STAGE: Partial<Record<StageName, string[]>> = {
@@ -136,6 +142,25 @@ export class ClineAgentSync {
     return p && p.trim() ? p.trim() : undefined;
   }
 
+  /**
+   * Modelo do agente no Cline: `clineModelByStage[etapa]` (do contrato) vence o
+   * `agents.byStage[etapa].model`. Orquestrador: `clineModelByStage.orchestrator`
+   * → `agents.orchestrator.model` → `clineModelByStage.plan` → `byStage.plan.model`.
+   */
+  private modelOf(stage: StageName | 'orchestrator'): string | undefined {
+    const mapa = this.options.models ?? {};
+    const doMapa = mapa[stage]?.trim();
+    if (doMapa) return doMapa;
+    if (stage === 'orchestrator') {
+      return (
+        (this.config.orchestrator?.model as string | undefined) ??
+        mapa.plan?.trim() ??
+        (this.config.byStage?.plan?.model as string | undefined)
+      );
+    }
+    return this.config.byStage?.[stage]?.model as string | undefined;
+  }
+
   /** Um agente por etapa, com o provedor e o modelo declarados no contrato. */
   private buildStageAgent(stage: StageName, role: AgentRoleConfig): ClineAgentFile {
     const name = `${this.prefix}${stage}`;
@@ -145,7 +170,7 @@ export class ClineAgentSync {
       description: this.describeRole(stage, role),
       tools: TOOLS_BY_STAGE[stage] ?? ['readFile'],
       ...(providerId ? { providerId } : {}),
-      modelId: role.model as string,
+      modelId: this.modelOf(stage) as string,
     };
     return {
       name,
@@ -158,10 +183,7 @@ export class ClineAgentSync {
   private buildOrchestrator(): ClineAgentFile {
     const name = `${this.prefix}orchestrator`;
     const orqProvider = this.providers['orchestrator'] ?? this.providers['plan'];
-    const orqModel =
-      (this.config.orchestrator?.model as string | undefined) ??
-      (this.config.byStage?.plan?.model as string | undefined) ??
-      undefined;
+    const orqModel = this.modelOf('orchestrator');
     const front: ClineAgentFrontmatter = {
       name,
       description:
@@ -211,7 +233,9 @@ export class ClineAgentSync {
         const r = role as AgentRoleConfig;
         const tier = r.tier === 'strong' ? 'julgamento' : r.tier === 'fast' ? 'execução' : 'meio';
         const provider = this.providers[stage] ?? '(herda do chat)';
-        return `| ${stage} | \`${this.prefix}${stage}\` | ${r.model} | ${provider} | ${r.effort ?? '-'} | ${tier} |`;
+        // O modelo da tabela tem de ser o MESMO do YAML (clineModelByStage vence).
+        const model = this.modelOf(stage as StageName) ?? r.model;
+        return `| ${stage} | \`${this.prefix}${stage}\` | ${model} | ${provider} | ${r.effort ?? '-'} | ${tier} |`;
       });
   }
 

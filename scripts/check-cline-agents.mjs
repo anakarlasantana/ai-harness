@@ -154,6 +154,42 @@ const chk2 = rodar(['ops', 'cline', 'check-agents'], ws2);
 ok('CT-005 check passa no modo 1-provedor', chk2.code === 0, chk2.out.slice(-300));
 rmSync(ws2, { recursive: true, force: true });
 
+// ── CT-011: `clineModelByStage` vence o byStage no modelId (Claude julga, deepseek executa) ──
+const ws3 = mkdtempSync(path.join(tmpdir(), 'harness-cline-cm-'));
+mkdirSync(path.join(ws3, '.harness'), { recursive: true });
+writeFileSync(
+  path.join(ws3, '.harness', 'context.json'),
+  JSON.stringify({
+    workspaceRoot: ws3,
+    agents: {
+      catalog: ['claude-sonnet-4-6', 'deepseek-v4-flash', 'deepseek-v4-pro'],
+      byStage: {
+        spec: { agent: 'pm', model: 'deepseek-v4-pro', tier: 'strong', effort: 'high' },
+        code: { agent: 'dev', model: 'deepseek-v4-flash', tier: 'fast', effort: 'low' },
+      },
+    },
+    clineProviderByStage: { spec: 'anthropic', code: 'openai-compatible' },
+    clineModelByStage: { spec: 'claude-sonnet-4-6' },
+  }),
+  'utf8',
+);
+const sync3 = rodar(['ops', 'cline', 'sync-agents', '--emit'], ws3);
+ok('CT-011 sync com clineModelByStage sai 0', sync3.code === 0, sync3.out.slice(-200));
+const spec3 = readFileSync(path.join(ws3, '.cline', 'agents', 'harness-spec.yaml'), 'utf8');
+ok('CT-011 spec: providerId=anthropic', /providerId: anthropic/.test(spec3));
+ok('CT-011 spec: modelId=claude-sonnet-4-6 (clineModelByStage vence o byStage)', /modelId: claude-sonnet-4-6/.test(spec3), spec3.split('\n').slice(0, 8).join('|'));
+const code3 = readFileSync(path.join(ws3, '.cline', 'agents', 'harness-code.yaml'), 'utf8');
+ok('CT-011 code: modelId=deepseek-v4-flash (sem override vale o byStage)', /modelId: deepseek-v4-flash/.test(code3));
+const regra3 = readFileSync(path.join(ws3, '.clinerules', 'harness-roteamento.md'), 'utf8');
+ok('CT-011 tabela do orquestrador mostra o modelo do Cline', /\| spec \| `harness-spec` \| claude-sonnet-4-6 \| anthropic \|/.test(regra3));
+const chk3 = rodar(['ops', 'cline', 'check-agents'], ws3);
+ok('CT-011 check passa com clineModelByStage', chk3.code === 0, chk3.out.slice(-300));
+const f3 = path.join(ws3, '.cline', 'agents', 'harness-spec.yaml');
+writeFileSync(f3, readFileSync(f3, 'utf8').replace('modelId: claude-sonnet-4-6', 'modelId: outro-modelo'), 'utf8');
+const chk3m = rodar(['ops', 'cline', 'check-agents'], ws3);
+ok('CT-011 mutação: modelId divergente do clineModelByStage reprova', chk3m.code === 1 && /modelId/.test(chk3m.out), chk3m.out.slice(-200));
+rmSync(ws3, { recursive: true, force: true });
+
 // ── CT-009: delegationTools do cline inclui spawn_agent ──────────────────────
 ok('CT-009 cline.delegationTools inclui spawn_agent', (PROVIDER_HOOKS.cline?.delegationTools ?? []).includes('spawn_agent'), JSON.stringify(PROVIDER_HOOKS.cline?.delegationTools));
 ok('CT-009 kiro continua com subagent (regressão)', (PROVIDER_HOOKS.kiro?.delegationTools ?? []).includes('subagent'));

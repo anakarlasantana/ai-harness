@@ -132,6 +132,43 @@ esse comando (um agente por tarefa).
 - Sem `agents.cli` → `--runner cli` falha com o motivo (`agents.cli não declarado`).
 - `--runner cline` continua como atalho do Cline (compatibilidade).
 
+## 3.3 Provedor × modelo por etapa (Cline e Kiro)
+
+`agents.byStage.<etapa>.model` é o **modelo por etapa** — é do harness e também
+alimenta os agentes gerados. **Provedor** é outra coisa: um mesmo provedor serve
+vários modelos (ex.: `openai-compatible` apontando para `api.deepseek.com` tem
+`deepseek-v4-pro` e `deepseek-flash`).
+
+| Quem | Modelo por etapa | Provedor por etapa |
+| :--- | :--- | :--- |
+| harness (`ai …`, plano interno) | `agents.byStage` | `provider` do contrato / `.env` (`HARNESS_BASE_URL`); opcional `providerByStage` |
+| **Cline** (`.cline/agents/*.yaml`) | `modelId` ← `agents.byStage` | `providerId` ← **`clineProviderByStage`** (opcional) |
+| **Kiro** (`.kiro/agents/*.json`) | `model` ← `agents.byStage` | o login/SSO do Kiro (não há por etapa) |
+| Claude | — (o harness não gera agentes por etapa) | — |
+
+**Um provedor por etapa (o mais simples)** — basta `agents.byStage` com os modelos
+do provedor que o chat usa (ex.: os dois deepseek). Sem `clineProviderByStage`, o
+YAML sai sem `providerId` e o agente **herda o provedor do chat**; também vale
+declarar `clineProviderByStage` com o mesmo provedor em todas as etapas.
+
+**Dois provedores por etapa** (ex.: Claude no julgamento + DeepSeek na mecânica):
+declare `clineProviderByStage` (`spec…ship` → `anthropic`; `code…sync` →
+`openai-compatible`) e, para o **modelo** de cada agente, `clineModelByStage`
+(override do `modelId` do YAML por etapa — vence o `agents.byStage[etapa].model`):
+
+```jsonc
+"clineProviderByStage": { "spec": "anthropic", "code": "openai-compatible" },
+"clineModelByStage":    { "spec": "claude-sonnet-4-6", "plan": "claude-sonnet-4-6" }
+// etapas ausentes em clineModelByStage seguem o agents.byStage (ex.: deepseek-flash)
+```
+
+Sem `clineModelByStage`, o `modelId` sai do `agents.byStage[etapa]` — e o **nome
+do modelo tem de existir no provedor escolhido** (Claude no `anthropic`, deepseek
+no `openai-compatible`). Como `agents.byStage` é compartilhado com o harness
+interno (que fala o endpoint do `.env`), usar Claude só no Cline pede o
+`clineModelByStage`; sem ele, alinhe o modelo ao provedor do chat ou use um
+provedor só.
+
 ## 4. A regra do guarda-chuva + o hook de sessão (gerados)
 
 ```bash
