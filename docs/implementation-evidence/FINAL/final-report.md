@@ -20,9 +20,13 @@
 
 ## Hipótese (não medido)
 
-- **Benchmark real (D11/H9)**: H9 diz "benchmark real autorizado" (30/12/2026), mas a
-  seleção das demandas reais (2 por classe) e a anonimização **não foram executadas**
-  nesta rodada — o benchmark real é `não medido`.
+- **Benchmark real (D11/H9) — PARCIAL (31/12/2026)**: a classe **simples** foi medida
+  com 2 execuções por fluxo (demanda 71354, base `a99163d70`, Cline+deepseek) — ver
+  `benchmark/real-simples-2x.md`. Faltam as classes **média** e **complexa**
+  (2 demandas/classe) e o driver ainda não cobre multi-repo. Números (medidos):
+  antigo 333 s / +72-6 / 1 chamada / 9,3 M in; novo 1153 s / +72-6 / 6 chamadas /
+  51,0 M in (run 1) — mesmo diff, piora ~3,5× em latência e ~5× em tokens in.
+  O resto do benchmark real segue `não medido`.
 - Execução com **modelo real** no Supervisor (custo) — não rodada.
 - Provedores externos (Kiro/OpenAI/Claude reais) — checados com fakes; uma execução real
   curta não foi rodada.
@@ -43,13 +47,16 @@
 - [x] Sem regressão crítica (129 `tudo ok`; `ai build` preservado).
 - [x] Arquitetura implementada conforme specs; desvios registrados e aprovados.
 - [x] 6.3 — autonomia provada (determinístico).
-- [ ] 6.4 — benchmark **real** não medido (H9) → critério `APROVADA COM RESSALVAS`.
+- [ ] 6.4 — benchmark real **parcial**: classe simples ✅ (2 execuções, `benchmark/real-simples-2x.md`);
+  média e complexa **não medidos** + piora de custo/latência sem ganho → `APROVADA COM RESSALVAS`.
 
 ### Veredito indicado
 
-`APROVADA COM RESSALVAS` — no estado atual, o benchmark real (6.4) e a execução com
-modelo real (6.3) não foram medidos. O restante (6.1, 6.2 completo — mutation ok, 6.3
-determinístico) está com evidência.
+`APROVADA COM RESSALVAS` — no estado atual, o benchmark real (6.4) é **parcial**
+(classe simples com 2 execuções: equivalência de diff, piora ~3,5× latência e ~5×
+tokens in no novo; média/complexa não medidos) e a execução com modelo real (6.3)
+não foi rodada. O restante (6.1, 6.2 completo — mutation ok, 6.3 determinístico) está
+com evidência.
 
 ## Decisão (responsável)
 

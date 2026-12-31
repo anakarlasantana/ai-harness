@@ -15,5 +15,10 @@ etapa que escreve ao Cline CLI com deepseek. Driver: `scripts/bench-real-64.mjs`
 - `real-simples-base.md` — **medição com o commit base** (`a99163d70`, pai do merge
   da `feature/71354`, antes da implementação): antigo 353 s / 3 arquivos / +92-15;
   novo 2149 s / 3 arquivos / +133-7. O driver clona em `/tmp` (IN intacto).
-- Falta: 2 demandas/classe × 2 fluxos × 2 execuções (e colher os tokens do `usage`).
-- Sem o 6.4 completo, o veredito do 6.5 segue `APROVADA COM RESSALVAS`.
+- `real-simples-2x.md` — **2 execuções por fluxo** (demanda 71354, base `a99163d70`):
+  equivalência de diff (2 arquivos nos dois fluxos) + piora explícita do novo
+  (~3,5× latência e ~5× tokens in); tokens reais do `usage` do Cline.
+- **Estado: PARCIAL** — classe **simples** medida (2 execuções); faltam **média**
+  e **complexa** (2 demandas/classe) e o driver não cobre multi-repo ainda.
+- O veredito do 6.5 segue `APROVADA COM RESSALVAS` (6.4 parcial + piora de
+  custo/latência sem ganho correspondente).

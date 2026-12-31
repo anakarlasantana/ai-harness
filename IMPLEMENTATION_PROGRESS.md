@@ -13,7 +13,7 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| Etapa atual | PHASE-01A..PHASE-05-06 `PASSED`. FINAL-VALIDATION `PASSED` — veredito **APROVADA COM RESSALVAS** (6.4 benchmark real não medido). Evolução agentic concluída. |
+| Etapa atual | PHASE-01A..PHASE-05-06 `PASSED`. FINAL-VALIDATION `PASSED` — veredito **APROVADA COM RESSALVAS** (6.4 benchmark real **parcial**: classe simples 2× medido; média/complexa não medidos). Evolução agentic concluída. |
 | Próxima etapa candidata | — (evolução concluída) |
 | Commit base do harness | `2906edb` |
 
@@ -149,6 +149,7 @@
 | 30/12/2026 | FINAL (fechamento) | AUD-022 corrigido no alvo IN: texto colado descartado; prazo por escopo | simulado em /tmp ok | `docs/implementation-evidence/FINAL/aud022/` |
 | 30/12/2026 | FINAL (6.4 — Opção A) | `--runner cline` no `ai build code/simplify` (`runStage`); ClineCliRuntime lê `usage`/`durationMs`; `check:runner-cline`; driver `bench-real-64.mjs` | check-runner-cline 8 ok; mutante reprova; 1ª medição em `real-simples.md` | `docs/implementation-evidence/FINAL/runner-cline/` |
 | 30/12/2026 | FINAL (6.4 — medição com base) | driver `--base a99163d70` (pai do merge 71354); antigo × novo, IN intacto | antigo 353 s / 3 arq / +92-15; novo 2149 s / 3 arq / +133-7 | `docs/implementation-evidence/FINAL/benchmark/real-simples-base.md` |
+| 31/12/2026 | FINAL (6.4 — parcial: simples 2×) | 2 execuções por fluxo (71354, base `a99163d70`, Cline+deepseek); tokens reais do `usage` | equivalência de diff (2 arq nos dois); novo ~3,5× latência e ~5× tokens in (antigo 333 s/9,3 M·in; novo 1153 s/51,0 M·in) | `docs/implementation-evidence/FINAL/benchmark/real-simples-2x.md` |
 
 ## 5. Gates aprovados
 
