@@ -5,6 +5,28 @@ desenvolvimento ponta a ponta (`plan → code → qa → rework → sync`) aplic
 **contexto mínimo** e economia obsessiva de tokens (inspirado no Kiro V5 /
 Ponytail), com **loop ReAct autônomo + MCPs** e **dashboard visual local**.
 
+## Documentação (mapa)
+
+O detalhe de cada parte vive em `docs/` e na expansão em `spec/EVOLUCAO-AGENTIC/`:
+
+| Preciso de | Vá para |
+| :--- | :--- |
+| índice dos docs | [docs/README.md](docs/README.md) |
+| **arquitetura atual + diagrama** | [docs/arquitetura.md](docs/arquitetura.md) |
+| comandos e termos (fonte única) | [docs/glossario.md](docs/glossario.md) |
+| ciclo de auditoria | [docs/auditoria.md](docs/auditoria.md) |
+| prontidão e ponta-a-ponta | [docs/verificacao-e-testes.md](docs/verificacao-e-testes.md) |
+| esteira de requisitos (G1/G2) | [docs/esteira-de-requisitos.md](docs/esteira-de-requisitos.md) |
+| fluxo de correção (RW) | [docs/fluxo-de-rework.md](docs/fluxo-de-rework.md) |
+| memória de erros (lições) | [docs/memoria-de-erros.md](docs/memoria-de-erros.md) |
+| hooks de sessão (Kiro/Cline/Claude) | [docs/hooks-de-sessao.md](docs/hooks-de-sessao.md) |
+| monitoramento e escritório 3D | [docs/monitoramento-e-office.md](docs/monitoramento-e-office.md) |
+| como configurar o harness num repositório | [docs/como-configurar-um-repositorio.md](docs/como-configurar-um-repositorio.md) |
+| contrato do alvo (exemplo) | [.harness/context.json.example](.harness/context.json.example) |
+| **evolução agentic — portal** | [spec/EVOLUCAO-AGENTIC/README.md](spec/EVOLUCAO-AGENTIC/README.md) |
+| progresso da expansão | [spec/EVOLUCAO-AGENTIC/IMPLEMENTATION_PROGRESS.md](spec/EVOLUCAO-AGENTIC/IMPLEMENTATION_PROGRESS.md) |
+| encerramento e ressalvas | [docs/implementation-evidence/FINAL/closure.md](docs/implementation-evidence/FINAL/closure.md) |
+
 ## Instalação
 
 ```bash
@@ -85,6 +107,29 @@ pendência. Detalhes em [docs/auditoria.md](docs/auditoria.md).
 - **não interpreta a imagem** — mede luminância e regiões; contraste "feio" é de quem olha;
 - **não interrompe tool call** — julga (`--expectations`, exit 2); quem bloqueia é o hook do alvo;
 - **não publica nada** — o resumo para o card é rascunho.
+
+## Evolução agentic (a expansão)
+
+Além do ciclo clássico, o harness ganhou o **runtime de agentes** — diagrama da
+arquitetura atual em [docs/arquitetura.md](docs/arquitetura.md) (§0) e specs em
+[spec/EVOLUCAO-AGENTIC/README.md](spec/EVOLUCAO-AGENTIC/README.md):
+
+- **execução por grafo**: `ai run start <trace> <spec> --supervisor auto [--parallel N]` →
+  `ai run step <trace>` · `status` · `resume` · `cancel` · `rollback` — grafo de tarefas
+  (`PlanToGraph`/`TaskGraph`, deps/waves), **worktree por tarefa**, verificação (diff no
+  escopo), relatório consolidado (`consolidated.json`); a jornada e2e determinística é
+  `check-agentic-journey`;
+- **quem executa**: `--runner stage` (plano interno) · `--runner cline` · **`--runner cli`**
+  — o CLI que o alvo declarar em `agents.cli` (cline, kiro-cli, claude, codex…);
+- **política do alvo para agentes e segurança**: `agents.limits`
+  (`maxParallel`/`maxAttemptsPerTask`/`maxDepth`/`maxAgentsPerTrace`), `security.*`
+  (sandbox bwrap, credenciais, comandos, failMode), MCP deny-by-default, aprovação
+  humana TTY (`ai ops approval init|grant|revoke|list`);
+- **carga de testes da expansão**: `npm run validate:expansion` (fases 2–6 +
+  transversais: security-bypass, coverage-ratchet, mutation).
+
+Estado das etapas, gates, desvios e ressalvas: [spec/EVOLUCAO-AGENTIC/IMPLEMENTATION_PROGRESS.md](spec/EVOLUCAO-AGENTIC/IMPLEMENTATION_PROGRESS.md)
+e [docs/implementation-evidence/FINAL/closure.md](docs/implementation-evidence/FINAL/closure.md).
 
 ## Qualidade do proprio harness
 

@@ -1,6 +1,6 @@
 # Riscos residuais — FINAL
 
-> Aceite do responsável: ver `IMPLEMENTATION_PROGRESS.md` (H7, H9) e o chat ("eu autoriso,
+> Aceite do responsável: ver `spec/EVOLUCAO-AGENTIC/IMPLEMENTATION_PROGRESS.md` (H7, H9) e o chat ("eu autoriso,
 pode seguir em ordem com a indicacao", 30/12/2026).
 
 ## Resolvidos nesta rodada (30/12)

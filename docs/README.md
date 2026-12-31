@@ -51,7 +51,7 @@ verificado por `check-agent-orientation` — ninguém pode duplicá-lo de volta.
 | :--- | :--- |
 | comandos e termos (fonte única) | [`glossario.md`](glossario.md) |
 | o ciclo de auditoria (impacto, plano, evidência, portão, laudo) | [`auditoria.md`](auditoria.md) |
-| arquitetura e componentes | [`arquitetura.md`](arquitetura.md) |
+| arquitetura e componentes (**com diagrama visual da arquitetura atual**) | [`arquitetura.md`](arquitetura.md) |
 | prontidão e ponta-a-ponta | [`verificacao-e-testes.md`](verificacao-e-testes.md) |
 | esteira de requisitos (G1/G2) | [`esteira-de-requisitos.md`](esteira-de-requisitos.md) |
 | fluxo de correção (RW) | [`fluxo-de-rework.md`](fluxo-de-rework.md) |
@@ -60,6 +60,9 @@ verificado por `check-agent-orientation` — ninguém pode duplicá-lo de volta.
 | **monitoramento e escritório 3D** (possibilidades, arquitetura, comandos, endpoints) | [`monitoramento-e-office.md`](monitoramento-e-office.md) |
 | como configurar o harness num repositório (onboarding) | [`como-configurar-um-repositorio.md`](como-configurar-um-repositorio.md) |
 | como o alvo declara tudo | `../.harness/context.json.example` |
+| **evolução agentic — portal** (auditoria → validação → plano → fases → progresso) | [`../spec/EVOLUCAO-AGENTIC/README.md`](../spec/EVOLUCAO-AGENTIC/README.md) |
+| progresso da expansão (etapas, gates, H, desvios) | [`../spec/EVOLUCAO-AGENTIC/IMPLEMENTATION_PROGRESS.md`](../spec/EVOLUCAO-AGENTIC/IMPLEMENTATION_PROGRESS.md) |
+| encerramento e ressalvas (R1–R7) | [`implementation-evidence/FINAL/closure.md`](implementation-evidence/FINAL/closure.md) |
 
 ## Regra de manutenção (para quem edita o código)
 

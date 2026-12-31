@@ -46,7 +46,7 @@
 - [x] Nenhum check existente alterado (só `check-kiro-usage` ampliado na U6; demais intocados).
 - [x] H8 respondida (`c8` devDependency).
 - [x] H9 registrada como pendente para a FINAL (não bloqueia este gate).
-- [ ] Aprovação humana registrada no `IMPLEMENTATION_PROGRESS.md` (responsável).
+- [ ] Aprovação humana registrada no `spec/EVOLUCAO-AGENTIC/IMPLEMENTATION_PROGRESS.md` (responsável).
 
 ## Pendência registrada (NÃO bloqueia o julgamento da Fase 0, mas deve constar)
 

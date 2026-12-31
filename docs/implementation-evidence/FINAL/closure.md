@@ -8,7 +8,7 @@
 
 | Fase | Estado | Evidência |
 | :--- | :--- | :--- |
-| PHASE-00 .. PHASE-06 | `PASSED` | `IMPLEMENTATION_PROGRESS.md` §2 e §5 |
+| PHASE-00 .. PHASE-06 | `PASSED` | `spec/EVOLUCAO-AGENTIC/IMPLEMENTATION_PROGRESS.md` §2 e §5 |
 | FINAL-VALIDATION | `PASSED` (veredito com ressalvas) | `final-report.md`, este documento |
 | Carga da expansão (fases 2–6) | `npm run validate:expansion` — **43/43 ok, 0 falha** | `expansion-validation/validate-expansion.txt` |
 | 6.3 modelo real — **teste completo** | S1 (1 tarefa), S3 (5 tarefas, 2 independentes, `--parallel 2`) e S6 (falha→retry) com **deepseek** e prompt cheio: 5/5 `done`, `allFinal`, 29 requests / 160 255 tokens in | `expansion-validation/r1-real-model-complete.md` |

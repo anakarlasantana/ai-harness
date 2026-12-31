@@ -4,6 +4,37 @@ O harness é o **compilador de confiança**: recebe intenção e produz artefato
 verificáveis. Ele não decide *o que* construir — decide *como* garantir que o
 agente acerte, e o que impede o mesmo erro de voltar.
 
+## 0. Mapa visual da arquitetura atual
+
+```
+                    ┌─ chat: Kiro · Cline · Claude · Cursor (hooks de sessão)
+                    ▼
+              ai  (CLI do harness) ──────── lê a política ────────▶ .harness/context.json (alvo)
+                    │
+   FLUXO CLÁSSICO ──┤  spec → plan → build code/review/ship → verify (ready · e2e · audit) → gate (TTY)
+                    │
+   EXPANSÃO ────────┤  ai run:  PlanToGraph → TaskGraph (deps · waves)
+   (ai run)         │              → TaskRunner (maxParallel · worktree por tarefa)
+                    │              → VerificationEngine (diff no escopo)
+                    │              → IntegrationManager (1 commit por tarefa)
+                    │              → Consolidator (relatório por tarefa · allFinal)
+                    │
+   AGENTES ─────────┤  Triage · Supervisor · AgentManager · Limits · GrantDescriptor
+                    │  runtimes: in-process · isolated · cli (agents.cli)
+   FERRAMENTAS ─────┤  ToolRegistry → permissão → ArgValidator → ToolExecutor
+                    │  adapters: MCP · nativa (repo_map/tools_search) · CLI · HTTP
+   SEGURANÇA ───────┤  PolicyStore · CredentialBroker · ExecutionSandbox (bwrap)
+                    │  ApprovalService (TTY) · AuditLog · Redactor
+   OTIMIZAÇÃO ──────┤  ModelRouter · BudgetGuard · HistoryCompactor · ToolDiscovery (BM25)
+                    │
+                    ├── HTTP (wire openai/claude) ──▶ provedor (endpoint declarado)
+                    └── CLI do alvo (agents.cli) ──▶ cline · kiro-cli · claude · codex …
+```
+
+As duas pontas vêm do **contrato do alvo**: o endpoint/modelo (`agents.*`, `.env`) e o
+CLI (`agents.cli`) — nada fixo no `src/` (`check-genericity`). O fluxo clássico e a
+expansão compartilham a mesma base de segurança e de ferramentas.
+
 ## 1. Princípio central: a pirâmide da confiança
 
 De Lauren Tan ("All Code Is Slop (Except Mine)", AI Engineer CODE 2026, 2:02):
@@ -267,8 +298,9 @@ centraliza, conferindo a contagem de arquivos e preservando o legado com
 ## 6. Definição de pronto (executável, não em prosa)
 
 ```bash
-npm run check          # 18 checks · ~430 asserções · EXIT 0
-npm run check:mutation # a tese: 8 mutações num workspace real (8/8 reprovam)
+npm run check              # a suíte: 134 linhas `tudo ok` · EXIT 0
+npm run validate:expansion # carga de propósito da expansão (fases 2–6 + transversais)
+npm run check:mutation     # a tese: 8 mutações num workspace real (8/8 reprovam)
 ```
 
 Os checks de auditoria rodam contra **fixtures reais** (plano de 25 CTs, laudo

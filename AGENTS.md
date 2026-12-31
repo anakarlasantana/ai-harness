@@ -6,16 +6,13 @@ deles. O que muda por app é o `.harness/context.json` do alvo.
 
 ## Definition of Done (executável)
 
-`npm run check` tem de terminar com **EXIT 0** e imprimir **vinte e sete** linhas
-`tudo ok` antes de qualquer commit:
+`npm run check` tem de terminar com **EXIT 0** e imprimir **134** linhas
+`tudo ok` antes de qualquer commit. A lista de checks é a de `package.json` →
+`check:all` (auditoria · spec/plan · tool runtime · task runtime · supervisor ·
+paralelismo · otimização · jornada `check-agentic-journey` · …).
 
-```
-cli · names · spec · plan · base · audit · contract · audit-sprint ·
-audit-impact · audit-plan · audit-budget · audit-visual · audit-findings ·
-audit-state · audit-gate · audit-guard · guard · prompt-authorization · audit-cli · audit-inputs ·
-docs · pixel · genericity · lesson-improve · knowledge-router · kiro-agents · umbrella ·
-audit-verdict · bug-ledger · audit-autonomy · azure-cards · ct-runner · authorization · audit-prose
-```
+`npm run validate:expansion` é a **carga de propósito da expansão** (fases 2–6 +
+transversais: `security-bypass`, `coverage-ratchet`, `mutation`).
 
 O hook `.githooks/pre-commit` roda o mesmo comando; nunca use `--no-verify`.
 
@@ -79,4 +76,5 @@ de engenharia exigir editar o `src/`, ela não é do serviço.
 | memória de erros (lições) | `docs/memoria-de-erros.md` |
 | monitoramento e escritório 3D (comandos, endpoints, arquitetura) | `docs/monitoramento-e-office.md` |
 | mapa dos docs | `docs/README.md` |
+| **evolução agentic** (portal · progresso · ressalvas) | `spec/EVOLUCAO-AGENTIC/README.md` · `spec/EVOLUCAO-AGENTIC/IMPLEMENTATION_PROGRESS.md` · `docs/implementation-evidence/FINAL/closure.md` |
 | como o alvo declara tudo | `.harness/context.json.example` |

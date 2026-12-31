@@ -17,6 +17,6 @@
   como medida agregada (tempo total).
 - As **demandas reais** (H9) ficaram pendentes: não há lista nem anonimização
   definidas. Adiada para a FINAL-VALIDATION. Registrado em `baseline.md` e no
-  `IMPLEMENTATION_PROGRESS.md` (seção 3).
+  `spec/EVOLUCAO-AGENTIC/IMPLEMENTATION_PROGRESS.md` (seção 3).
 - Assim como na U5, o `npm audit` reporta vulnerabilidades pré-existentes de
   produção (`cross-spawn`, etc.), não introduzidas pela Fase 0.
